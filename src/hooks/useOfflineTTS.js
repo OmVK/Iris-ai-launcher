@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react'
 import { registerPlugin } from '@capacitor/core'
 import { useAIStore } from '../stores/aiStore'
 import { useAssistantStore } from '../stores/assistantStore'
-import { getCartesiaKey, speakCartesia } from '../utils/cartesiaTTS'
+import { getCartesiaKey, speakCartesia, stopCartesiaAudio } from '../utils/cartesiaTTS'
 import { speakPiper } from '../utils/piperTTS'
-import { speakTextNative as pluginSpeakNative, setVoiceSettingsNative, isNative } from '../components/LauncherPlugin'
+import { speakTextNative as pluginSpeakNative, setVoiceSettingsNative, stopAudio, isNative } from '../components/LauncherPlugin'
 
 const LauncherPlugin = registerPlugin('LauncherPlugin')
 
@@ -20,35 +20,7 @@ export default function useOfflineTTS({ speechInterruptRef }) {
   const safetyTimerRef = useRef(null)
   const objectUrlsRef = useRef([])
 
-  // Audio Visualizer animation loop
-  useEffect(() => {
-    let animationFrame;
-    const draw = () => {
-      if (canvasRef.current) {
-        const canvas = canvasRef.current;
-        const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        if (analyserRef.current && isPlayingRef.current) {
-          const bufferLength = analyserRef.current.frequencyBinCount;
-          const dataArray = new Uint8Array(bufferLength);
-          analyserRef.current.getByteFrequencyData(dataArray);
-          const barWidth = (canvas.width / bufferLength) * 2.5;
-          let x = 0;
-          for (let i = 0; i < bufferLength; i++) {
-            const barHeight = dataArray[i] / 2;
-            ctx.fillStyle = `rgba(0, 242, 255, ${Math.min(1, barHeight / 50 + 0.2)})`;
-            ctx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
-            x += barWidth + 2;
-          }
-        }
-      }
-      animationFrame = requestAnimationFrame(draw);
-    };
-    draw();
-    return () => cancelAnimationFrame(animationFrame);
-  }, []);
-
-  // Cleanup audio resources on unmount
+  // Cleanup audio resources on unmount (no idle 60fps rAF loop when no canvas is attached)
   useEffect(() => {
     const audioRef = activeAudioRef
     return () => {
@@ -167,7 +139,6 @@ export default function useOfflineTTS({ speechInterruptRef }) {
             u.onend = () => wrappedResolve()
             u.onerror = () => wrappedResolve()
             window.speechSynthesis.speak(u)
-            setTimeout(wrappedResolve, Math.max(1500, text.length * 80))
           } catch (_) { wrappedResolve() }
         } else {
           setTimeout(wrappedResolve, 1000)
@@ -180,7 +151,17 @@ export default function useOfflineTTS({ speechInterruptRef }) {
     useAssistantStore.getState().setIsSpeaking(false)
     audioQueueRef.current = []
     isPlayingRef.current = false
+    if (safetyTimerRef.current) {
+      clearTimeout(safetyTimerRef.current)
+      safetyTimerRef.current = null
+    }
     if (activeAudioRef.current) { activeAudioRef.current.pause() }
+    try { window.speechSynthesis?.cancel() } catch (_) { }
+    try { stopCartesiaAudio() } catch (_) { }
+    if (window._isNativeCartesiaAudioPlaying) {
+      try { stopAudio().catch(() => { }) } catch (_) { }
+      window._isNativeCartesiaAudioPlaying = false
+    }
     try { LauncherPlugin.stopSpeakingNative() } catch (_) { }
     ttsResolvers.current.forEach(state => state.resolve())
     ttsResolvers.current.clear()

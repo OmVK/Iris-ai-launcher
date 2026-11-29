@@ -50,15 +50,23 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
     }
   }, [tool, inputVals, onNavigate, onTriggerChronoLock, onTriggerVault])
 
+  const [pendingLockedToolId, setPendingLockedToolId] = useState(null)
+
   const handleToolClick = (t) => {
+    const seeded = {}
+    if (Array.isArray(t.inputs)) {
+      for (const inp of t.inputs) {
+        if (inp.defaultVal !== undefined) seeded[inp.key] = inp.defaultVal
+      }
+    }
     if (t.locked && !vaultUnlockedForTool) {
-      setActiveTool(t.id)
-      setInputVals({})
+      setPendingLockedToolId(t.id)
+      setInputVals(seeded)
       setResult(null)
       setShowVaultLock(true)
     } else {
       setActiveTool(t.id)
-      setInputVals({})
+      setInputVals(seeded)
       setResult(null)
     }
   }
@@ -66,6 +74,10 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
   const handleVaultUnlock = () => {
     setShowVaultLock(false)
     setVaultUnlockedForTool(true)
+    if (pendingLockedToolId) {
+      setActiveTool(pendingLockedToolId)
+      setPendingLockedToolId(null)
+    }
     setResult(null)
   }
 
@@ -128,7 +140,7 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
                         ) : (
                           <input
                             type={inp.type}
-                            value={inputVals[inp.key] || inp.defaultVal || ''}
+                            value={inputVals[inp.key] ?? ''}
                             onChange={e => setInput(inp.key, e.target.value)}
                             placeholder={inp.placeholder}
                             className="bg-black/40 border border-outline-variant/30 rounded-lg px-3 py-2 text-xs text-on-surface-variant font-mono-data focus:outline-none focus:border-on-surface-variant/50 placeholder:text-on-surface-variant/20"

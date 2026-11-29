@@ -4,7 +4,6 @@ import { processCommand } from '../utils/OfflineCommandEngine'
 import { handleSideEffect } from '../utils/offlineSideEffects'
 import { queryIrisAI, syncActionTurnToAssistantStore } from '../utils/aiQueryBridge'
 import { executeDeviceAgentIntent, updateLastAgentReply } from '../utils/aiAgentTools'
-import { extractAndStoreMemoriesFromTurn } from '../utils/memoryVault'
 import { launchApp as nativeLaunch } from '../components/LauncherPlugin'
 import { useAssistantStore } from '../stores/assistantStore'
 
@@ -67,14 +66,14 @@ export default function useOfflineAssistantCommand({
         result = { success: true, response: 'Goodbye.' }
         didClose = true
         shouldKeepListening = false
-      } else if (pendingContext === 'WAITING_FOR_REMINDER_TEXT') {
+      } else if (pendingContextRef.current === 'WAITING_FOR_REMINDER_TEXT') {
         setPendingContext(null)
         result = {
           success: true,
           response: `I'll remind you to ${text} in 15 minutes.`,
           sideEffects: [{ action: 'remind', params: { task: text, val: 15, unit: 'minutes' } }]
         }
-      } else if (pendingContext === 'WAITING_FOR_UNINSTALL_CONFIRM') {
+      } else if (pendingContextRef.current === 'WAITING_FOR_UNINSTALL_CONFIRM') {
         setPendingContext(null)
         if (/^(?:yes|yep|yeah|confirm|do\s+it|go\s+ahead)$/i.test(text.trim())) {
           const app = pendingUninstallAppRef.current
@@ -90,7 +89,7 @@ export default function useOfflineAssistantCommand({
           pendingUninstallAppRef.current = ''
           result = { success: true, response: 'Uninstall cancelled.' }
         }
-      } else if (pendingContext === 'WAITING_FOR_APP_SELECTION') {
+      } else if (pendingContextRef.current === 'WAITING_FOR_APP_SELECTION') {
         setPendingContext(null)
         const num = parseInt(text.trim())
         const suggestions = pendingSuggestionsRef.current
@@ -108,7 +107,7 @@ export default function useOfflineAssistantCommand({
           result = { success: true, response: "Invalid selection. Please say 1, 2, or 3." }
         }
         pendingSuggestionsRef.current = []
-      } else if (pendingContext === 'WAITING_FOR_CONTACT_SELECTION') {
+      } else if (pendingContextRef.current === 'WAITING_FOR_CONTACT_SELECTION') {
         setPendingContext(null)
         const num = parseInt(text.trim())
         const suggestions = pendingSuggestionsRef.current
@@ -135,18 +134,25 @@ export default function useOfflineAssistantCommand({
         pendingSuggestionsRef.current = []
       } else {
         const cleanedInput = text.trim().replace(/^(?:hey\s+iris|hi\s+iris|ok\s+iris|okay\s+iris|hello\s+iris|yo\s+iris|iris|ask\s+iris|hey\s+ai|hi\s+ai|ask\s+ai)[,.\s]+/i, '').trim() || text.trim()
-        extractAndStoreMemoriesFromTurn(cleanedInput)
 
-        // Superpower 1: Multi-Step Autonomous UI Agent ("Message <Name> on WhatsApp saying <Message>")
-        if (/^(?:send\s+(?:a\s+)?(?:whatsapp|message)\s+to|message|whatsapp|text)\s+[A-Za-z0-9_\s]{2,28}?\s+(?:on\s+whatsapp\s+)?(?:saying|that|with|:)\s+.+$/i.test(cleanedInput)) {
+        // Superpower 1: Universal Multi-Step Autonomous UI & Deep-Link Agent
+        // Handles natural WhatsApp ("text Rahul how are you in whatsapp"), YouTube ("open youtube and search jai hanuman"),
+        // Spotify, Google Maps, Chrome/Google, Play Store, Amazon, Flipkart, and generic "open <App> and search <Query>"
+        const looksLikeAutonomousAppTask =
+          /\b(?:whats\s*app|you\s*tube|spotify|play\s*store|amazon|flipkart|google\s*maps|maps|chrome|gmail|email|telegram|swiggy|zomato|twitter|uber|instagram)\b/i.test(cleanedInput) &&
+          /\b(?:text|message|send|search|play|watch|find|look\s+up|navigate|directions|install|download|saying|email|mail|order|book|ride|to)\b/i.test(cleanedInput)
+        const looksLikeGenericCompoundSearch = /^open\s+[A-Za-z0-9\s]{2,24}?\s+and\s+(?:search|find|look\s+up|play|message|text)\s+.+$/i.test(cleanedInput)
+        const looksLikeNavigation = /^(?:navigate\s+to|get\s+directions\s+to|directions\s+to|take\s+me\s+to)\s+.+$/i.test(cleanedInput)
+
+        if (looksLikeAutonomousAppTask || looksLikeGenericCompoundSearch || looksLikeNavigation) {
           try {
             const autoRes = await LauncherPlugin.executeAutonomousTask({ command: cleanedInput })
             if (autoRes?.handled) {
-              result = { success: true, response: 'Executing your multi-step WhatsApp message now.' }
+              result = { success: true, response: autoRes.response || 'Executing your task now.' }
               didClose = true
               shouldKeepListening = false
             }
-          } catch {}
+          } catch { }
         }
 
         // Superpower 3: Cross-App Notification Brain ("What did I miss?" / "Catch me up")
@@ -155,18 +161,24 @@ export default function useOfflineAssistantCommand({
             setStatusText('Scanning unread notifications...')
             const notifSummary = await handleNotifications()
             if (notifSummary && notifSummary !== 'No new notifications.') {
-              const aiDigest = await queryIrisAI(
-                `Group and summarize these unread notifications by priority in 2 crisp spoken sentences: ${notifSummary}`,
-                (chunk) => setStatusText(chunk),
-                conversationHistoryRef.current
-              )
-              result = { success: true, response: aiDigest || notifSummary }
-              shouldKeepListening = true
-              aiQueryRan = true
+              try {
+                const aiDigest = await queryIrisAI(
+                  `Group and summarize these unread notifications by priority in 2 crisp spoken sentences: ${notifSummary}`,
+                  (chunk) => setStatusText(chunk),
+                  conversationHistoryRef.current
+                )
+                result = { success: true, response: aiDigest || notifSummary }
+                shouldKeepListening = true
+                aiQueryRan = true
+              } catch {
+                result = { success: true, response: notifSummary }
+              }
             } else {
               result = { success: true, response: "You're all caught up with zero unread notifications." }
             }
-          } catch {}
+          } catch {
+            result = { success: true, response: "I couldn't read your notifications right now." }
+          }
         }
 
         const isConversationalFollowupOrMemory =
@@ -187,9 +199,9 @@ export default function useOfflineAssistantCommand({
 
           const actionLines = deviceActionSummary
             ? deviceActionSummary
-                .split('\n')
-                .filter((l) => l.trim().startsWith('- '))
-                .map((l) => l.replace(/^\s*-\s*/, '').trim())
+              .split('\n')
+              .filter((l) => l.trim().startsWith('- '))
+              .map((l) => l.replace(/^\s*-\s*/, '').trim())
             : []
 
           const hasKnowledgeQuestion = /\b(?:who|what|why|how|when|where|explain|tell\s+me|summarize|analyze|write|draft|translate|joke|story|weather|news|meaning|define|difference|remember)\b/i.test(cleanedInput)
@@ -267,13 +279,30 @@ export default function useOfflineAssistantCommand({
       if (result.commands?.length > 0) {
         for (const cmd of result.commands) {
           const res = await dispatchCommand(cmd)
-          if (res?.close || cmd.action === 'open' || cmd.action === 'call' || cmd.action === 'uninstall') {
-            didClose = true
-            shouldKeepListening = false
+          if (res?.requireMoreContext) {
+            setPendingContext(res.requireMoreContext)
+            if (res.response) {
+              responseText = res.response
+              setStatusText(res.response)
+            }
+            didClose = false
+            shouldKeepListening = res.keepListening !== false
+            continue
           }
           if (res?.error) {
             setStatusText(res.error)
             responseText = res.error
+            didClose = false
+            shouldKeepListening = false
+            continue
+          }
+          if (res?.response) {
+            responseText = res.response
+            setStatusText(res.response)
+          }
+          if (res?.close || cmd.action === 'open' || cmd.action === 'call' || cmd.action === 'uninstall') {
+            didClose = true
+            shouldKeepListening = false
           }
         }
       }
@@ -293,7 +322,7 @@ export default function useOfflineAssistantCommand({
           syncActionTurnToAssistantStore(text, responseText)
         }
         if (!speechInterruptRef.current && localStorage.getItem('assistant_tts_enabled') !== 'false') {
-          speakTextNative(responseText).catch(() => {})
+          speakTextNative(responseText).catch(() => { })
         }
         return
       }
@@ -323,7 +352,7 @@ export default function useOfflineAssistantCommand({
       setIsProcessing(false)
       useAssistantStore.getState().setIsGenerating(false)
       if (!pendingContextRef.current && !shouldKeepListening) {
-        LauncherPlugin.stopOfflineSpeech().catch(() => {})
+        LauncherPlugin.stopOfflineSpeech().catch(() => { })
       }
       if (isVisibleRef.current) {
         if (pendingContextRef.current) {
@@ -355,7 +384,7 @@ export default function useOfflineAssistantCommand({
         }
       }
     }
-  }, [pendingContext, setPendingContext, pendingContextRef, pendingSuggestionsRef, pendingUninstallAppRef, pendingReminderTextRef, speechInterruptRef, conversationHistoryRef, mountedRef, timeoutsRef, isVisibleRef, setStatusText, setIsProcessing, setUserTranscript, startListening, onClose, dispatchCommand, speakTextNative, handleNotifications])
+  }, [setPendingContext, pendingContextRef, pendingSuggestionsRef, pendingUninstallAppRef, pendingReminderTextRef, speechInterruptRef, conversationHistoryRef, mountedRef, timeoutsRef, isVisibleRef, setStatusText, setIsProcessing, setUserTranscript, startListening, onClose, dispatchCommand, speakTextNative, handleNotifications])
 
   return { handleCommand }
 }

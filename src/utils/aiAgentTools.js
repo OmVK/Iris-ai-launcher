@@ -13,6 +13,7 @@ import {
   getScreenContext,
   injectTextToActiveInput,
   toggleFloatingCopilot,
+  executeAutonomousTask,
   makeCall,
   lookupContact,
   lookupContactMultiple,
@@ -105,6 +106,10 @@ if (typeof window !== 'undefined' && !window.__irisUndoListenerAttached) {
       } else if (undo.type === 'memory' && undo.id) {
         const mems = JSON.parse(localStorage.getItem('iris_memory_vault') || '[]').filter((m) => m.id !== undo.id)
         localStorage.setItem('iris_memory_vault', JSON.stringify(mems))
+        if (undo.fact) {
+          const lt = JSON.parse(localStorage.getItem('iris_long_term_memory_v1') || '[]').filter((f) => f !== undo.fact)
+          localStorage.setItem('iris_long_term_memory_v1', JSON.stringify(lt))
+        }
         msg = 'Removed saved memory.'
       }
       useAssistantStore.getState().setActiveAiResponse(msg)
@@ -1626,6 +1631,26 @@ export async function executeDeviceAgentIntent(prompt, onProgress) {
       cleanedPrompt = macros[triggerKey]
     }
   } catch {}
+
+  // Universal Multi-Step Autonomous App Task (WhatsApp, YouTube, Spotify, Maps, Chrome, Play Store, Amazon, Flipkart, Generic App Search)
+  const looksLikeAutonomousAppTask =
+    /\b(?:whats\s*app|you\s*tube|spotify|play\s*store|amazon|flipkart|google\s*maps|maps|chrome|gmail|email|telegram|swiggy|zomato|twitter|uber|instagram)\b/i.test(cleanedPrompt) &&
+    /\b(?:text|message|send|search|play|watch|find|look\s+up|navigate|directions|install|download|saying|email|mail|order|book|ride|to)\b/i.test(cleanedPrompt)
+  const looksLikeGenericCompoundSearch = /^open\s+[A-Za-z0-9\s]{2,24}?\s+and\s+(?:search|find|look\s+up|play|message|text)\s+.+$/i.test(cleanedPrompt)
+  const looksLikeNavigation = /^(?:navigate\s+to|get\s+directions\s+to|directions\s+to|take\s+me\s+to)\s+.+$/i.test(cleanedPrompt)
+
+  if (looksLikeAutonomousAppTask || looksLikeGenericCompoundSearch || looksLikeNavigation) {
+    try {
+      const autoRes = await executeAutonomousTask(cleanedPrompt)
+      if (autoRes?.handled) {
+        const msg = autoRes.response || 'Executed app action.'
+        const badge = [{ icon: 'bolt', label: msg.slice(0, 32), ok: true }]
+        emitStepProgress(badge)
+        if (typeof onProgress === 'function') onProgress(badge)
+        return `\n[REAL-TIME DEVICE OS ACTIONS EXECUTED BY IRIS]:\n- ${msg}\nConfirm these completed hardware/OS actions clearly and concisely in your response.`
+      }
+    } catch {}
+  }
 
   // MODULE 6: SCHEDULED & DELAYED CONDITIONAL TASKS ("In 10 minutes, turn off flashlight and lock my screen")
   const scheduledMatch = cleanedPrompt.match(/^(?:in|after)\s+(\d{1,3})\s*(seconds?|secs?|minutes?|mins?)\s*[,:]?\s+(.+)$/i)

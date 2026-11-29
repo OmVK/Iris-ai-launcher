@@ -132,11 +132,44 @@ export function sanitizeGeminiModelId(modelId) {
   return cleaned
 }
 
+export function normalizeGeminiContents(contents) {
+  if (!Array.isArray(contents)) return []
+  const normalized = []
+  for (const item of contents) {
+    if (!item || !Array.isArray(item.parts) || item.parts.length === 0) continue
+    const role = item.role === 'model' || item.role === 'assistant' ? 'model' : 'user'
+    const validParts = item.parts.filter(p => p && (typeof p.text === 'string' ? p.text.length > 0 : Boolean(p.inlineData || p.inline_data)))
+    if (validParts.length === 0) continue
+    if (normalized.length === 0 && role === 'model') {
+      continue
+    }
+    const prev = normalized[normalized.length - 1]
+    if (prev && prev.role === role) {
+      prev.parts = [...prev.parts, ...validParts]
+    } else {
+      normalized.push({ role, parts: [...validParts] })
+    }
+  }
+  return normalized
+}
+
+export function extractGeminiPartsText(parts) {
+  if (!Array.isArray(parts)) return ''
+  let out = ''
+  for (const p of parts) {
+    if (p && !p.thought && typeof p.text === 'string') {
+      out += p.text
+    }
+  }
+  return out
+}
+
 export function buildGeminiPayload(modelId, contents, systemInstructionText) {
+  const safeContents = normalizeGeminiContents(contents)
   const isGemma = (modelId || '').toLowerCase().includes('gemma')
   if (isGemma || !systemInstructionText) {
-    if (systemInstructionText && Array.isArray(contents) && contents.length > 0) {
-      const cloned = contents.map((c, idx) => {
+    if (systemInstructionText && safeContents.length > 0) {
+      const cloned = safeContents.map((c, idx) => {
         if (idx === 0 && c.role === 'user' && Array.isArray(c.parts) && c.parts.length > 0) {
           const firstPart = c.parts[0]
           if (typeof firstPart.text === 'string') {
@@ -148,15 +181,19 @@ export function buildGeminiPayload(modelId, contents, systemInstructionText) {
               ],
             }
           }
+          return {
+            ...c,
+            parts: [{ text: `[System Instructions]:\n${systemInstructionText}` }, ...c.parts],
+          }
         }
         return c
       })
       return { contents: cloned }
     }
-    return { contents }
+    return { contents: safeContents }
   }
   return {
-    contents,
+    contents: safeContents,
     systemInstruction: { parts: [{ text: systemInstructionText }] },
   }
 }

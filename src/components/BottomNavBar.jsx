@@ -272,6 +272,14 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
   }, [])
 
   const handleNavClick = useCallback((id) => {
+    if (holdTriggeredRef.current) {
+      holdTriggeredRef.current = false
+      return
+    }
+    if (isSwiping.current) {
+      isSwiping.current = false
+      return
+    }
     HapticFeedback.light()
     const s = springStateRef.current
     if (s.initialized && id === activePage) {
@@ -329,18 +337,18 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
     clearHoldTimer()
 
     // 1. If dock hold assistant is disabled in settings, do not start hold timer
-    if (!dockHoldAssistant) return
+    const isDockHoldActive = dockHoldAssistant || localStorage.getItem('iris_assistant_activation_mode') === 'DOCK_HOLD'
+    if (!isDockHoldActive) return
 
-    // 2. Bottom safe area exclusion: ignore hold gesture if touch originates within 32px of screen bottom
-    // to preserve Android system navigation / Recent Apps gesture swipe on devices like S24 Ultra
+    // 2. Bottom safe area exclusion: ignore hold gesture only in the bottom 10px navigation bar edge
     const screenH = typeof window !== 'undefined' ? window.innerHeight : 800
-    if (touchStartY.current > screenH - 32) return
+    if (touchStartY.current > screenH - 10) return
 
     holdTimerRef.current = setTimeout(() => {
       holdTriggeredRef.current = true
       HapticFeedback.double()
       window.dispatchEvent(new CustomEvent('iris-activate-assistant'))
-    }, 1000)
+    }, 850)
   }, [dockHoldAssistant])
 
   const handleTouchMove = useCallback((e) => {
@@ -395,9 +403,9 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
     >
         <div
           ref={navRef}
-          onTouchStart={e => e.stopPropagation()}
-          onTouchMove={e => e.stopPropagation()}
-          onTouchEnd={e => e.stopPropagation()}
+          onTouchStart={e => { e.stopPropagation(); handleTouchStart(e) }}
+          onTouchMove={e => { e.stopPropagation(); handleTouchMove(e) }}
+          onTouchEnd={e => { e.stopPropagation(); handleTouchEnd(e) }}
           className={`pointer-events-auto relative flex items-center justify-center overflow-hidden island-morph ${
             collapsed ? 'is-collapsed' : ''
           } ${isAiActive ? 'animate-aurora-dock-breathe' : ''}`}
@@ -440,9 +448,6 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
         >
           <div 
             onClick={handleDockClick}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
             className="h-[32px] px-3 flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition-transform"
             style={{ width: colWidth }}
           >

@@ -64,8 +64,13 @@ export async function handleSideEffect(effect, deps) {
 
     case 'toggle_flashlight':
       try {
-        const state = await LauncherPlugin.toggleFlashlight()
-        responseText = state?.status ? 'Flashlight on.' : 'Flashlight off.'
+        if (typeof effect.params?.on === 'boolean' && typeof LauncherPlugin.setFlashlight === 'function') {
+          await LauncherPlugin.setFlashlight({ enable: effect.params.on })
+          responseText = effect.params.on ? 'Flashlight on.' : 'Flashlight off.'
+        } else {
+          const state = await LauncherPlugin.toggleFlashlight()
+          responseText = state?.status ? 'Flashlight on.' : 'Flashlight off.'
+        }
       } catch (e) {
         responseText = "I couldn't toggle the flashlight."
       }
@@ -74,7 +79,7 @@ export async function handleSideEffect(effect, deps) {
     case 'set_brightness':
       try {
         const rawLevel = effect.params?.level ?? 50
-        const level = Math.max(0, Math.min(255, Math.round(rawLevel)))
+        const level = Math.max(0, Math.min(100, Math.round(rawLevel)))
         await LauncherPlugin.setBrightness({ level })
         responseText = `Brightness set to ${level} percent.`
       } catch (e) {
@@ -146,7 +151,8 @@ export async function handleSideEffect(effect, deps) {
         const noteText = (effect.params?.text || '').trim()
         if (noteText) {
           const notes = JSON.parse(localStorage.getItem('iris_voice_notes') || '[]')
-          notes.unshift({ id: Date.now(), text: noteText, timestamp: new Date().toLocaleString() })
+          const nowStr = new Date().toLocaleString()
+          notes.unshift({ id: Date.now(), text: noteText, time: nowStr, timestamp: nowStr })
           localStorage.setItem('iris_voice_notes', JSON.stringify(notes))
           responseText = `Saved note: ${noteText}.`
         }
@@ -173,8 +179,9 @@ export async function handleSideEffect(effect, deps) {
         const taskText = (effect.params?.text || '').trim()
         if (taskText) {
           const tasks = JSON.parse(localStorage.getItem('iris_day_tasks') || '[]')
-          tasks.unshift({ id: Date.now(), text: taskText, completed: false })
+          tasks.unshift({ id: Date.now(), text: taskText, done: false, completed: false, time: 'ALL_DAY // DIRECTIVE' })
           localStorage.setItem('iris_day_tasks', JSON.stringify(tasks))
+          window.dispatchEvent(new CustomEvent('TASKS_SYNCED_GLOBALLY'))
           responseText = `Added task: ${taskText}.`
         }
       } catch {
@@ -238,7 +245,7 @@ export async function handleSideEffect(effect, deps) {
             {
               title: "Iris Reminder",
               body: effect.params.task,
-              id: Date.now() + Math.floor(Math.random() * 10000),
+              id: Math.floor((Date.now() % 2000000000) + Math.floor(Math.random() * 10000)),
               schedule: { at: triggerTime }
             }
           ]

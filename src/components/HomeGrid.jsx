@@ -5,6 +5,7 @@ export default function HomeGrid({
   installedApps,
   lockedApps,
   globalIconTheme = 'DEFAULT',
+  iconShape,
   showAppLabels,
   homeIconSize,
   homeTextSize,
@@ -18,7 +19,7 @@ export default function HomeGrid({
   const iconPixel = 48 * (homeIconSize / 100)
   const fontPixel = 8 * (homeTextSize / 100)
   const activeTheme = (globalIconTheme || 'DEFAULT').toUpperCase()
-  const shapeStyle = getIconContainerStyle(activeTheme, iconPixel)
+  const shapeStyle = getIconContainerStyle(iconShape || activeTheme, iconPixel)
   const useVectorGlyph = activeTheme === 'GLYPH_ONLY' || activeTheme === 'RETRO' || activeTheme === 'SOLID'
 
   const dynamicGridStyle = {
@@ -47,7 +48,7 @@ export default function HomeGrid({
             key={app.packageId}
             onContextMenu={(e) => handleContextMenu(e, app)}
             onClick={(e) => handleAppClick(e, app)}
-            className="app-icon-item flex flex-col items-center gap-1.5 group cursor-pointer active:scale-90 transition-all select-none relative pointer-events-auto"
+            className="app-icon-item spring-press flex flex-col items-center gap-1.5 group cursor-pointer select-none relative pointer-events-auto"
           >
             <div
               style={{

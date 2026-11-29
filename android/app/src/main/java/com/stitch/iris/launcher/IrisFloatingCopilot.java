@@ -20,10 +20,16 @@ import android.graphics.RectF;
 import android.graphics.SweepGradient;
 import android.graphics.drawable.GradientDrawable;
 import android.hardware.HardwareBuffer;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -103,6 +109,8 @@ public class IrisFloatingCopilot {
     public static final String KEY_CONTACT_DOSSIERS = "copilot_contact_dossiers_v1";
     public static final String KEY_SAVED_TASKS = "copilot_extracted_tasks_v1";
     public static final String KEY_SAVED_NOTES = "copilot_saved_notes_v1";
+    public static final String KEY_ACTIVATION_MODE = "copilot_activation_mode";
+    public static final String KEY_SHAKE_SENSITIVITY = "copilot_shake_sensitivity";
 
     private static final Pattern OTP_PATTERN = Pattern.compile("(?i)(?:otp|code|pin|verification|passcode|auth)[^0-9]{0,20}\\b(\\d{4,8})\\b|\\b(\\d{4,8})\\b[^0-9]{0,20}(?:is your|verification|otp|code)");
     private static final Pattern URL_PATTERN = Pattern.compile("https?://[^\\s\"<>()]+");
@@ -196,6 +204,7 @@ public class IrisFloatingCopilot {
     private TextView topIslandClockText;
     private WindowManager.LayoutParams auroraParams;
     private boolean isAuroraAttached = false;
+    private long lastAuroraShownAtMs = 0L;
     private int auroraModeState = 0; // 0 = LISTENING, 1 = THINKING, 2 = SPEAKING, 3 = IDLE
     private float auroraVoiceLevel = 0f;
     private TextView auroraStatusBadge;
@@ -221,6 +230,78 @@ public class IrisFloatingCopilot {
     private float islandVelR = 0f;
     private float islandVelSx = 0f;
     private float islandVelSy = 0f;
+
+    // System-Wide Wrist Shake Sensor state (works across all apps & IRIS Home)
+    private volatile String activationMode = "SYSTEM_ASSIST";
+    private volatile String shakeSensitivity = "NORMAL";
+    private volatile boolean isDeviceLocked = false;
+    private ClipboardManager.OnPrimaryClipChangedListener clipboardListener;
+    private SensorManager sensorManager;
+    private Sensor accelerometerSensor;
+    private boolean isUsingLinearAcceleration = false;
+    private boolean isShakeSensorRegistered = false;
+    private float lastAccel = SensorManager.GRAVITY_EARTH;
+    private float currentAccel = SensorManager.GRAVITY_EARTH;
+    private float shakeFiltered = 0f;
+    private int shakePeakCount = 0;
+    private long firstShakePeakMs = 0L;
+    private long lastShakeTriggerMs = 0L;
+
+    private final SensorEventListener wristShakeListener = new SensorEventListener() {
+        @Override
+        public void onSensorChanged(SensorEvent event) {
+            if (event == null || event.values == null || event.values.length < 3) return;
+            if (!"WRIST_SHAKE".equalsIgnoreCase(activationMode) || isDeviceLocked) return;
+
+            float x = event.values[0];
+            float y = event.values[1];
+            float z = event.values[2];
+            float mag = (float) Math.sqrt(x * x + y * y + z * z);
+            if (isUsingLinearAcceleration) {
+                shakeFiltered = shakeFiltered * 0.55f + mag * 0.45f;
+            } else {
+                lastAccel = currentAccel;
+                currentAccel = mag;
+                float delta = currentAccel - lastAccel;
+                shakeFiltered = shakeFiltered * 0.82f + delta;
+            }
+
+            float threshold;
+            int requiredPeaks;
+            if ("LIGHT".equalsIgnoreCase(shakeSensitivity)) {
+                threshold = isUsingLinearAcceleration ? 9.5f : 8.5f;
+                requiredPeaks = 1;
+            } else if ("FIRM".equalsIgnoreCase(shakeSensitivity)) {
+                threshold = isUsingLinearAcceleration ? 16.0f : 14.5f;
+                requiredPeaks = 2;
+            } else {
+                threshold = isUsingLinearAcceleration ? 12.2f : 11.2f;
+                requiredPeaks = 2;
+            }
+
+            if (Math.abs(shakeFiltered) > threshold) {
+                long now = System.currentTimeMillis();
+                if (now - lastShakeTriggerMs < 1600L) return;
+                if (now - firstShakePeakMs > 780L) {
+                    shakePeakCount = 0;
+                    firstShakePeakMs = now;
+                }
+                if (now - firstShakePeakMs == 0L || (now - firstShakePeakMs >= 90L)) {
+                    shakePeakCount++;
+                    firstShakePeakMs = now;
+                }
+                if (shakePeakCount >= requiredPeaks) {
+                    shakePeakCount = 0;
+                    shakeFiltered = 0f;
+                    lastShakeTriggerMs = now;
+                    triggerUniversalWristShakeAssistant();
+                }
+            }
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    };
 
     public static boolean isScreenLocked(Context ctx) {
         if (ctx == null) return true;
@@ -263,7 +344,8 @@ public class IrisFloatingCopilot {
         this.service = service;
         this.windowManager = (WindowManager) service.getSystemService(Context.WINDOW_SERVICE);
         this.mainHandler = new Handler(Looper.getMainLooper());
-        this.executor = Executors.newSingleThreadExecutor();
+        this.executor = Executors.newFixedThreadPool(2);
+        this.isDeviceLocked = isScreenLocked(service);
 
         loadSettingsFromPrefs();
         createPillView();
@@ -273,6 +355,7 @@ public class IrisFloatingCopilot {
         updateVisualStyles();
         registerClipboardTrigger();
         registerLockStateReceiver();
+        updateWristShakeSensorState();
     }
 
     private void registerLockStateReceiver() {
@@ -283,10 +366,16 @@ public class IrisFloatingCopilot {
                     if (intent == null || intent.getAction() == null) return;
                     String act = intent.getAction();
                     if (Intent.ACTION_SCREEN_OFF.equals(act) || isScreenLocked(service)) {
+                        isDeviceLocked = true;
                         mainHandler.post(() -> {
+                            hideAuroraScreenOverlay();
                             hideCard();
                             hidePill();
+                            unregisterWristShakeSensor();
                         });
+                    } else if (Intent.ACTION_SCREEN_ON.equals(act) || Intent.ACTION_USER_PRESENT.equals(act)) {
+                        isDeviceLocked = isScreenLocked(service);
+                        mainHandler.post(IrisFloatingCopilot.this::updateWristShakeSensorState);
                     }
                 }
             };
@@ -294,7 +383,12 @@ public class IrisFloatingCopilot {
             filter.addAction(Intent.ACTION_SCREEN_OFF);
             filter.addAction(Intent.ACTION_SCREEN_ON);
             filter.addAction(Intent.ACTION_USER_PRESENT);
-            service.registerReceiver(lockStateReceiver, filter);
+            androidx.core.content.ContextCompat.registerReceiver(
+                    service,
+                    lockStateReceiver,
+                    filter,
+                    androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            );
         } catch (Exception ignored) {}
     }
 
@@ -375,8 +469,11 @@ public class IrisFloatingCopilot {
         try {
             ClipboardManager cm = (ClipboardManager) service.getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) {
-                cm.addPrimaryClipChangedListener(() -> {
-                    if (!isEnabled || !clipboardTrigger || isScreenLocked(service)) return;
+                if (clipboardListener != null) {
+                    try { cm.removePrimaryClipChangedListener(clipboardListener); } catch (Exception ignored) {}
+                }
+                clipboardListener = () -> {
+                    if (!isEnabled || !clipboardTrigger || isDeviceLocked || isScreenLocked(service)) return;
                     if (isForegroundIrisHome()) return;
                     try {
                         ClipData clip = cm.getPrimaryClip();
@@ -389,7 +486,8 @@ public class IrisFloatingCopilot {
                             }
                         }
                     } catch (Exception ignored) {}
-                });
+                };
+                cm.addPrimaryClipChangedListener(clipboardListener);
             }
         } catch (Exception ignored) {}
     }
@@ -408,6 +506,91 @@ public class IrisFloatingCopilot {
         this.personaMode = prefs.getString(KEY_PERSONA_MODE, "AUTO");
         this.userBio = prefs.getString(KEY_USER_BIO, "");
         this.clipboardTrigger = prefs.getBoolean(KEY_CLIPBOARD_TRIGGER, true);
+        this.activationMode = prefs.getString(KEY_ACTIVATION_MODE, "SYSTEM_ASSIST");
+        this.shakeSensitivity = prefs.getString(KEY_SHAKE_SENSITIVITY, "NORMAL");
+    }
+
+    public static void syncActivationConfig(Context context, String mode, String sensitivity) {
+        if (context == null) return;
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            SharedPreferences.Editor ed = prefs.edit();
+            if (mode != null && !mode.isEmpty()) ed.putString(KEY_ACTIVATION_MODE, mode);
+            if (sensitivity != null && !sensitivity.isEmpty()) ed.putString(KEY_SHAKE_SENSITIVITY, sensitivity);
+            ed.apply();
+            IrisFloatingCopilot copilot = getInstance();
+            if (copilot != null) {
+                if (mode != null && !mode.isEmpty()) copilot.activationMode = mode;
+                if (sensitivity != null && !sensitivity.isEmpty()) copilot.shakeSensitivity = sensitivity;
+                copilot.mainHandler.post(copilot::updateWristShakeSensorState);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void updateWristShakeSensorState() {
+        if ("WRIST_SHAKE".equalsIgnoreCase(activationMode) && !isScreenLocked(service)) {
+            registerWristShakeSensor();
+        } else {
+            unregisterWristShakeSensor();
+        }
+    }
+
+    private void registerWristShakeSensor() {
+        if (isShakeSensorRegistered) return;
+        try {
+            if (sensorManager == null) {
+                sensorManager = (SensorManager) service.getSystemService(Context.SENSOR_SERVICE);
+            }
+            if (sensorManager != null && accelerometerSensor == null) {
+                Sensor linAcc = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION);
+                if (linAcc != null) {
+                    accelerometerSensor = linAcc;
+                    isUsingLinearAcceleration = true;
+                } else {
+                    accelerometerSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+                    isUsingLinearAcceleration = false;
+                }
+            }
+            if (sensorManager != null && accelerometerSensor != null) {
+                sensorManager.registerListener(wristShakeListener, accelerometerSensor, SensorManager.SENSOR_DELAY_UI, 100_000);
+                isShakeSensorRegistered = true;
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void unregisterWristShakeSensor() {
+        if (!isShakeSensorRegistered) return;
+        try {
+            if (sensorManager != null) {
+                sensorManager.unregisterListener(wristShakeListener);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            isShakeSensorRegistered = false;
+        }
+    }
+
+    private void triggerUniversalWristShakeAssistant() {
+        mainHandler.post(() -> {
+            if (isScreenLocked(service)) return;
+            try {
+                Vibrator vib = (Vibrator) service.getSystemService(Context.VIBRATOR_SERVICE);
+                if (vib != null && vib.hasVibrator()) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        vib.vibrate(VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE));
+                    } else {
+                        vib.vibrate(45);
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            if (isForegroundIrisHome()) {
+                hideAuroraScreenOverlay();
+                LauncherPlugin.onVoiceAssistTriggered();
+            } else {
+                showAuroraScreenOverlay();
+            }
+        });
     }
 
     public void reloadSettings() {
@@ -633,7 +816,7 @@ public class IrisFloatingCopilot {
                                     if (primaryAppBounds.isEmpty() || w.isActive()) {
                                         primaryAppBounds.set(wb);
                                     }
-                                } else if (detectedAppPkg.isEmpty() && (w.isActive() || w.isFocused())) {
+                                } else if (detectedAppPkg.isEmpty() && MainActivity.isIrisHomeResumed && (w.isActive() || w.isFocused())) {
                                     detectedAppPkg = wPkg;
                                 }
                             }
@@ -666,7 +849,7 @@ public class IrisFloatingCopilot {
                         if (isKeyboardIdentifier(rootPkg)) {
                             realImeWindowOpen = true;
                         } else if (!isTransientSystemOrKeyboardPackage(rootPkg)) {
-                            if (!rootPkg.equals(service.getPackageName()) || this.currentPackage.isEmpty()) {
+                            if (!rootPkg.equals(service.getPackageName()) || (MainActivity.isIrisHomeResumed && this.currentPackage.isEmpty())) {
                                 detectedAppPkg = rootPkg;
                             }
                         }
@@ -777,17 +960,35 @@ public class IrisFloatingCopilot {
         });
     }
 
+    public void onIrisHomeResumed() {
+        this.currentPackage = service.getPackageName();
+        mainHandler.post(() -> {
+            if (System.currentTimeMillis() - lastAuroraShownAtMs > 800L) {
+                hideAuroraScreenOverlay();
+            }
+            hidePill();
+            hideCard();
+        });
+    }
+
     public void onPackageChanged(String newPackage) {
         if (newPackage == null || newPackage.isEmpty()) return;
         if (!isTransientSystemOrKeyboardPackage(newPackage)) {
-            if (!newPackage.equals(this.currentPackage)) {
-                deepScanBuffer.clear();
-            }
-            this.currentPackage = newPackage;
-            if (!newPackage.equals(service.getPackageName())) {
-                this.lastForegroundAppPackage = newPackage;
+            if (newPackage.equals(service.getPackageName())) {
+                // Ignore window events from our own overlays / IrisAssistActivity unless MainActivity is truly resumed
+                if (!MainActivity.isIrisHomeResumed) {
+                    return;
+                }
+                this.currentPackage = newPackage;
+                if (System.currentTimeMillis() - lastAuroraShownAtMs > 1200L) {
+                    mainHandler.post(this::hideAuroraScreenOverlay);
+                }
             } else {
-                mainHandler.post(this::hideAuroraScreenOverlay);
+                if (!newPackage.equals(this.currentPackage)) {
+                    deepScanBuffer.clear();
+                }
+                this.currentPackage = newPackage;
+                this.lastForegroundAppPackage = newPackage;
             }
         } else if (isKeyboardIdentifier(newPackage)) {
             lastImeEventSignalMs = System.currentTimeMillis();
@@ -1960,9 +2161,29 @@ public class IrisFloatingCopilot {
     }
 
     private void cleanup() {
+        mainHandler.removeCallbacksAndMessages(null);
+        unregisterWristShakeSensor();
+        stopPillSpring();
+        stopCardSpring();
+        stopTopIslandSpring();
         hideAuroraScreenOverlay();
-        hideCard();
-        hidePill();
+        if (isCardAttached && cardView != null) {
+            try { windowManager.removeViewImmediate(cardView); } catch (Exception ignored) {}
+            isCardAttached = false;
+        }
+        if (isPillAttached && pillView != null) {
+            try { windowManager.removeViewImmediate(pillView); } catch (Exception ignored) {}
+            isPillAttached = false;
+        }
+        lastTargetInputNode = null;
+        lastSendButtonNode = null;
+        if (clipboardListener != null) {
+            try {
+                ClipboardManager cm = (ClipboardManager) service.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.removePrimaryClipChangedListener(clipboardListener);
+            } catch (Exception ignored) {}
+            clipboardListener = null;
+        }
         if (lockStateReceiver != null) {
             try { service.unregisterReceiver(lockStateReceiver); } catch (Exception ignored) {}
             lockStateReceiver = null;
@@ -2001,33 +2222,14 @@ public class IrisFloatingCopilot {
     }
 
     public boolean isForegroundIrisHome() {
+        if (MainActivity.isIrisHomeResumed) return true;
         String irisPkg = service.getPackageName();
-        try {
-            List<AccessibilityWindowInfo> windows = service.getWindows();
-            if (windows != null) {
-                for (AccessibilityWindowInfo w : windows) {
-                    if (w == null || w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
-                    AccessibilityNodeInfo root = w.getRoot();
-                    if (root != null && root.getPackageName() != null) {
-                        String pkg = root.getPackageName().toString();
-                        if (isTransientSystemOrKeyboardPackage(pkg)) continue;
-                        if (w.isActive() || w.isFocused()) {
-                            return irisPkg.equals(pkg);
-                        }
-                    }
-                }
-            }
-        } catch (Exception ignored) {}
-        try {
-            AccessibilityNodeInfo activeRoot = service.getRootInActiveWindow();
-            if (activeRoot != null && activeRoot.getPackageName() != null) {
-                String activePkg = activeRoot.getPackageName().toString();
-                if (!isTransientSystemOrKeyboardPackage(activePkg)) {
-                    return irisPkg.equals(activePkg);
-                }
-            }
-        } catch (Exception ignored) {}
-        return currentPackage == null || currentPackage.isEmpty() || irisPkg.equals(currentPackage);
+        // If IrisAssistActivity just paused MainActivity < 450ms ago while the user was on IRIS Home
+        if ((System.currentTimeMillis() - MainActivity.lastIrisHomePausedAtMs < 450L)
+                && (currentPackage == null || currentPackage.isEmpty() || irisPkg.equals(currentPackage))) {
+            return true;
+        }
+        return false;
     }
 
     public static boolean triggerInAppAuroraAssistant(Context ctx) {
@@ -2132,8 +2334,20 @@ public class IrisFloatingCopilot {
                 updateTopIslandBorderStyle();
                 Bundle params = new Bundle();
                 auroraTts.speak(cleanSpoken, TextToSpeech.QUEUE_FLUSH, params, utteranceId != null ? utteranceId : ("AURORA_TURN_" + System.currentTimeMillis()));
+                return;
             } catch (Exception ignored) {}
         }
+        // Fallback when TTS engine is not ready yet: ensure Top Island never stays stuck in THINKING
+        mainHandler.post(() -> {
+            if (!isAuroraAttached) return;
+            if ("AURORA_GOODBYE".equals(utteranceId)) {
+                hideAuroraScreenOverlay();
+                return;
+            }
+            auroraModeState = 3;
+            updateTopIslandBorderStyle();
+            if (auroraStatusBadge != null) auroraStatusBadge.setText("READY");
+        });
     }
 
     private void stopAuroraTts() {
@@ -2569,6 +2783,7 @@ public class IrisFloatingCopilot {
 
     public void showAuroraScreenOverlay() {
         if (isScreenLocked(service)) return;
+        lastAuroraShownAtMs = System.currentTimeMillis();
         // Snapshot the current screen immediately before showing the Top Bar Island
         lastAuroraScreenContext = extractScreenContext();
         lastAuroraDraftReply = "";
@@ -2635,9 +2850,29 @@ public class IrisFloatingCopilot {
         }
     }
 
+    private void destroyAuroraSpeechRecognizer() {
+        if (auroraSpeechRecognizer != null) {
+            try { auroraSpeechRecognizer.destroy(); } catch (Exception ignored) {}
+            auroraSpeechRecognizer = null;
+        }
+    }
+
     private void startAuroraVoiceListening(final boolean isFollowup) {
         if (!isAuroraAttached) return;
         stopAuroraTts();
+        if (androidx.core.content.ContextCompat.checkSelfPermission(service, android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            auroraModeState = 3;
+            updateTopIslandBorderStyle();
+            if (auroraStatusBadge != null) auroraStatusBadge.setText("MIC OFF");
+            if (auroraUserTranscriptView != null) auroraUserTranscriptView.setText("Grant microphone permission in IRIS Settings.");
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(service)) {
+            auroraModeState = 3;
+            updateTopIslandBorderStyle();
+            if (auroraStatusBadge != null) auroraStatusBadge.setText("NO STT");
+            return;
+        }
         try {
             if (auroraSpeechRecognizer == null) {
                 auroraSpeechRecognizer = SpeechRecognizer.createSpeechRecognizer(service);
@@ -2673,8 +2908,16 @@ public class IrisFloatingCopilot {
                         auroraVoiceLevel = 0f;
                         isAuroraListening = false;
                         if (auroraMicButton != null) auroraMicButton.setText("🎙️");
+                        // Destroy and recreate recognizer on fatal/busy states so future listens never permanently fail
+                        if (error == SpeechRecognizer.ERROR_CLIENT
+                                || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                                || error == 11) {
+                            destroyAuroraSpeechRecognizer();
+                        }
+                        auroraModeState = 3;
+                        updateTopIslandBorderStyle();
                         if (auroraStatusBadge != null) {
-                            auroraStatusBadge.setText("TAP 🎙️");
+                            auroraStatusBadge.setText(isFollowup ? "READY" : "TAP 🎙️");
                         }
                     }
 
@@ -2857,24 +3100,31 @@ public class IrisFloatingCopilot {
                         mainHandler.post(() -> {
                             if (auroraOverlayRoot != null) auroraOverlayRoot.setVisibility(View.VISIBLE);
                         });
+                        HardwareBuffer hb = null;
+                        Bitmap hwBitmap = null;
+                        Bitmap swBitmap = null;
                         try {
-                            HardwareBuffer hb = screenshot.getHardwareBuffer();
-                            Bitmap hwBitmap = Bitmap.wrapHardwareBuffer(hb, screenshot.getColorSpace());
+                            hb = screenshot.getHardwareBuffer();
+                            hwBitmap = hb != null ? Bitmap.wrapHardwareBuffer(hb, screenshot.getColorSpace()) : null;
                             if (hwBitmap != null) {
-                                Bitmap swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false);
+                                swBitmap = hwBitmap.copy(Bitmap.Config.ARGB_8888, false);
                                 hwBitmap.recycle();
+                                hwBitmap = null;
                                 hb.close();
+                                hb = null;
 
                                 int maxW = 960;
-                                if (swBitmap.getWidth() > maxW) {
+                                if (swBitmap != null && swBitmap.getWidth() > maxW) {
                                     int newH = (int) ((float) swBitmap.getHeight() * maxW / swBitmap.getWidth());
                                     Bitmap scaled = Bitmap.createScaledBitmap(swBitmap, maxW, newH, true);
                                     swBitmap.recycle();
                                     swBitmap = scaled;
                                 }
+                                if (swBitmap == null) throw new Exception("Failed to decode screen bitmap");
                                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
                                 swBitmap.compress(Bitmap.CompressFormat.JPEG, 76, baos);
                                 swBitmap.recycle();
+                                swBitmap = null;
                                 String base64Jpeg = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
 
                                 String prompt = (visionQuestion != null && !visionQuestion.isEmpty())
@@ -2887,6 +3137,9 @@ public class IrisFloatingCopilot {
                                 recordNativeMemoryAndTurn("[Vision Scan] " + (visionQuestion != null ? visionQuestion : "Analyze screen"), cleanVisionOut);
                                 mainHandler.post(() -> {
                                     if (!isAuroraAttached) return;
+                                    auroraModeState = 3;
+                                    updateTopIslandBorderStyle();
+                                    if (auroraStatusBadge != null) auroraStatusBadge.setText("VISION");
                                     if (auroraAiResponseView != null) {
                                         auroraAiResponseView.setVisibility(View.VISIBLE);
                                         auroraAiResponseView.setText(cleanVisionOut.isEmpty() ? "No visual details detected." : cleanVisionOut);
@@ -2894,21 +3147,48 @@ public class IrisFloatingCopilot {
                                     morphTopIslandToState(true, false);
                                     speakAuroraText(cleanVisionOut, "AURORA_VISION_" + System.currentTimeMillis());
                                 });
+                            } else {
+                                mainHandler.post(() -> {
+                                    auroraModeState = 3;
+                                    updateTopIslandBorderStyle();
+                                    if (auroraStatusBadge != null) auroraStatusBadge.setText("READY");
+                                    if (auroraAiResponseView != null) {
+                                        auroraAiResponseView.setVisibility(View.VISIBLE);
+                                        auroraAiResponseView.setText("Could not capture screen image.");
+                                    }
+                                    morphTopIslandToState(true, false);
+                                });
                             }
                         } catch (Exception e) {
                             mainHandler.post(() -> {
+                                auroraModeState = 3;
+                                updateTopIslandBorderStyle();
+                                if (auroraStatusBadge != null) auroraStatusBadge.setText("READY");
                                 if (auroraAiResponseView != null) {
                                     auroraAiResponseView.setVisibility(View.VISIBLE);
                                     auroraAiResponseView.setText("Vision error: " + e.getMessage());
                                 }
                                 morphTopIslandToState(true, false);
                             });
+                        } finally {
+                            if (swBitmap != null && !swBitmap.isRecycled()) {
+                                try { swBitmap.recycle(); } catch (Exception ignored) {}
+                            }
+                            if (hwBitmap != null && !hwBitmap.isRecycled()) {
+                                try { hwBitmap.recycle(); } catch (Exception ignored) {}
+                            }
+                            if (hb != null) {
+                                try { hb.close(); } catch (Exception ignored) {}
+                            }
                         }
                     }
 
                     @Override
                     public void onFailure(int errorCode) {
                         mainHandler.post(() -> {
+                            auroraModeState = 3;
+                            updateTopIslandBorderStyle();
+                            if (auroraStatusBadge != null) auroraStatusBadge.setText("READY");
                             if (auroraOverlayRoot != null) auroraOverlayRoot.setVisibility(View.VISIBLE);
                             if (auroraAiResponseView != null) {
                                 auroraAiResponseView.setVisibility(View.VISIBLE);
@@ -3008,80 +3288,535 @@ public class IrisFloatingCopilot {
         });
     }
 
-    // SUPERPOWER 1: Autonomous Multi-Step UI Action Agent ("Do It For Me" Mode)
-    public boolean tryExecuteAutonomousAgentCommand(final String cleanInput) {
-        if (cleanInput == null) return false;
-
-        // Pattern A: "Message <Name> on WhatsApp saying <Message>" / "WhatsApp <Name> that <Message>" / "Send a WhatsApp to <Name> <Message>"
-        Matcher waMatcher = Pattern.compile(
-                "(?i)^(?:send\\s+(?:a\\s+)?(?:whatsapp|message)\\s+to|message|whatsapp|text)\\s+([A-Za-z0-9_\\s]{2,28}?)\\s+(?:on\\s+whatsapp\\s+)?(?:saying|that|with|:)\\s+(.+)$"
-        ).matcher(cleanInput.trim());
-        if (waMatcher.find()) {
-            final String targetContact = waMatcher.group(1).trim();
-            final String messageBody = waMatcher.group(2).trim();
-            final boolean autoSend = cleanInput.toLowerCase().contains("and send");
-            runAutonomousWhatsAppFlow(targetContact, messageBody, autoSend);
-            return true;
+    // SUPERPOWER 1: Universal Autonomous Multi-Step App & OS Action Agent ("Do It For Me" Mode)
+    private static String lookupContactPhoneNumber(Context ctx, String contactName) {
+        if (ctx == null || contactName == null || contactName.trim().isEmpty()) return null;
+        if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_CONTACTS)
+                != PackageManager.PERMISSION_GRANTED) {
+            return null;
         }
-
-        // Pattern B: "Search YouTube for <Query>" / "Play <Query> on YouTube"
-        Matcher ytMatcher = Pattern.compile(
-                "(?i)^(?:search\\s+youtube\\s+for|play\\s+on\\s+youtube|open\\s+youtube\\s+and\\s+(?:search|play))\\s+(.+)$|^play\\s+(.+?)\\s+on\\s+youtube$"
-        ).matcher(cleanInput.trim());
-        if (ytMatcher.find()) {
-            String q = ytMatcher.group(1) != null ? ytMatcher.group(1).trim() : ytMatcher.group(2).trim();
-            runAutonomousYouTubeFlow(q);
-            return true;
-        }
-
-        // Pattern C: "Navigate to <Place>" / "Directions to <Place>"
-        Matcher mapMatcher = Pattern.compile("(?i)^(?:navigate\\s+to|get\\s+directions\\s+to|directions\\s+to|take\\s+me\\s+to)\\s+(.+)$").matcher(cleanInput.trim());
-        if (mapMatcher.find()) {
-            String place = mapMatcher.group(1).trim();
-            try {
-                Intent mapIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("google.navigation:q=" + URLEncoder.encode(place, "UTF-8")));
-                mapIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                service.startActivity(mapIntent);
-                String msg = "Starting Google Maps navigation to " + place + ".";
-                if (auroraAiResponseView != null) {
-                    auroraAiResponseView.setVisibility(View.VISIBLE);
-                    auroraAiResponseView.setText("⚡ " + msg);
+        String query = contactName.trim().toLowerCase(java.util.Locale.ROOT);
+        android.database.Cursor cursor = null;
+        try {
+            cursor = ctx.getContentResolver().query(
+                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    new String[]{
+                            android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                            android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER
+                    },
+                    null, null, null
+            );
+            String bestNumber = null;
+            int bestScore = 0;
+            if (cursor != null) {
+                int nameIdx = cursor.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
+                int numIdx = cursor.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER);
+                while (cursor.moveToNext()) {
+                    String name = nameIdx >= 0 ? cursor.getString(nameIdx) : null;
+                    String number = numIdx >= 0 ? cursor.getString(numIdx) : null;
+                    if (name == null || number == null) continue;
+                    String lowerName = name.trim().toLowerCase(java.util.Locale.ROOT);
+                    int score = 0;
+                    if (lowerName.equals(query)) score = 100;
+                    else if (lowerName.startsWith(query + " ") || lowerName.endsWith(" " + query)) score = 85;
+                    else if (lowerName.startsWith(query)) score = 75;
+                    else if (lowerName.contains(query)) score = 60;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestNumber = number;
+                        if (score == 100) break;
+                    }
                 }
-                morphTopIslandToState(true, false);
-                speakAuroraText(msg, "AURORA_NAV");
-                return true;
+            }
+            if (bestNumber != null) {
+                String digits = bestNumber.replaceAll("[^0-9+]", "");
+                if (digits.startsWith("+")) {
+                    return digits.substring(1);
+                }
+                if (digits.length() == 10) {
+                    String country = java.util.Locale.getDefault().getCountry();
+                    if ("IN".equalsIgnoreCase(country)) return "91" + digits;
+                    if ("US".equalsIgnoreCase(country) || "CA".equalsIgnoreCase(country)) return "1" + digits;
+                }
+                return digits;
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (cursor != null) {
+                try { cursor.close(); } catch (Exception ignored) {}
+            }
+        }
+        return null;
+    }
+
+    private static String findInstalledPackageByAppName(Context ctx, String appQuery) {
+        if (ctx == null || appQuery == null || appQuery.trim().isEmpty()) return null;
+        String q = appQuery.trim().toLowerCase(java.util.Locale.ROOT);
+        if (q.contains("youtube")) return "com.google.android.youtube";
+        if (q.contains("whatsapp") || q.contains("whats app")) return "com.whatsapp";
+        if (q.contains("spotify")) return "com.spotify.music";
+        if (q.contains("instagram") || q.equals("insta")) return "com.instagram.android";
+        if (q.contains("chrome")) return "com.android.chrome";
+        if (q.contains("maps")) return "com.google.android.apps.maps";
+        if (q.contains("play store") || q.contains("playstore")) return "com.android.vending";
+        if (q.contains("amazon")) return "in.amazon.mShop.android.shopping";
+        if (q.contains("flipkart")) return "com.flipkart.android";
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
+            mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<android.content.pm.ResolveInfo> apps = pm.queryIntentActivities(mainIntent, 0);
+            for (android.content.pm.ResolveInfo ri : apps) {
+                CharSequence lbl = ri.loadLabel(pm);
+                if (lbl != null && lbl.toString().toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                    return ri.activityInfo.packageName;
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    public static String executeAutonomousCommandStatic(Context ctx, final String rawInput) {
+        if (ctx == null || rawInput == null || rawInput.trim().isEmpty()) return null;
+        final String cleanInput = rawInput.trim()
+                .replaceAll("(?i)\\bwhats\\s+app\\b", "whatsapp")
+                .replaceAll("(?i)\\byou\\s+tube\\b", "youtube")
+                .replaceAll("(?i)\\bplay\\s+store\\b", "playstore")
+                .trim();
+
+        // 1. WHATSAPP — Natural phrasing with or without "saying":
+        //    - "text Rahul how are you in whatsapp"
+        //    - "send how are you to Rahul on whatsapp"
+        //    - "message Mom on whatsapp saying I reached"
+        //    - "open whatsapp and text Rahul how are you"
+        String waContact = null;
+        String waBody = null;
+        boolean waAutoSend = cleanInput.matches("(?i).*\\b(?:and\\s+send|send\\s+it)\\s*[.!]?$")
+                || cleanInput.matches("(?i)^send\\s+.*");
+
+        Matcher waDirectEnd = Pattern.compile(
+                "(?i)^(?:open\\s+whatsapp\\s+and\\s+)?(?:send\\s+(?:a\\s+)?(?:whatsapp|message)\\s+to|message|whatsapp|text)\\s+([A-Za-z][A-Za-z0-9_]{1,22})\\s+(?:saying|that|with|:)?\\s*(.+?)\\s+(?:on|in)\\s+whatsapp(?:\\s+and\\s+send)?[.!]?$"
+        ).matcher(cleanInput);
+        Matcher waSendTo = Pattern.compile(
+                "(?i)^(?:open\\s+whatsapp\\s+and\\s+)?send\\s+(?:a\\s+message\\s+)?(.+?)\\s+to\\s+([A-Za-z][A-Za-z0-9_\\s]{1,24}?)\\s+(?:on|in)\\s+whatsapp[.!]?$"
+        ).matcher(cleanInput);
+        Matcher waSaying = Pattern.compile(
+                "(?i)^(?:open\\s+whatsapp\\s+and\\s+)?(?:send\\s+(?:a\\s+)?(?:whatsapp|message)\\s+to|message|whatsapp|text)\\s+([A-Za-z0-9_\\s]{2,28}?)\\s+(?:(?:on|in)\\s+whatsapp\\s+)?(?:saying|that|with|:)\\s+(.+)$"
+        ).matcher(cleanInput);
+        Matcher waOpenFirst = Pattern.compile(
+                "(?i)^open\\s+whatsapp\\s+and\\s+(?:message|text|send\\s+to)\\s+([A-Za-z][A-Za-z0-9_]{1,22})\\s+(.+)$"
+        ).matcher(cleanInput);
+
+        if (waDirectEnd.find()) {
+            waContact = waDirectEnd.group(1).trim();
+            waBody = waDirectEnd.group(2).trim();
+        } else if (waSendTo.find()) {
+            waBody = waSendTo.group(1).trim();
+            waContact = waSendTo.group(2).trim();
+        } else if (waSaying.find()) {
+            waContact = waSaying.group(1).trim();
+            waBody = waSaying.group(2).trim();
+        } else if (waOpenFirst.find()) {
+            waContact = waOpenFirst.group(1).trim();
+            waBody = waOpenFirst.group(2).trim();
+        }
+
+        if (waContact != null && waBody != null && !waBody.isEmpty()) {
+            waBody = waBody.replaceAll("(?i)\\s+(?:on|in)\\s+whatsapp\\s*$", "")
+                    .replaceAll("(?i)\\s+and\\s+send\\s*[.!]?$", "")
+                    .trim();
+            final String finalContact = waContact;
+            final String finalBody = waBody;
+            final boolean finalAutoSend = waAutoSend;
+            IrisFloatingCopilot copilot = getInstance();
+            if (copilot != null) {
+                copilot.mainHandler.post(() -> copilot.runAutonomousWhatsAppFlow(finalContact, finalBody, finalAutoSend));
+                return "Opening WhatsApp to message " + finalContact + ".";
+            }
+            // Direct deep-link even if Accessibility service isn't running
+            String phone = lookupContactPhoneNumber(ctx, finalContact);
+            if (phone != null && !phone.isEmpty()) {
+                try {
+                    String waUrl = "https://api.whatsapp.com/send?phone=" + phone + "&text=" + URLEncoder.encode(finalBody, "UTF-8");
+                    Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(waUrl));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(intent);
+                    return "Opened WhatsApp chat with " + finalContact + " with your message ready.";
+                } catch (Exception ignored) {}
+            }
+        }
+
+        // 2. YOUTUBE — "open youtube and search jai hanuman" / "play jai hanuman on youtube" / "search jai hanuman on youtube"
+        Matcher ytMatcher = Pattern.compile(
+                "(?i)^(?:open\\s+youtube\\s+(?:and\\s+)?(?:search(?:\\s+for)?|play|find|look\\s+up)|search\\s+youtube\\s+(?:for\\s+)?|youtube\\s+(?:search(?:\\s+for)?|play)|play\\s+on\\s+youtube)\\s+(.+)$|^(?:play|search(?:\\s+for)?|watch)\\s+(.+?)\\s+(?:on|in)\\s+youtube$"
+        ).matcher(cleanInput);
+        if (ytMatcher.find()) {
+            final String q = (ytMatcher.group(1) != null ? ytMatcher.group(1) : ytMatcher.group(2)).trim();
+            final boolean autoPlay = cleanInput.toLowerCase(java.util.Locale.ROOT).contains("play ");
+            IrisFloatingCopilot copilot = getInstance();
+            if (copilot != null) {
+                copilot.mainHandler.post(() -> copilot.runAutonomousYouTubeFlow(q, autoPlay));
+                return (autoPlay ? "Playing " : "Searching YouTube for ") + q + ".";
+            }
+            try {
+                Intent ytIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/results?search_query=" + URLEncoder.encode(q, "UTF-8")));
+                ytIntent.setPackage("com.google.android.youtube");
+                ytIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(ytIntent);
+                return "Searching YouTube for " + q + ".";
+            } catch (Exception e) {
+                try {
+                    Intent webYt = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/results?search_query=" + URLEncoder.encode(q, "UTF-8")));
+                    webYt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(webYt);
+                    return "Searching YouTube for " + q + ".";
+                } catch (Exception ignored) {}
+            }
+        }
+
+        // 3. SPOTIFY — "open spotify and play/search <Query>" / "play <Query> on spotify"
+        Matcher spotifyMatcher = Pattern.compile(
+                "(?i)^(?:open\\s+spotify\\s+(?:and\\s+)?(?:search(?:\\s+for)?|play)|search\\s+spotify\\s+(?:for\\s+)?|spotify\\s+(?:search|play))\\s+(.+)$|^(?:play|search(?:\\s+for)?)\\s+(.+?)\\s+(?:on|in)\\s+spotify$"
+        ).matcher(cleanInput);
+        if (spotifyMatcher.find()) {
+            String q = (spotifyMatcher.group(1) != null ? spotifyMatcher.group(1) : spotifyMatcher.group(2)).trim();
+            try {
+                Intent spIntent = new Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH);
+                spIntent.setPackage("com.spotify.music");
+                spIntent.putExtra(android.app.SearchManager.QUERY, q);
+                spIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(spIntent);
+                return "Playing " + q + " on Spotify.";
+            } catch (Exception e) {
+                try {
+                    Intent spUri = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("spotify:search:" + URLEncoder.encode(q, "UTF-8")));
+                    spUri.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(spUri);
+                    return "Searching Spotify for " + q + ".";
+                } catch (Exception ignored) {}
+            }
+        }
+
+        // 4. GOOGLE MAPS — "navigate to <Place>" / "open maps and search <Place>" / "directions to <Place>"
+        Matcher mapMatcher = Pattern.compile(
+                "(?i)^(?:navigate\\s+to|get\\s+directions\\s+to|directions\\s+to|take\\s+me\\s+to|open\\s+(?:google\\s+)?maps\\s+(?:and\\s+)?(?:navigate\\s+to|search(?:\\s+for)?|find))\\s+(.+)$|^(?:search|find)\\s+(.+?)\\s+(?:on|in)\\s+(?:google\\s+)?maps$"
+        ).matcher(cleanInput);
+        if (mapMatcher.find()) {
+            String place = (mapMatcher.group(1) != null ? mapMatcher.group(1) : mapMatcher.group(2)).trim();
+            boolean isNav = cleanInput.toLowerCase(java.util.Locale.ROOT).contains("navigate")
+                    || cleanInput.toLowerCase(java.util.Locale.ROOT).contains("direction")
+                    || cleanInput.toLowerCase(java.util.Locale.ROOT).contains("take me");
+            try {
+                String uriStr = isNav
+                        ? "google.navigation:q=" + URLEncoder.encode(place, "UTF-8")
+                        : "geo:0,0?q=" + URLEncoder.encode(place, "UTF-8");
+                Intent mapIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uriStr));
+                mapIntent.setPackage("com.google.android.apps.maps");
+                mapIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(mapIntent);
+                return (isNav ? "Starting Google Maps navigation to " : "Searching Google Maps for ") + place + ".";
             } catch (Exception ignored) {}
         }
 
+        // 5. CHROME / GOOGLE SEARCH — "open chrome and search <Query>" / "search <Query> on google/chrome"
+        Matcher chromeMatcher = Pattern.compile(
+                "(?i)^(?:open\\s+(?:chrome|google|browser)\\s+(?:and\\s+)?search(?:\\s+for)?|google\\s+search|search\\s+(?:on\\s+)?(?:chrome|google)(?:\\s+for)?)\\s+(.+)$|^search(?:\\s+for)?\\s+(.+?)\\s+(?:on|in)\\s+(?:chrome|google)$"
+        ).matcher(cleanInput);
+        if (chromeMatcher.find()) {
+            String q = (chromeMatcher.group(1) != null ? chromeMatcher.group(1) : chromeMatcher.group(2)).trim();
+            try {
+                Intent webIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + URLEncoder.encode(q, "UTF-8")));
+                webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(webIntent);
+                return "Searching Google for " + q + ".";
+            } catch (Exception ignored) {}
+        }
+
+        // 6. PLAY STORE — "open playstore and search <App>" / "search <App> on playstore"
+        Matcher psMatcher = Pattern.compile(
+                "(?i)^(?:open\\s+playstore\\s+(?:and\\s+)?(?:search(?:\\s+for)?|install|download)|search\\s+playstore\\s+(?:for\\s+)?)\\s+(.+)$|^(?:search|download|install)\\s+(.+?)\\s+(?:on|from|in)\\s+playstore$"
+        ).matcher(cleanInput);
+        if (psMatcher.find()) {
+            String q = (psMatcher.group(1) != null ? psMatcher.group(1) : psMatcher.group(2)).trim();
+            try {
+                Intent psIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://search?q=" + URLEncoder.encode(q, "UTF-8")));
+                psIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(psIntent);
+                return "Searching Play Store for " + q + ".";
+            } catch (Exception ignored) {}
+        }
+
+        // 7. AMAZON / FLIPKART — "open amazon and search <Item>" / "search <Item> on amazon"
+        Matcher shopMatcher = Pattern.compile(
+                "(?i)^(?:open\\s+(amazon|flipkart)\\s+(?:and\\s+)?search(?:\\s+for)?|search\\s+(amazon|flipkart)\\s+(?:for\\s+)?)\\s+(.+)$|^search(?:\\s+for)?\\s+(.+?)\\s+(?:on|in)\\s+(amazon|flipkart)$"
+        ).matcher(cleanInput);
+        if (shopMatcher.find()) {
+            String store = (shopMatcher.group(1) != null ? shopMatcher.group(1) : (shopMatcher.group(2) != null ? shopMatcher.group(2) : shopMatcher.group(5))).toLowerCase(java.util.Locale.ROOT);
+            String q = (shopMatcher.group(3) != null ? shopMatcher.group(3) : shopMatcher.group(4)).trim();
+            try {
+                String url = "flipkart".equals(store)
+                        ? "https://www.flipkart.com/search?q=" + URLEncoder.encode(q, "UTF-8")
+                        : "https://www.amazon.in/s?k=" + URLEncoder.encode(q, "UTF-8");
+                Intent shopIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
+                shopIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(shopIntent);
+                return "Searching " + store + " for " + q + ".";
+            } catch (Exception ignored) {}
+        }
+
+        // 8. GMAIL / EMAIL COMPOSE — "email <addr> about <subject> saying <body>" / "send email to <addr> saying <body>"
+        Matcher emailMatcher = Pattern.compile(
+                "(?i)^(?:open\\s+gmail\\s+and\\s+)?(?:send\\s+(?:an?\\s+)?(?:email|mail)\\s+to|email|gmail)\\s+([^\\s]+@[^\\s]+|[A-Za-z0-9._-]+)(?:\\s+(?:about|subject)\\s+(.+?))?(?:\\s+(?:saying|body|that|with|:)\\s+(.+))?$"
+        ).matcher(cleanInput);
+        if (emailMatcher.find() && (cleanInput.toLowerCase(java.util.Locale.ROOT).contains("email") || cleanInput.toLowerCase(java.util.Locale.ROOT).contains("gmail") || cleanInput.toLowerCase(java.util.Locale.ROOT).contains("mail"))) {
+            String recipient = emailMatcher.group(1) != null ? emailMatcher.group(1).trim() : "";
+            String subject = emailMatcher.group(2) != null ? emailMatcher.group(2).trim() : "";
+            String body = emailMatcher.group(3) != null ? emailMatcher.group(3).trim() : "";
+            if (!recipient.isEmpty() && (!subject.isEmpty() || !body.isEmpty())) {
+                try {
+                    Intent mailIntent = new Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:" + (recipient.contains("@") ? recipient : "")));
+                    if (!subject.isEmpty()) mailIntent.putExtra(Intent.EXTRA_SUBJECT, subject);
+                    if (!body.isEmpty()) mailIntent.putExtra(Intent.EXTRA_TEXT, body);
+                    mailIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(mailIntent);
+                    return "Opened email compose for " + recipient + ".";
+                } catch (Exception ignored) {}
+            }
+        }
+
+        // 9. TELEGRAM — "text/message <Name> <Message> on/in telegram"
+        Matcher tgMatcher = Pattern.compile(
+                "(?i)^(?:open\\s+telegram\\s+and\\s+)?(?:send\\s+(?:a\\s+)?(?:telegram|message)\\s+to|message|telegram|text)\\s+([A-Za-z0-9_]{2,24})\\s+(?:saying|that|with|:)?\\s*(.+?)\\s+(?:on|in)\\s+telegram[.!]?$"
+        ).matcher(cleanInput);
+        if (tgMatcher.find()) {
+            String user = tgMatcher.group(1).trim();
+            String msg = tgMatcher.group(2).trim();
+            try {
+                String tgUrl = "https://t.me/" + URLEncoder.encode(user, "UTF-8") + "?text=" + URLEncoder.encode(msg, "UTF-8");
+                Intent tgIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(tgUrl));
+                tgIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(tgIntent);
+                return "Opening Telegram chat with " + user + ".";
+            } catch (Exception ignored) {}
+        }
+
+        // 10. SWIGGY / ZOMATO — "open swiggy/zomato and search <Food>" / "order <Food> on swiggy/zomato"
+        Matcher foodMatcher = Pattern.compile(
+                "(?i)^(?:open\\s+(swiggy|zomato)\\s+(?:and\\s+)?(?:search(?:\\s+for)?|order|find)|(?:order|search)\\s+(swiggy|zomato)\\s+(?:for\\s+)?)\\s+(.+)$|^(?:order|search(?:\\s+for)?|find)\\s+(.+?)\\s+(?:on|in|from)\\s+(swiggy|zomato)$"
+        ).matcher(cleanInput);
+        if (foodMatcher.find()) {
+            String app = (foodMatcher.group(1) != null ? foodMatcher.group(1) : (foodMatcher.group(2) != null ? foodMatcher.group(2) : foodMatcher.group(5))).toLowerCase(java.util.Locale.ROOT);
+            String q = (foodMatcher.group(3) != null ? foodMatcher.group(3) : foodMatcher.group(4)).trim();
+            try {
+                String url = "zomato".equals(app)
+                        ? "https://www.zomato.com/search?q=" + URLEncoder.encode(q, "UTF-8")
+                        : "https://www.swiggy.com/search?query=" + URLEncoder.encode(q, "UTF-8");
+                Intent foodIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
+                foodIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(foodIntent);
+                return "Searching " + app + " for " + q + ".";
+            } catch (Exception ignored) {}
+        }
+
+        // 11. X / TWITTER — "open twitter/x and search <Topic>" / "search <Topic> on twitter/x"
+        Matcher xMatcher = Pattern.compile(
+                "(?i)^(?:open\\s+(?:twitter|x)\\s+(?:and\\s+)?search(?:\\s+for)?|search\\s+(?:twitter|x)\\s+(?:for\\s+)?)\\s+(.+)$|^search(?:\\s+for)?\\s+(.+?)\\s+(?:on|in)\\s+(?:twitter|x)$"
+        ).matcher(cleanInput);
+        if (xMatcher.find()) {
+            String q = (xMatcher.group(1) != null ? xMatcher.group(1) : xMatcher.group(2)).trim();
+            try {
+                Intent xIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://x.com/search?q=" + URLEncoder.encode(q, "UTF-8")));
+                xIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(xIntent);
+                return "Searching X for " + q + ".";
+            } catch (Exception ignored) {}
+        }
+
+        // 12. UBER — "book an uber to <Place>" / "uber to <Place>"
+        Matcher uberMatcher = Pattern.compile(
+                "(?i)^(?:book\\s+(?:an?\\s+)?uber\\s+to|open\\s+uber\\s+and\\s+(?:go|ride|book)\\s+to|uber\\s+to)\\s+(.+)$"
+        ).matcher(cleanInput);
+        if (uberMatcher.find()) {
+            String dest = uberMatcher.group(1).trim();
+            try {
+                String uberUrl = "https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[formatted_address]=" + URLEncoder.encode(dest, "UTF-8");
+                Intent uberIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uberUrl));
+                uberIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(uberIntent);
+                return "Opening Uber ride to " + dest + ".";
+            } catch (Exception ignored) {}
+        }
+
+        // 13. GENERIC COMPOUND APP SEARCH — "open <AnyApp> and search <Query>" (with auto IME Enter submit!)
+        Matcher genericSearch = Pattern.compile(
+                "(?i)^open\\s+([A-Za-z0-9\\s]{2,24}?)\\s+and\\s+(?:search(?:\\s+for)?|find|look\\s+up)\\s+(.+)$"
+        ).matcher(cleanInput);
+        if (genericSearch.find()) {
+            final String appName = genericSearch.group(1).trim();
+            final String q = genericSearch.group(2).trim();
+            final String pkg = findInstalledPackageByAppName(ctx, appName);
+            if (pkg != null) {
+                IrisFloatingCopilot copilot = getInstance();
+                if (copilot != null) {
+                    copilot.mainHandler.post(() -> copilot.runGenericAppSearchFlow(pkg, appName, q));
+                    return "Opening " + appName + " and searching for " + q + ".";
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public boolean tryExecuteAutonomousAgentCommand(final String cleanInput) {
+        String res = executeAutonomousCommandStatic(service, cleanInput);
+        if (res != null) {
+            mainHandler.post(() -> {
+                if (auroraAiResponseView != null) {
+                    auroraAiResponseView.setVisibility(View.VISIBLE);
+                    auroraAiResponseView.setText("⚡ " + res);
+                }
+                morphTopIslandToState(true, false);
+            });
+            return true;
+        }
         return false;
     }
 
-    private void runAutonomousYouTubeFlow(final String query) {
+    private void runGenericAppSearchFlow(final String targetPkg, final String appName, final String query) {
+        try {
+            Intent launch = service.getPackageManager().getLaunchIntentForPackage(targetPkg);
+            if (launch == null) return;
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            service.startActivity(launch);
+            mainHandler.postDelayed(() -> {
+                if (!targetPkg.equals(currentPackage)) return;
+                clickSearchControlInCurrentApp();
+                mainHandler.postDelayed(() -> {
+                    if (!targetPkg.equals(currentPackage)) return;
+                    injectText(query);
+                    copyToClipboard(query);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        mainHandler.postDelayed(() -> {
+                            try {
+                                AccessibilityNodeInfo focused = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                                if (focused != null) {
+                                    focused.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+                                }
+                            } catch (Exception ignored) {}
+                        }, 250L);
+                    }
+                    speakAuroraText("Searched " + appName + " for " + query + ".", "AURORA_GENERIC_SEARCH");
+                }, 600L);
+            }, 1300L);
+        } catch (Exception ignored) {}
+    }
+
+    private boolean clickSearchControlInCurrentApp() {
+        try {
+            AccessibilityNodeInfo root = service.getRootInActiveWindow();
+            if (root == null) return false;
+            String[] searchIds = new String[]{
+                    "com.whatsapp:id/menuitem_search",
+                    "com.whatsapp.w4b:id/menuitem_search",
+                    "com.instagram.android:id/search_tab",
+                    "com.instagram.android:id/action_bar_search_edit_text",
+                    "com.google.android.youtube:id/menu_item_1"
+            };
+            for (String resId : searchIds) {
+                List<AccessibilityNodeInfo> byId = root.findAccessibilityNodeInfosByViewId(resId);
+                if (byId != null && !byId.isEmpty()) {
+                    AccessibilityNodeInfo n = byId.get(0);
+                    if (n != null && n.isVisibleToUser()) {
+                        return n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    }
+                }
+            }
+            return clickNodeMatchingText("Search");
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    private boolean clickWhatsAppSendButton(String waPkg) {
+        try {
+            AccessibilityNodeInfo root = service.getRootInActiveWindow();
+            if (root == null) return false;
+            List<AccessibilityNodeInfo> byId = root.findAccessibilityNodeInfosByViewId(waPkg + ":id/send");
+            if (byId != null && !byId.isEmpty()) {
+                AccessibilityNodeInfo btn = byId.get(0);
+                if (btn != null && btn.isVisibleToUser() && btn.isEnabled()) {
+                    return btn.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                }
+            }
+            return clickNodeMatchingText("Send");
+        } catch (Exception ignored) {}
+        return false;
+    }
+
+    private void runAutonomousYouTubeFlow(final String query, final boolean autoPlay) {
         try {
             if (auroraStatusBadge != null) auroraStatusBadge.setText("⚡ AGENT 1/2");
             if (auroraAiResponseView != null) {
                 auroraAiResponseView.setVisibility(View.VISIBLE);
-                auroraAiResponseView.setText("⚡ Step 1/2: Searching YouTube for “" + query + "”...");
+                auroraAiResponseView.setText("⚡ Searching YouTube for “" + query + "”...");
             }
             morphTopIslandToState(true, false);
 
-            Intent intent = new Intent(Intent.ACTION_SEARCH);
+            String ytUrl = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8");
+            Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(ytUrl));
             intent.setPackage("com.google.android.youtube");
-            intent.putExtra("query", query);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            service.startActivity(intent);
+            try {
+                service.startActivity(intent);
+            } catch (Exception fallbackEx) {
+                Intent webIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(ytUrl));
+                webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                service.startActivity(webIntent);
+            }
 
             mainHandler.postDelayed(() -> {
-                if (auroraStatusBadge != null) auroraStatusBadge.setText("⚡ AGENT 2/2");
+                if (autoPlay && "com.google.android.youtube".equals(currentPackage)) {
+                    clickFirstYouTubeVideoResult();
+                }
+                if (auroraStatusBadge != null) auroraStatusBadge.setText("✓ DONE");
                 if (auroraAiResponseView != null) {
-                    auroraAiResponseView.setText("✓ Opened YouTube search results for “" + query + "”.");
+                    auroraAiResponseView.setText((autoPlay ? "▶ Playing “" : "✓ YouTube results for “") + query + "”.");
                 }
                 morphTopIslandToState(true, false);
-                speakAuroraText("Here are the YouTube results for " + query + ".", "AURORA_YT");
-            }, 1400L);
+                speakAuroraText((autoPlay ? "Playing " : "Here are the YouTube results for ") + query + ".", "AURORA_YT");
+            }, 1600L);
         } catch (Exception e) {
             if (auroraAiResponseView != null) auroraAiResponseView.setText("Could not launch YouTube: " + e.getMessage());
         }
+    }
+
+    private void clickFirstYouTubeVideoResult() {
+        try {
+            AccessibilityNodeInfo root = service.getRootInActiveWindow();
+            if (root == null) return;
+            DisplayMetrics dm = service.getResources().getDisplayMetrics();
+            int minTop = dpToPx(130);
+            int maxTop = (dm.heightPixels > 0 ? dm.heightPixels : 2200) * 2 / 3;
+            List<AccessibilityNodeInfo> queue = new ArrayList<>();
+            queue.add(root);
+            while (!queue.isEmpty()) {
+                AccessibilityNodeInfo node = queue.remove(0);
+                if (node == null || !node.isVisibleToUser()) continue;
+                CharSequence desc = node.getContentDescription();
+                Rect r = new Rect();
+                node.getBoundsInScreen(r);
+                if (node.isClickable() && desc != null && desc.length() > 18
+                        && r.top >= minTop && r.top <= maxTop && r.height() >= dpToPx(80)) {
+                    String d = desc.toString().toLowerCase(java.util.Locale.ROOT);
+                    if (d.contains("minute") || d.contains("second") || d.contains("views") || d.contains("ago") || d.contains("play video")) {
+                        node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                        return;
+                    }
+                }
+                for (int i = 0; i < node.getChildCount(); i++) {
+                    queue.add(node.getChild(i));
+                }
+            }
+        } catch (Exception ignored) {}
     }
 
     private void runAutonomousWhatsAppFlow(final String contactName, final String messageBody, final boolean autoSend) {
@@ -3092,17 +3827,72 @@ public class IrisFloatingCopilot {
         }
         morphTopIslandToState(true, false);
 
-        try {
-            PackageManager pm = service.getPackageManager();
-            Intent waIntent = pm.getLaunchIntentForPackage("com.whatsapp");
-            if (waIntent != null) {
-                waIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                service.startActivity(waIntent);
+        String targetWaPkg = "com.whatsapp";
+        PackageManager pm = service.getPackageManager();
+        Intent launchCheck = pm.getLaunchIntentForPackage("com.whatsapp");
+        if (launchCheck == null) {
+            launchCheck = pm.getLaunchIntentForPackage("com.whatsapp.w4b");
+            if (launchCheck != null) targetWaPkg = "com.whatsapp.w4b";
+        }
+        if (launchCheck == null) {
+            copyToClipboard(messageBody);
+            if (auroraStatusBadge != null) auroraStatusBadge.setText("READY");
+            if (auroraAiResponseView != null) {
+                auroraAiResponseView.setText("WhatsApp is not installed. Copied message to clipboard.");
             }
+            morphTopIslandToState(true, false);
+            speakAuroraText("WhatsApp is not installed. I copied your message to the clipboard.", "AURORA_WA_ERR");
+            return;
+        }
+
+        final String expectedWaPkg = targetWaPkg;
+        // Fast-path: Look up contact phone number from Contacts and open direct WhatsApp deep-link with pre-filled text!
+        String phone = lookupContactPhoneNumber(service, contactName);
+        if (phone != null && !phone.isEmpty()) {
+            try {
+                String waUrl = "https://api.whatsapp.com/send?phone=" + phone + "&text=" + URLEncoder.encode(messageBody, "UTF-8");
+                Intent directIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(waUrl));
+                directIntent.setPackage(expectedWaPkg);
+                directIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                service.startActivity(directIntent);
+
+                copyToClipboard(messageBody);
+                lastAuroraDraftReply = messageBody;
+                mainHandler.postDelayed(() -> {
+                    boolean sent = false;
+                    if (autoSend && expectedWaPkg.equals(currentPackage)) {
+                        sent = clickWhatsAppSendButton(expectedWaPkg);
+                    }
+                    if (auroraStatusBadge != null) auroraStatusBadge.setText(sent ? "✓ SENT" : "✓ READY");
+                    if (auroraAiResponseView != null) {
+                        auroraAiResponseView.setText(sent
+                                ? ("✓ Sent WhatsApp to " + contactName + ": “" + messageBody + "”")
+                                : ("✓ Opened " + contactName + "'s WhatsApp chat with: “" + messageBody + "”"));
+                    }
+                    if (auroraInjectButton != null) auroraInjectButton.setVisibility(View.VISIBLE);
+                    morphTopIslandToState(true, false);
+                    speakAuroraText(sent ? ("Sent message to " + contactName + ".") : ("Message ready for " + contactName + " in WhatsApp."), "AURORA_WA_DONE");
+                }, 1450L);
+                return;
+            } catch (Exception ignored) {}
+        }
+
+        // Fallback path (for group chats or contacts without phone permission): launch WhatsApp & search via Accessibility
+        try {
+            launchCheck.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            service.startActivity(launchCheck);
         } catch (Exception ignored) {}
 
-        // Step 2: Locate contact row or tap Search and type contactName
         mainHandler.postDelayed(() -> {
+            if (!expectedWaPkg.equals(currentPackage)) {
+                copyToClipboard(messageBody);
+                if (auroraStatusBadge != null) auroraStatusBadge.setText("READY");
+                if (auroraAiResponseView != null) {
+                    auroraAiResponseView.setText("📋 Copied message for " + contactName + " — open chat to paste.");
+                }
+                morphTopIslandToState(true, false);
+                return;
+            }
             if (auroraStatusBadge != null) auroraStatusBadge.setText("⚡ STEP 2/3");
             if (auroraAiResponseView != null) {
                 auroraAiResponseView.setText("⚡ Step 2/3: Locating chat with " + contactName + "...");
@@ -3111,28 +3901,32 @@ public class IrisFloatingCopilot {
 
             boolean clickedDirect = clickNodeMatchingText(contactName);
             if (!clickedDirect) {
-                // Click Search icon/bar and type contactName
-                clickNodeMatchingText("Search");
+                clickSearchControlInCurrentApp();
                 mainHandler.postDelayed(() -> {
+                    if (!expectedWaPkg.equals(currentPackage)) return;
                     injectText(contactName);
                     mainHandler.postDelayed(() -> {
+                        if (!expectedWaPkg.equals(currentPackage)) return;
                         clickNodeMatchingText(contactName);
-                    }, 750L);
-                }, 450L);
+                    }, 800L);
+                }, 500L);
             }
 
-            // Step 3: Inject message into chat input box
             mainHandler.postDelayed(() -> {
+                if (!expectedWaPkg.equals(currentPackage)) return;
                 if (auroraStatusBadge != null) auroraStatusBadge.setText("⚡ STEP 3/3");
                 lastAuroraDraftReply = messageBody;
                 boolean injected = injectText(messageBody);
                 copyToClipboard(messageBody);
+                boolean sent = false;
                 if (autoSend && injected) {
-                    clickNodeMatchingText("Send");
+                    sent = clickWhatsAppSendButton(expectedWaPkg);
                 }
-                String doneMsg = injected
-                        ? ("✓ Typed message to " + contactName + ": “" + messageBody + "”")
-                        : ("📋 Copied message for " + contactName + " — tap input box to paste.");
+                String doneMsg = sent
+                        ? ("✓ Sent WhatsApp to " + contactName + ": “" + messageBody + "”")
+                        : (injected
+                                ? ("✓ Typed message to " + contactName + ": “" + messageBody + "”")
+                                : ("📋 Copied message for " + contactName + " — tap input box to paste."));
                 if (auroraAiResponseView != null) {
                     auroraAiResponseView.setText(doneMsg);
                 }
@@ -3140,9 +3934,9 @@ public class IrisFloatingCopilot {
                     auroraInjectButton.setVisibility(View.VISIBLE);
                 }
                 morphTopIslandToState(true, false);
-                speakAuroraText("Message ready for " + contactName + ".", "AURORA_WA_DONE");
-            }, clickedDirect ? 950L : 2100L);
-        }, 1050L);
+                speakAuroraText(sent ? ("Sent message to " + contactName + ".") : ("Message ready for " + contactName + "."), "AURORA_WA_DONE");
+            }, clickedDirect ? 950L : 2200L);
+        }, 1150L);
     }
 
     private boolean clickNodeMatchingText(String queryText) {
@@ -3181,7 +3975,6 @@ public class IrisFloatingCopilot {
             }
             morphTopIslandToState(true, false);
             speakAuroraText("Goodbye.", "AURORA_GOODBYE");
-            mainHandler.postDelayed(this::hideAuroraScreenOverlay, 950L);
             return;
         }
 
@@ -4190,12 +4983,36 @@ public class IrisFloatingCopilot {
         return cleaned;
     }
 
+    private static boolean isNonRetryableAuthOrQuotaError(String msg) {
+        if (msg == null) return false;
+        String lower = msg.toLowerCase();
+        return lower.contains("http 401") || lower.contains("http 403")
+                || lower.contains("api key not valid") || lower.contains("invalid api key")
+                || lower.contains("http 429") || lower.contains("quota");
+    }
+
+    private static String extractAllGeminiPartsText(JSONArray resParts) {
+        if (resParts == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < resParts.length(); i++) {
+            JSONObject part = resParts.optJSONObject(i);
+            if (part != null && !part.optBoolean("thought", false)) {
+                String t = part.optString("text", "");
+                if (!t.isEmpty()) sb.append(t);
+            }
+        }
+        return sb.toString();
+    }
+
     private String queryGeminiVision(String visionPrompt, String base64Jpeg) throws Exception {
         SharedPreferences prefs = service.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String rawGemini = prefs.getString(KEY_GEMINI_KEY, "");
         String rawApi = prefs.getString(KEY_API_KEY, "");
         String geminiKey = IrisKeystorePlugin.decryptNative(rawGemini);
-        if (geminiKey.isEmpty()) geminiKey = IrisKeystorePlugin.decryptNative(rawApi);
+        if (geminiKey.isEmpty()) {
+            String fallbackApi = IrisKeystorePlugin.decryptNative(rawApi);
+            if (!fallbackApi.startsWith("gsk_")) geminiKey = fallbackApi;
+        }
         if (geminiKey.isEmpty()) {
             throw new Exception("Vision Scan requires a Gemini API key in IRIS Settings");
         }
@@ -4218,6 +5035,9 @@ public class IrisFloatingCopilot {
                 return callGeminiVisionModel(geminiKey.trim(), modelId, visionPrompt, base64Jpeg);
             } catch (Exception err) {
                 lastErr = err;
+                if (isNonRetryableAuthOrQuotaError(err.getMessage())) {
+                    throw err;
+                }
                 markNativeModelDiscontinued(modelId, err.getMessage());
             }
         }
@@ -4229,47 +5049,51 @@ public class IrisFloatingCopilot {
     }
 
     private String callGeminiVisionModel(String cleanKey, String modelId, String visionPrompt, String base64Jpeg) throws Exception {
-        URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/" + modelId + ":generateContent");
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-        conn.setRequestMethod("POST");
-        conn.setRequestProperty("Content-Type", "application/json");
-        conn.setRequestProperty("x-goog-api-key", cleanKey);
-        conn.setConnectTimeout(10000);
-        conn.setReadTimeout(18000);
-        conn.setDoOutput(true);
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/" + modelId + ":generateContent");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("x-goog-api-key", cleanKey);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(18000);
+            conn.setDoOutput(true);
 
-        JSONArray parts = new JSONArray();
-        parts.put(new JSONObject().put("text", visionPrompt + "\n\nExtracted Screen Text Context:\n" + lastExtractedContext));
-        JSONObject inlineData = new JSONObject();
-        inlineData.put("mime_type", "image/jpeg");
-        inlineData.put("data", base64Jpeg);
-        parts.put(new JSONObject().put("inline_data", inlineData));
+            JSONArray parts = new JSONArray();
+            parts.put(new JSONObject().put("text", visionPrompt + "\n\nExtracted Screen Text Context:\n" + lastExtractedContext));
+            JSONObject inlineData = new JSONObject();
+            inlineData.put("mime_type", "image/jpeg");
+            inlineData.put("data", base64Jpeg);
+            parts.put(new JSONObject().put("inline_data", inlineData));
 
-        JSONArray contents = new JSONArray();
-        contents.put(new JSONObject().put("role", "user").put("parts", parts));
-        JSONObject body = new JSONObject().put("contents", contents);
+            JSONArray contents = new JSONArray();
+            contents.put(new JSONObject().put("role", "user").put("parts", parts));
+            JSONObject body = new JSONObject().put("contents", contents);
 
-        try (OutputStream os = conn.getOutputStream()) {
-            os.write(body.toString().getBytes("UTF-8"));
-        }
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(body.toString().getBytes("UTF-8"));
+            }
 
-        int code = conn.getResponseCode();
-        if (code == 200) {
-            String resp = readStream(conn.getInputStream());
-            JSONObject json = new JSONObject(resp);
-            JSONArray candidates = json.optJSONArray("candidates");
-            if (candidates != null && candidates.length() > 0) {
-                JSONObject contentObj = candidates.getJSONObject(0).optJSONObject("content");
-                if (contentObj != null) {
-                    JSONArray resParts = contentObj.optJSONArray("parts");
-                    if (resParts != null && resParts.length() > 0) {
-                        return resParts.getJSONObject(0).optString("text", "");
+            int code = conn.getResponseCode();
+            if (code == 200) {
+                String resp = readStream(conn.getInputStream());
+                JSONObject json = new JSONObject(resp);
+                JSONArray candidates = json.optJSONArray("candidates");
+                if (candidates != null && candidates.length() > 0) {
+                    JSONObject contentObj = candidates.getJSONObject(0).optJSONObject("content");
+                    if (contentObj != null) {
+                        return extractAllGeminiPartsText(contentObj.optJSONArray("parts"));
                     }
                 }
+                return "";
+            } else {
+                throw new Exception("Gemini Vision HTTP " + code + ": " + readStream(conn.getErrorStream()));
             }
-            return "";
-        } else {
-            throw new Exception("Gemini Vision HTTP " + code + ": " + readStream(conn.getErrorStream()));
+        } finally {
+            if (conn != null) {
+                try { conn.disconnect(); } catch (Exception ignored) {}
+            }
         }
     }
 
@@ -4897,13 +5721,27 @@ public class IrisFloatingCopilot {
         String groqKey = IrisKeystorePlugin.decryptNative(rawGroqKey);
         String model = prefs.getString(KEY_MODEL, "gemini-2.5-flash");
 
-        String effectiveKey = apiKey;
+        // Never leak a Gemini key to Groq or a Groq key to Gemini — switch effectiveBackend if needed
+        String effectiveBackend = backend;
+        String effectiveKey = "";
         if ("GROQ".equalsIgnoreCase(backend)) {
-            if (!groqKey.isEmpty()) effectiveKey = groqKey;
-            else if (effectiveKey.isEmpty()) effectiveKey = geminiKey;
+            if (!groqKey.isEmpty()) {
+                effectiveKey = groqKey;
+            } else if (!apiKey.isEmpty() && apiKey.startsWith("gsk_")) {
+                effectiveKey = apiKey;
+            } else if (!geminiKey.isEmpty()) {
+                effectiveBackend = "GEMINI";
+                effectiveKey = geminiKey;
+            }
         } else {
-            if (!geminiKey.isEmpty()) effectiveKey = geminiKey;
-            else if (effectiveKey.isEmpty()) effectiveKey = groqKey;
+            if (!geminiKey.isEmpty()) {
+                effectiveKey = geminiKey;
+            } else if (!apiKey.isEmpty() && !apiKey.startsWith("gsk_")) {
+                effectiveKey = apiKey;
+            } else if (!groqKey.isEmpty()) {
+                effectiveBackend = "GROQ";
+                effectiveKey = groqKey;
+            }
         }
 
         if (effectiveKey == null || effectiveKey.trim().isEmpty()) {
@@ -4911,11 +5749,14 @@ public class IrisFloatingCopilot {
         }
 
         String rawResult;
-        if ("GROQ".equalsIgnoreCase(backend)) {
+        if ("GROQ".equalsIgnoreCase(effectiveBackend)) {
             String groqModel = prefs.getString(KEY_GROQ_MODEL, "llama-3.3-70b-versatile");
             try {
                 rawResult = callGroqDirect(effectiveKey.trim(), groqModel, enrichedSystemPrompt, userPrompt);
             } catch (Exception firstErr) {
+                if (isNonRetryableAuthOrQuotaError(firstErr.getMessage())) {
+                    throw firstErr;
+                }
                 String fallback = discoverActiveGroqModel(effectiveKey.trim(), groqModel);
                 if (fallback != null && !fallback.equals(groqModel)) {
                     prefs.edit().putString(KEY_GROQ_MODEL, fallback).apply();
@@ -4932,6 +5773,9 @@ public class IrisFloatingCopilot {
             try {
                 rawResult = callGeminiDirect(effectiveKey.trim(), cleanModel, enrichedSystemPrompt, userPrompt);
             } catch (Exception firstErr) {
+                if (isNonRetryableAuthOrQuotaError(firstErr.getMessage())) {
+                    throw firstErr;
+                }
                 markNativeModelDiscontinued(cleanModel, firstErr.getMessage());
                 List<String> fallbackCandidates = new ArrayList<>();
                 String discovered = discoverActiveGeminiModel(effectiveKey.trim(), cleanModel);
@@ -4950,6 +5794,9 @@ public class IrisFloatingCopilot {
                         prefs.edit().putString(KEY_MODEL, fbModel).apply();
                         break;
                     } catch (Exception fbErr) {
+                        if (isNonRetryableAuthOrQuotaError(fbErr.getMessage())) {
+                            throw fbErr;
+                        }
                         markNativeModelDiscontinued(fbModel, fbErr.getMessage());
                     }
                 }
@@ -4960,113 +5807,130 @@ public class IrisFloatingCopilot {
 
         if (cleanUserTurnForHistory != null && !cleanUserTurnForHistory.isEmpty()) {
             recordNativeMemoryAndTurn(cleanUserTurnForHistory, rawResult);
-        } else {
-            recordNativeMemoryAndTurn(null, rawResult);
         }
         return rawResult;
     }
 
     private String callGroqDirect(String apiKey, String modelId, String systemPrompt, String userPrompt) throws Exception {
-        URL url = new URL("https://api.groq.com/openai/v1/chat/completions");
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-        conn.setRequestMethod("POST");
-        conn.setRequestProperty("Content-Type", "application/json");
-        conn.setRequestProperty("Authorization", "Bearer " + apiKey);
-        conn.setConnectTimeout(8000);
-        conn.setReadTimeout(14000);
-        conn.setDoOutput(true);
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL("https://api.groq.com/openai/v1/chat/completions");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("Authorization", "Bearer " + apiKey);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(14000);
+            conn.setDoOutput(true);
 
-        JSONObject body = new JSONObject();
-        body.put("model", modelId);
-        JSONArray messages = new JSONArray();
-        messages.put(new JSONObject().put("role", "system").put("content", systemPrompt));
-        JSONArray history = loadNativeConversationHistory();
-        int histStart = Math.max(0, history.length() - 10);
-        for (int i = histStart; i < history.length(); i++) {
-            JSONObject turn = history.optJSONObject(i);
-            if (turn != null) {
-                String r = turn.optString("role", "");
-                String t = turn.optString("text", "");
-                if (("user".equals(r) || "assistant".equals(r)) && !t.isEmpty()) {
-                    messages.put(new JSONObject().put("role", r).put("content", t));
-                }
-            }
-        }
-        messages.put(new JSONObject().put("role", "user").put("content", userPrompt));
-        body.put("messages", messages);
-        body.put("max_tokens", 800);
-
-        try (OutputStream os = conn.getOutputStream()) {
-            os.write(body.toString().getBytes("UTF-8"));
-        }
-
-        int code = conn.getResponseCode();
-        if (code == 200) {
-            String resp = readStream(conn.getInputStream());
-            JSONObject json = new JSONObject(resp);
-            return json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
-        } else {
-            throw new Exception("Groq HTTP " + code + ": " + readStream(conn.getErrorStream()));
-        }
-    }
-
-    private String callGeminiDirect(String apiKey, String modelId, String systemPrompt, String userPrompt) throws Exception {
-        URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/" + modelId + ":generateContent");
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-        conn.setRequestMethod("POST");
-        conn.setRequestProperty("Content-Type", "application/json");
-        conn.setRequestProperty("x-goog-api-key", apiKey);
-        conn.setConnectTimeout(8000);
-        conn.setReadTimeout(14000);
-        conn.setDoOutput(true);
-
-        JSONObject body = new JSONObject();
-        JSONArray contents = new JSONArray();
-        JSONArray history = loadNativeConversationHistory();
-        int histStart = Math.max(0, history.length() - 10);
-        boolean isGemma = modelId != null && modelId.toLowerCase().contains("gemma");
-        if (isGemma) {
-            String combinedPrompt = "[System Instructions]:\n" + systemPrompt + "\n\n[User Request]:\n" + userPrompt;
-            contents.put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", combinedPrompt))));
-            body.put("contents", contents);
-        } else {
+            JSONObject body = new JSONObject();
+            body.put("model", modelId);
+            JSONArray messages = new JSONArray();
+            messages.put(new JSONObject().put("role", "system").put("content", systemPrompt));
+            JSONArray history = loadNativeConversationHistory();
+            int histStart = Math.max(0, history.length() - 10);
             for (int i = histStart; i < history.length(); i++) {
                 JSONObject turn = history.optJSONObject(i);
                 if (turn != null) {
                     String r = turn.optString("role", "");
                     String t = turn.optString("text", "");
-                    if (!t.isEmpty() && ("user".equals(r) || "assistant".equals(r))) {
-                        String gemRole = "user".equals(r) ? "user" : "model";
-                        contents.put(new JSONObject().put("role", gemRole).put("parts", new JSONArray().put(new JSONObject().put("text", t))));
+                    if (("user".equals(r) || "assistant".equals(r)) && !t.isEmpty()) {
+                        messages.put(new JSONObject().put("role", r).put("content", t));
                     }
                 }
             }
-            contents.put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", userPrompt))));
-            body.put("contents", contents);
-            body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", systemPrompt))));
-        }
+            messages.put(new JSONObject().put("role", "user").put("content", userPrompt));
+            body.put("messages", messages);
+            body.put("max_tokens", 800);
 
-        try (OutputStream os = conn.getOutputStream()) {
-            os.write(body.toString().getBytes("UTF-8"));
-        }
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(body.toString().getBytes("UTF-8"));
+            }
 
-        int code = conn.getResponseCode();
-        if (code == 200) {
-            String resp = readStream(conn.getInputStream());
-            JSONObject json = new JSONObject(resp);
-            JSONArray candidates = json.optJSONArray("candidates");
-            if (candidates != null && candidates.length() > 0) {
-                JSONObject contentObj = candidates.getJSONObject(0).optJSONObject("content");
-                if (contentObj != null) {
-                    JSONArray parts = contentObj.optJSONArray("parts");
-                    if (parts != null && parts.length() > 0) {
-                        return parts.getJSONObject(0).optString("text", "");
+            int code = conn.getResponseCode();
+            if (code == 200) {
+                String resp = readStream(conn.getInputStream());
+                JSONObject json = new JSONObject(resp);
+                return json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
+            } else {
+                throw new Exception("Groq HTTP " + code + ": " + readStream(conn.getErrorStream()));
+            }
+        } finally {
+            if (conn != null) {
+                try { conn.disconnect(); } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    private String callGeminiDirect(String apiKey, String modelId, String systemPrompt, String userPrompt) throws Exception {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/" + modelId + ":generateContent");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("x-goog-api-key", apiKey);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(14000);
+            conn.setDoOutput(true);
+
+            JSONObject body = new JSONObject();
+            JSONArray contents = new JSONArray();
+            JSONArray history = loadNativeConversationHistory();
+            int histStart = Math.max(0, history.length() - 10);
+            boolean isGemma = modelId != null && modelId.toLowerCase().contains("gemma");
+            if (isGemma) {
+                String combinedPrompt = "[System Instructions]:\n" + systemPrompt + "\n\n[User Request]:\n" + userPrompt;
+                contents.put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", combinedPrompt))));
+                body.put("contents", contents);
+            } else {
+                // Guarantee strict user/model alternation starting with "user" so Gemini never returns HTTP 400
+                String lastRole = "";
+                for (int i = histStart; i < history.length(); i++) {
+                    JSONObject turn = history.optJSONObject(i);
+                    if (turn != null) {
+                        String r = turn.optString("role", "");
+                        String t = turn.optString("text", "");
+                        if (!t.isEmpty() && ("user".equals(r) || "assistant".equals(r))) {
+                            String gemRole = "user".equals(r) ? "user" : "model";
+                            if (contents.length() == 0 && "model".equals(gemRole)) continue;
+                            if (gemRole.equals(lastRole)) continue;
+                            contents.put(new JSONObject().put("role", gemRole).put("parts", new JSONArray().put(new JSONObject().put("text", t))));
+                            lastRole = gemRole;
+                        }
                     }
                 }
+                if ("user".equals(lastRole) && contents.length() > 0) {
+                    contents.remove(contents.length() - 1);
+                }
+                contents.put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", userPrompt))));
+                body.put("contents", contents);
+                body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", systemPrompt))));
             }
-            return "";
-        } else {
-            throw new Exception("Gemini HTTP " + code + ": " + readStream(conn.getErrorStream()));
+
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(body.toString().getBytes("UTF-8"));
+            }
+
+            int code = conn.getResponseCode();
+            if (code == 200) {
+                String resp = readStream(conn.getInputStream());
+                JSONObject json = new JSONObject(resp);
+                JSONArray candidates = json.optJSONArray("candidates");
+                if (candidates != null && candidates.length() > 0) {
+                    JSONObject contentObj = candidates.getJSONObject(0).optJSONObject("content");
+                    if (contentObj != null) {
+                        return extractAllGeminiPartsText(contentObj.optJSONArray("parts"));
+                    }
+                }
+                return "";
+            } else {
+                throw new Exception("Gemini HTTP " + code + ": " + readStream(conn.getErrorStream()));
+            }
+        } finally {
+            if (conn != null) {
+                try { conn.disconnect(); } catch (Exception ignored) {}
+            }
         }
     }
 

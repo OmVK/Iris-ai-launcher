@@ -68,6 +68,10 @@ public class LauncherPlugin extends Plugin {
         return System.currentTimeMillis() < developerDebugUntilMs;
     }
 
+    public static void trimMemoryCaches() {
+        iconMemoryCache.clear();
+    }
+
     public static byte[] getOrCreateAppIconBytes(Context context, String packageId) {
         if (context == null || packageId == null || packageId.isEmpty()) return null;
         byte[] cachedMem = iconMemoryCache.get(packageId);
@@ -129,6 +133,12 @@ public class LauncherPlugin extends Plugin {
         return null;
     }
 
+    private final java.util.concurrent.ExecutorService networkExecutor = Executors.newFixedThreadPool(2);
+    private final java.util.concurrent.atomic.AtomicLong ttsUtteranceSeq = new java.util.concurrent.atomic.AtomicLong(0L);
+    private volatile String activeUtteranceId = "";
+    private boolean ttsFallbackAttempted = false;
+    private final java.util.concurrent.atomic.AtomicLong cartesiaPlaybackGen = new java.util.concurrent.atomic.AtomicLong(0L);
+
     @Override
     public void load() {
         super.load();
@@ -161,9 +171,9 @@ public class LauncherPlugin extends Plugin {
 
                             @Override
                             public void onDone(String utteranceId) {
-                                if ("iris_speech".equals(utteranceId)) {
+                                if (utteranceId != null && utteranceId.equals(activeUtteranceId)) {
                                     if (currentSpeechCall != null) {
-                                        currentSpeechCall.resolve();
+                                        try { currentSpeechCall.resolve(); } catch (Exception ignored) {}
                                         currentSpeechCall = null;
                                     }
                                     notifyListeners("onSpeechFinished", new JSObject());
@@ -172,9 +182,9 @@ public class LauncherPlugin extends Plugin {
 
                             @Override
                             public void onError(String utteranceId) {
-                                if ("iris_speech".equals(utteranceId)) {
+                                if (utteranceId != null && utteranceId.equals(activeUtteranceId)) {
                                     if (currentSpeechCall != null) {
-                                        currentSpeechCall.resolve();
+                                        try { currentSpeechCall.resolve(); } catch (Exception ignored) {}
                                         currentSpeechCall = null;
                                     }
                                     notifyListeners("onSpeechFinished", new JSObject());
@@ -184,6 +194,11 @@ public class LauncherPlugin extends Plugin {
                     } catch (Exception e) {
                         Log.e(TAG, "Failed to set TTS listener", e);
                     }
+                } else if (!ttsFallbackAttempted) {
+                    ttsFallbackAttempted = true;
+                    try {
+                        tts = new android.speech.tts.TextToSpeech(getContext(), this);
+                    } catch (Exception ignored) {}
                 }
             }
         };
@@ -2076,14 +2091,16 @@ public class LauncherPlugin extends Plugin {
 
         if (isTtsReady && tts != null) {
             if (currentSpeechCall != null) {
-                currentSpeechCall.resolve();
+                try { currentSpeechCall.resolve(); } catch (Exception ignored) {}
             }
             currentSpeechCall = call;
             call.setKeepAlive(true);
+            String uttId = "iris_speech_" + ttsUtteranceSeq.incrementAndGet();
+            activeUtteranceId = uttId;
             android.os.Bundle params = new android.os.Bundle();
-            params.putString(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "iris_speech");
+            params.putString(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, uttId);
             params.putInt(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_STREAM, android.media.AudioManager.STREAM_MUSIC);
-            int result = tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, params, "iris_speech");
+            int result = tts.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, params, uttId);
             if (result == android.speech.tts.TextToSpeech.ERROR) {
                 currentSpeechCall = null;
                 call.resolve();
@@ -2968,7 +2985,12 @@ public class LauncherPlugin extends Plugin {
             call.reject("Device is locked");
             return;
         }
-        getActivity().runOnUiThread(() -> {
+        android.app.Activity act = getActivity();
+        if (act == null) {
+            call.reject("Activity unavailable");
+            return;
+        }
+        act.runOnUiThread(() -> {
             try {
                 if (ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                     androidx.core.app.ActivityCompat.requestPermissions(getActivity(), new String[]{android.Manifest.permission.RECORD_AUDIO}, 7001);
@@ -3146,7 +3168,12 @@ public class LauncherPlugin extends Plugin {
 
     @PluginMethod
     public void stopOfflineSpeech(PluginCall call) {
-        getActivity().runOnUiThread(() -> {
+        android.app.Activity act = getActivity();
+        if (act == null) {
+            call.resolve();
+            return;
+        }
+        act.runOnUiThread(() -> {
             try {
                 if (recognitionTimeoutRunnable != null) {
                     recognitionHandler.removeCallbacks(recognitionTimeoutRunnable);
@@ -3168,7 +3195,12 @@ public class LauncherPlugin extends Plugin {
 
     @PluginMethod
     public void resolveWithPartial(PluginCall call) {
-        getActivity().runOnUiThread(() -> {
+        android.app.Activity act = getActivity();
+        if (act == null) {
+            call.resolve();
+            return;
+        }
+        act.runOnUiThread(() -> {
             try {
                 if (recognitionTimeoutRunnable != null) {
                     recognitionHandler.removeCallbacks(recognitionTimeoutRunnable);
@@ -4949,18 +4981,12 @@ public class LauncherPlugin extends Plugin {
             return;
         }
 
-        Executors.newSingleThreadExecutor().execute(() -> {
+        final long gen = cartesiaPlaybackGen.incrementAndGet();
+        networkExecutor.execute(() -> {
+            javax.net.ssl.HttpsURLConnection conn = null;
             try {
-                if (mediaPlayer != null) {
-                    try {
-                        if (mediaPlayer.isPlaying()) mediaPlayer.stop();
-                        mediaPlayer.release();
-                    } catch (Exception e) {}
-                    mediaPlayer = null;
-                }
-
                 URL url = new URL("https://api.cartesia.ai/tts/bytes");
-                javax.net.ssl.HttpsURLConnection conn = (javax.net.ssl.HttpsURLConnection) url.openConnection();
+                conn = (javax.net.ssl.HttpsURLConnection) url.openConnection();
                 conn.setRequestMethod("POST");
                 conn.setRequestProperty("Cartesia-Version", "2024-06-10");
                 conn.setRequestProperty("X-API-Key", apiKey.trim());
@@ -4985,37 +5011,60 @@ public class LauncherPlugin extends Plugin {
                 body.put("output_format", outputFormat);
 
                 byte[] input = body.toString().getBytes("utf-8");
-                java.io.OutputStream os = conn.getOutputStream();
-                os.write(input, 0, input.length);
-                os.flush();
-                os.close();
+                try (java.io.OutputStream os = conn.getOutputStream()) {
+                    os.write(input, 0, input.length);
+                    os.flush();
+                }
 
                 int code = conn.getResponseCode();
                 if (code == 200) {
-                    java.io.File tempAudio = new java.io.File(getContext().getCacheDir(), "cartesia_tts.mp3");
-                    java.io.InputStream is = conn.getInputStream();
-                    java.io.FileOutputStream fos = new java.io.FileOutputStream(tempAudio);
-                    byte[] buffer = new byte[8192];
-                    int len;
-                    while ((len = is.read(buffer)) != -1) {
-                        fos.write(buffer, 0, len);
+                    if (cartesiaPlaybackGen.get() != gen) {
+                        call.resolve();
+                        return;
                     }
-                    fos.close();
-                    is.close();
+                    java.io.File tempAudio = new java.io.File(getContext().getCacheDir(), "cartesia_tts_" + gen + ".mp3");
+                    try (java.io.InputStream is = conn.getInputStream();
+                         java.io.FileOutputStream fos = new java.io.FileOutputStream(tempAudio)) {
+                        byte[] buffer = new byte[8192];
+                        int len;
+                        while ((len = is.read(buffer)) != -1) {
+                            fos.write(buffer, 0, len);
+                        }
+                    }
 
-                    getBridge().getActivity().runOnUiThread(() -> {
+                    android.app.Activity act = getBridge() != null ? getBridge().getActivity() : getActivity();
+                    if (act == null) {
+                        tempAudio.delete();
+                        call.reject("Activity unavailable");
+                        return;
+                    }
+                    act.runOnUiThread(() -> {
+                        if (cartesiaPlaybackGen.get() != gen) {
+                            tempAudio.delete();
+                            call.resolve();
+                            return;
+                        }
                         try {
+                            if (mediaPlayer != null) {
+                                try {
+                                    if (mediaPlayer.isPlaying()) mediaPlayer.stop();
+                                    mediaPlayer.release();
+                                } catch (Exception ignored) {}
+                                mediaPlayer = null;
+                            }
                             mediaPlayer = new android.media.MediaPlayer();
                             mediaPlayer.setDataSource(tempAudio.getAbsolutePath());
                             mediaPlayer.setOnCompletionListener(mp -> {
-                                try { mp.release(); } catch (Exception e) {}
-                                mediaPlayer = null;
+                                try { mp.release(); } catch (Exception ignored) {}
+                                if (mediaPlayer == mp) mediaPlayer = null;
+                                tempAudio.delete();
                                 notifyListeners("onAudioFinished", new JSObject());
                                 notifyListeners("onAudioPlaybackFinished", new JSObject());
                             });
                             mediaPlayer.setOnErrorListener((mp, what, extra) -> {
-                                try { mp.release(); } catch (Exception e) {}
-                                mediaPlayer = null;
+                                try { mp.release(); } catch (Exception ignored) {}
+                                if (mediaPlayer == mp) mediaPlayer = null;
+                                tempAudio.delete();
                                 notifyListeners("onAudioFinished", new JSObject());
                                 notifyListeners("onAudioPlaybackFinished", new JSObject());
                                 return true;
@@ -5024,20 +5073,22 @@ public class LauncherPlugin extends Plugin {
                             mediaPlayer.start();
                             call.resolve();
                         } catch (Exception e) {
+                            tempAudio.delete();
                             Log.e(TAG, "MediaPlayer prepare/start failed", e);
                             notifyListeners("onAudioFinished", new JSObject());
                             call.reject("MediaPlayer failed: " + e.getMessage());
                         }
                     });
                 } else {
-                    java.io.InputStream es = conn.getErrorStream();
                     String errText = "";
+                    java.io.InputStream es = conn.getErrorStream();
                     if (es != null) {
-                        BufferedReader reader = new BufferedReader(new InputStreamReader(es));
-                        StringBuilder sb = new StringBuilder();
-                        String line;
-                        while ((line = reader.readLine()) != null) sb.append(line);
-                        errText = sb.toString();
+                        try (BufferedReader reader = new BufferedReader(new InputStreamReader(es))) {
+                            StringBuilder sb = new StringBuilder();
+                            String line;
+                            while ((line = reader.readLine()) != null) sb.append(line);
+                            errText = sb.toString();
+                        }
                     }
                     final String errMessage = errText;
                     Log.e(TAG, "Cartesia API Error (" + code + "): " + errText);
@@ -5046,20 +5097,30 @@ public class LauncherPlugin extends Plugin {
             } catch (Exception e) {
                 Log.e(TAG, "Cartesia Native Exception", e);
                 call.reject("Cartesia Native Exception: " + e.getMessage());
+            } finally {
+                if (conn != null) {
+                    try { conn.disconnect(); } catch (Exception ignored) {}
+                }
             }
         });
     }
 
     @PluginMethod
     public void stopAudio(PluginCall call) {
-        if (mediaPlayer != null) {
-            try {
-                if (mediaPlayer.isPlaying()) mediaPlayer.stop();
-                mediaPlayer.release();
-            } catch (Exception e) {}
-            mediaPlayer = null;
-        }
-        call.resolve();
+        cartesiaPlaybackGen.incrementAndGet();
+        android.app.Activity act = getActivity();
+        Runnable stopTask = () -> {
+            if (mediaPlayer != null) {
+                try {
+                    if (mediaPlayer.isPlaying()) mediaPlayer.stop();
+                    mediaPlayer.release();
+                } catch (Exception ignored) {}
+                mediaPlayer = null;
+            }
+            call.resolve();
+        };
+        if (act != null) act.runOnUiThread(stopTask);
+        else stopTask.run();
     }
 
     @PluginMethod
@@ -5070,10 +5131,11 @@ public class LauncherPlugin extends Plugin {
             return;
         }
 
-        Executors.newSingleThreadExecutor().execute(() -> {
+        networkExecutor.execute(() -> {
+            javax.net.ssl.HttpsURLConnection conn = null;
             try {
                 URL url = new URL("https://api.cartesia.ai/voices");
-                javax.net.ssl.HttpsURLConnection conn = (javax.net.ssl.HttpsURLConnection) url.openConnection();
+                conn = (javax.net.ssl.HttpsURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
                 conn.setRequestProperty("Cartesia-Version", "2024-06-10");
                 conn.setRequestProperty("X-API-Key", apiKey.trim());
@@ -5090,6 +5152,10 @@ public class LauncherPlugin extends Plugin {
                 }
             } catch (Exception e) {
                 call.reject("Connection error: " + e.getMessage());
+            } finally {
+                if (conn != null) {
+                    try { conn.disconnect(); } catch (Exception ignored) {}
+                }
             }
         });
     }
@@ -5110,16 +5176,32 @@ public class LauncherPlugin extends Plugin {
     public void executeAutonomousTask(PluginCall call) {
         try {
             String command = call.getString("command", "");
-            IrisFloatingCopilot copilot = IrisFloatingCopilot.getInstance();
-            boolean handled = false;
-            if (copilot != null && command != null && !command.trim().isEmpty()) {
-                handled = copilot.tryExecuteAutonomousAgentCommand(command.trim());
+            String responseMsg = null;
+            if (command != null && !command.trim().isEmpty()) {
+                responseMsg = IrisFloatingCopilot.executeAutonomousCommandStatic(getContext(), command.trim());
             }
             JSObject ret = new JSObject();
-            ret.put("handled", handled);
+            ret.put("handled", responseMsg != null);
+            if (responseMsg != null) {
+                ret.put("response", responseMsg);
+            }
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Failed autonomous task: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void syncActivationConfig(PluginCall call) {
+        try {
+            String mode = call.getString("mode", "SYSTEM_ASSIST");
+            String sensitivity = call.getString("shakeSensitivity", "NORMAL");
+            IrisFloatingCopilot.syncActivationConfig(getContext(), mode, sensitivity);
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Failed to sync activation config: " + e.getMessage());
         }
     }
 

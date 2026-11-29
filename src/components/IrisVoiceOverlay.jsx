@@ -105,15 +105,17 @@ export default function IrisVoiceOverlay({ isVisible, onClose, appsList, isAppAc
     })
   }
 
+  const invokeStartListening = useCallback((retry) => {
+    if (startListeningRef.current) startListeningRef.current(retry)
+  }, [])
+
   const { handleCommand } = useOfflineAssistantCommand({
     pendingContext, setPendingContext,
     pendingContextRef, pendingSuggestionsRef, pendingUninstallAppRef,
     pendingReminderTextRef, speechInterruptRef, conversationHistoryRef,
     mountedRef, timeoutsRef, isVisibleRef,
     setStatusText, setIsProcessing, setUserTranscript,
-    startListening: (retry) => {
-      if (startListeningRef.current) startListeningRef.current(retry)
-    },
+    startListening: invokeStartListening,
     onClose,
     dispatchCommand, speakTextNative,
   })
@@ -121,7 +123,7 @@ export default function IrisVoiceOverlay({ isVisible, onClose, appsList, isAppAc
   handleCommandRef.current = handleCommand
 
   const startListening = useCallback(async (retryCount = 0) => {
-    if (speechStartingRef.current) speechStartingRef.current = false
+    if (speechStartingRef.current) return
     speechStartingRef.current = true
     const unguardTimer = setTimeout(() => { speechStartingRef.current = false }, 12000)
 

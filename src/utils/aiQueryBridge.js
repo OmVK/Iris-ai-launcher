@@ -7,6 +7,7 @@ import {
   resolveWorkingGroqModel,
   sanitizeGeminiModelId,
   buildGeminiPayload,
+  extractGeminiPartsText,
   getGeminiFallbackChain,
   isModelDiscontinuedError,
   markGeminiModelDiscontinued,
@@ -108,7 +109,6 @@ function sanitizeVoiceOutput(text, executeCmds = false) {
 }
 
 function syncVoiceTurnToAssistantStore(userPrompt, aiReply, backendUsed, rawText = '') {
-  if (rawText) runEmbeddedOsCmds(rawText)
   try {
     const store = useAssistantStore.getState()
     if (!userPrompt || !aiReply) return
@@ -240,6 +240,7 @@ ${searchContext ? `\n${searchContext}` : ''}`
           fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mId}:streamGenerateContent?alt=sse`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
+            signal: AbortSignal.timeout(25000),
             body: JSON.stringify(buildGeminiPayload(mId, contents, voiceSystemPrompt))
           })
 
@@ -279,22 +280,39 @@ ${searchContext ? `\n${searchContext}` : ''}`
         const reader = res.body.getReader()
         const decoder = new TextDecoder('utf-8')
         let fullText = ''
-        // eslint-disable-next-line no-constant-condition
-        while (true) {
+        let lineBuffer = ''
+        let streamDone = false
+        while (!streamDone) {
           const { done, value } = await reader.read()
           if (done) break
-          const chunk = decoder.decode(value, { stream: true })
-          for (const line of chunk.split('\n')) {
-            if (!line.startsWith('data: ')) continue
-            const dataStr = line.replace('data: ', '').trim()
-            if (dataStr === '[DONE]') break
+          lineBuffer += decoder.decode(value, { stream: true })
+          const lines = lineBuffer.split('\n')
+          lineBuffer = lines.pop() || ''
+          for (const rawLine of lines) {
+            const line = rawLine.trim()
+            if (!line.startsWith('data:')) continue
+            const dataStr = line.slice(5).trim()
+            if (dataStr === '[DONE]') {
+              streamDone = true
+              break
+            }
             try {
               const parsed = JSON.parse(dataStr)
-              const text = parsed?.candidates?.[0]?.content?.parts?.[0]?.text
+              const text = extractGeminiPartsText(parsed?.candidates?.[0]?.content?.parts)
               if (text) {
                 fullText += text
                 if (onChunk) onChunk(sanitizeVoiceOutput(fullText))
               }
+            } catch {}
+          }
+        }
+        if (lineBuffer.trim().startsWith('data:')) {
+          const dataStr = lineBuffer.trim().slice(5).trim()
+          if (dataStr && dataStr !== '[DONE]') {
+            try {
+              const parsed = JSON.parse(dataStr)
+              const text = extractGeminiPartsText(parsed?.candidates?.[0]?.content?.parts)
+              if (text) fullText += text
             } catch {}
           }
         }
@@ -324,6 +342,7 @@ ${searchContext ? `\n${searchContext}` : ''}`
               'Authorization': `Bearer ${groqKey}`,
               'Content-Type': 'application/json'
             },
+            signal: AbortSignal.timeout(25000),
             body: JSON.stringify({ model: mId, messages })
           })
 
@@ -361,16 +380,18 @@ ${searchContext ? `\n${searchContext}` : ''}`
           }
         }
         messages.push({ role: 'user', content: prompt })
+        const nvidiaModel = (localStorage.getItem('nvidia_model') || 'meta/llama-3.1-70b-instruct').trim()
         const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${nvidiaKey}`,
             'Content-Type': 'application/json'
           },
+          signal: AbortSignal.timeout(25000),
           body: JSON.stringify({
-            model: 'meta/llama-3.1-70b-instruct',
+            model: nvidiaModel,
             messages,
-            max_tokens: 300
+            max_tokens: 320
           })
         })
         if (!res.ok) {
@@ -391,14 +412,23 @@ ${searchContext ? `\n${searchContext}` : ''}`
 
       if (backend === 'OLLAMA') {
         const endpoint = getSanitizedOllamaEndpoint()
-        const ollamaModel = localStorage.getItem('ollama_active_model') || 'llama3'
-        const res = await fetch(`${endpoint}/api/generate`, {
+        const ollamaModel = localStorage.getItem('ollama_model') || localStorage.getItem('ollama_active_model') || 'llama3'
+        const messages = [{ role: 'system', content: voiceSystemPrompt }]
+        if (Array.isArray(effectiveHistory) && effectiveHistory.length > 0) {
+          for (const turn of effectiveHistory.slice(-10)) {
+            if (turn.role === 'user' || turn.role === 'assistant') {
+              messages.push({ role: turn.role, content: turn.text || turn.content || '' })
+            }
+          }
+        }
+        messages.push({ role: 'user', content: prompt })
+        const res = await fetch(`${endpoint}/api/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(6000),
+          signal: AbortSignal.timeout(12000),
           body: JSON.stringify({
             model: ollamaModel,
-            prompt: `${voiceSystemPrompt}\n\nUser: ${prompt}\nIris:`,
+            messages,
             stream: false
           })
         })
@@ -407,20 +437,22 @@ ${searchContext ? `\n${searchContext}` : ''}`
           continue
         }
         const data = await res.json()
-        const text = sanitizeVoiceOutput(data?.response || '', true)
+        const rawOllama = data?.message?.content || data?.response || ''
+        const text = sanitizeVoiceOutput(rawOllama, true)
         if (text) {
           if (onChunk) onChunk(text)
-          syncVoiceTurnToAssistantStore(prompt, text, 'OLLAMA')
+          syncVoiceTurnToAssistantStore(prompt, text, 'OLLAMA', rawOllama)
           return text
         }
       }
 
       if (backend === 'ONDEVICE') {
-        const nanoRes = await GenAI.generateResponse(`${voiceSystemPrompt}\n\nUser: ${prompt}`)
-        const text = sanitizeVoiceOutput(nanoRes?.response || '', true)
+        const nanoRes = await GenAI.generateText(prompt, { systemInstruction: voiceSystemPrompt })
+        const rawNano = nanoRes?.text || nanoRes?.response || ''
+        const text = sanitizeVoiceOutput(rawNano, true)
         if (text) {
           if (onChunk) onChunk(text)
-          syncVoiceTurnToAssistantStore(prompt, text, 'ONDEVICE')
+          syncVoiceTurnToAssistantStore(prompt, text, 'ONDEVICE', rawNano)
           return text
         }
       }

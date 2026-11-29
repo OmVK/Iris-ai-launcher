@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
+import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 import WallpaperThemeSection from './settings/WallpaperThemeSection'
 import IrisAssistantHubSection from './settings/IrisAssistantHubSection'
 import LayoutConfigSection from './settings/LayoutConfigSection'
@@ -47,54 +48,102 @@ export default function Settings({
     powerSave: false, factoryReset: false, vaultLock: false, about: false,
     gestures: false, appLock: false, backupRestore: false, advanced: false,
   })
+  const [settingsSearch, setSettingsSearch] = useState('')
+  const settingsScrollRef = useRef(null)
+  useRubberBandOverscroll(settingsScrollRef, true)
 
   const toggleSection = (key) => setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }))
+  const q = settingsSearch.trim().toLowerCase()
+  const matchesFilter = (keywords) => !q || keywords.toLowerCase().includes(q)
 
   return (
-    <div className="relative flex-1 flex flex-col pt-4 pb-28 px-margin z-10 select-none overflow-y-auto no-scrollbar space-y-4">
-      <div className="mb-2">
+    <div ref={settingsScrollRef} className="relative flex-1 flex flex-col pt-4 pb-28 px-margin z-10 select-none overflow-y-auto no-scrollbar space-y-4">
+      <div className="mb-1">
         <h1 className="font-headline-lg text-headline-lg text-primary-fixed-dim neon-glow leading-none">CORE-SETTINGS</h1>
         <p className="font-mono-data text-[9px] text-on-surface-variant/40 mt-1 uppercase">UNAUTHORIZED MODIFICATION MAY CAUSE SYSTEM INSTABILITY</p>
       </div>
 
-      <IrisAssistantHubSection
-        expandedSections={expandedSections}
-        toggleSection={toggleSection}
-        llmBackend={llmBackend}
-        setLlmBackend={setLlmBackend}
-        geminiModel={geminiModel}
-        setGeminiModel={setGeminiModel}
-        geminiKey={geminiKey}
-        setGeminiKey={setGeminiKey}
-        groqKey={groqKey}
-        setGroqKey={setGroqKey}
-        voicePitch={voicePitch}
-        setVoicePitch={setVoicePitch}
-        voiceRate={voiceRate}
-        setVoiceRate={setVoiceRate}
-        showDrawerSearch={showDrawerSearch}
-        setShowDrawerSearch={setShowDrawerSearch}
-      />
-      <CopilotSettingsSection expandedSections={expandedSections} toggleSection={toggleSection} />
-      <WallpaperThemeSection expandedSections={expandedSections} toggleSection={toggleSection} themeColor={themeColor} setThemeColor={setThemeColor} wallpaper={wallpaper} setWallpaper={setWallpaper} hasCustomWallpaper={hasCustomWallpaper} setHasCustomWallpaper={setHasCustomWallpaper} activeLiveWallpaper={activeLiveWallpaper} setActiveLiveWallpaper={setActiveLiveWallpaper} glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} />
-      <LayoutConfigSection expandedSections={expandedSections} toggleSection={toggleSection} dpiScale={dpiScale} setDpiScale={setDpiScale} gridColumns={gridColumns} setGridColumns={setGridColumns} gridRows={gridRows} setGridRows={setGridRows} layoutStyle={layoutStyle} setLayoutStyle={setLayoutStyle} homeIconSize={homeIconSize} setHomeIconSize={setHomeIconSize} drawerIconSize={drawerIconSize} setDrawerIconSize={setDrawerIconSize} drawerTextSize={drawerTextSize} setDrawerTextSize={setDrawerTextSize} homeTextSize={homeTextSize} setHomeTextSize={setHomeTextSize} drawerLayout={drawerLayout} setDrawerLayout={setDrawerLayout} dockColumns={dockColumns} setDockColumns={setDockColumns} dockBackground={dockBackground} setDockBackground={setDockBackground} homePages={homePages} setHomePages={setHomePages} />
-      <AppIconsSection expandedSections={expandedSections} toggleSection={toggleSection} installedApps={installedApps} setInstalledApps={setInstalledApps} />
-      <TransitionsSection expandedSections={expandedSections} toggleSection={toggleSection} globalIconTheme={globalIconTheme} setGlobalIconTheme={setGlobalIconTheme} pageTransitionEffect={pageTransitionEffect} setPageTransitionEffect={setPageTransitionEffect} pageTransitionSpeed={pageTransitionSpeed} setPageTransitionSpeed={setPageTransitionSpeed} pageTransitionEasing={pageTransitionEasing} setPageTransitionEasing={setPageTransitionEasing} />
-      <TweaksSection expandedSections={expandedSections} toggleSection={toggleSection} glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} showAppLabels={showAppLabels} setShowAppLabels={setShowAppLabels} use24HourClock={use24HourClock} setUse24HourClock={setUse24HourClock} fullscreenActive={fullscreenActive} setFullscreenActive={setFullscreenActive} darkGlassTheme={darkGlassTheme} setDarkGlassTheme={setDarkGlassTheme} notifPopupsEnabled={notifPopupsEnabled} setNotifPopupsEnabled={setNotifPopupsEnabled} />
+      <div className="glass-chip glass-border rounded-xl px-3.5 py-2 flex items-center gap-2.5 border border-white/10">
+        <span className="material-symbols-outlined text-primary-fixed-dim text-sm">search</span>
+        <input
+          type="text"
+          value={settingsSearch}
+          onChange={e => setSettingsSearch(e.target.value)}
+          placeholder="Search settings (AI, Copilot, Theme, Gestures, Vault, Backup...)"
+          className="bg-transparent border-none focus:outline-none w-full text-[11px] font-mono-data text-white placeholder:text-white/35"
+        />
+        {settingsSearch && (
+          <button type="button" onClick={() => setSettingsSearch('')} className="material-symbols-outlined text-white/50 hover:text-white text-sm">close</button>
+        )}
+      </div>
+
+      {matchesFilter('iris home ai assistant wake roles voice tts api keys gemini groq nvidia model wrist shake hey iris dock hold') && (
+        <IrisAssistantHubSection
+          expandedSections={expandedSections}
+          toggleSection={toggleSection}
+          llmBackend={llmBackend}
+          setLlmBackend={setLlmBackend}
+          geminiModel={geminiModel}
+          setGeminiModel={setGeminiModel}
+          geminiKey={geminiKey}
+          setGeminiKey={setGeminiKey}
+          groqKey={groqKey}
+          setGroqKey={setGroqKey}
+          voicePitch={voicePitch}
+          setVoicePitch={setVoicePitch}
+          voiceRate={voiceRate}
+          setVoiceRate={setVoiceRate}
+          showDrawerSearch={showDrawerSearch}
+          setShowDrawerSearch={setShowDrawerSearch}
+        />
+      )}
+      {matchesFilter('copilot floating pull tab keyboard reply summarize vision clipboard persona') && (
+        <CopilotSettingsSection expandedSections={expandedSections} toggleSection={toggleSection} />
+      )}
+      {matchesFilter('wallpaper theme color live wallpaper glass opacity dynamic material you') && (
+        <WallpaperThemeSection expandedSections={expandedSections} toggleSection={toggleSection} themeColor={themeColor} setThemeColor={setThemeColor} wallpaper={wallpaper} setWallpaper={setWallpaper} hasCustomWallpaper={hasCustomWallpaper} setHasCustomWallpaper={setHasCustomWallpaper} activeLiveWallpaper={activeLiveWallpaper} setActiveLiveWallpaper={setActiveLiveWallpaper} glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} />
+      )}
+      {matchesFilter('layout config dpi grid columns rows icon size text size dock drawer pages') && (
+        <LayoutConfigSection expandedSections={expandedSections} toggleSection={toggleSection} dpiScale={dpiScale} setDpiScale={setDpiScale} gridColumns={gridColumns} setGridColumns={setGridColumns} gridRows={gridRows} setGridRows={setGridRows} layoutStyle={layoutStyle} setLayoutStyle={setLayoutStyle} homeIconSize={homeIconSize} setHomeIconSize={setHomeIconSize} drawerIconSize={drawerIconSize} setDrawerIconSize={setDrawerIconSize} drawerTextSize={drawerTextSize} setDrawerTextSize={setDrawerTextSize} homeTextSize={homeTextSize} setHomeTextSize={setHomeTextSize} drawerLayout={drawerLayout} setDrawerLayout={setDrawerLayout} dockColumns={dockColumns} setDockColumns={setDockColumns} dockBackground={dockBackground} setDockBackground={setDockBackground} homePages={homePages} setHomePages={setHomePages} />
+      )}
+      {matchesFilter('app icons icon pack custom icon shape') && (
+        <AppIconsSection expandedSections={expandedSections} toggleSection={toggleSection} installedApps={installedApps} setInstalledApps={setInstalledApps} />
+      )}
+      {matchesFilter('transitions animation speed easing spring icon theme') && (
+        <TransitionsSection expandedSections={expandedSections} toggleSection={toggleSection} globalIconTheme={globalIconTheme} setGlobalIconTheme={setGlobalIconTheme} pageTransitionEffect={pageTransitionEffect} setPageTransitionEffect={setPageTransitionEffect} pageTransitionSpeed={pageTransitionSpeed} setPageTransitionSpeed={setPageTransitionSpeed} pageTransitionEasing={pageTransitionEasing} setPageTransitionEasing={setPageTransitionEasing} />
+      )}
+      {matchesFilter('tweaks labels 24h clock fullscreen dark glass notification popups haptics') && (
+        <TweaksSection expandedSections={expandedSections} toggleSection={toggleSection} glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} showAppLabels={showAppLabels} setShowAppLabels={setShowAppLabels} use24HourClock={use24HourClock} setUse24HourClock={setUse24HourClock} fullscreenActive={fullscreenActive} setFullscreenActive={setFullscreenActive} darkGlassTheme={darkGlassTheme} setDarkGlassTheme={setDarkGlassTheme} notifPopupsEnabled={notifPopupsEnabled} setNotifPopupsEnabled={setNotifPopupsEnabled} />
+      )}
 
       <div className="border-t border-white/5 pt-4">
         <p className="text-[9px] text-white/20 font-mono-data mb-3 uppercase">System Configuration</p>
       </div>
 
-      <GestureSettingsSection expandedSections={expandedSections} toggleSection={toggleSection} installedApps={installedApps} />
-      <AppLockSection expandedSections={expandedSections} toggleSection={toggleSection} />
-      <BackupRestoreSection expandedSections={expandedSections} toggleSection={toggleSection} />
-      <AdvancedSection expandedSections={expandedSections} toggleSection={toggleSection} />
-
-      <PowerSaveSection expandedSections={expandedSections} toggleSection={toggleSection} powerSaveMode={powerSaveMode} setPowerSaveMode={setPowerSaveMode} />
-      <FactoryResetSection expandedSections={expandedSections} toggleSection={toggleSection} onResetApps={onResetApps} />
-      {isVaultUnlocked && <VaultLockSection expandedSections={expandedSections} toggleSection={toggleSection} onResetVault={onResetVault} />}
-      <AboutSection expandedSections={expandedSections} toggleSection={toggleSection} onTriggerFeatureTour={onTriggerFeatureTour} />
+      {matchesFilter('gestures swipe double tap long press two finger') && (
+        <GestureSettingsSection expandedSections={expandedSections} toggleSection={toggleSection} installedApps={installedApps} />
+      )}
+      {matchesFilter('app lock security privacy chrono pin biometric') && (
+        <AppLockSection expandedSections={expandedSections} toggleSection={toggleSection} />
+      )}
+      {matchesFilter('backup restore export import json') && (
+        <BackupRestoreSection expandedSections={expandedSections} toggleSection={toggleSection} />
+      )}
+      {matchesFilter('advanced developer debug accessibility permissions') && (
+        <AdvancedSection expandedSections={expandedSections} toggleSection={toggleSection} />
+      )}
+      {matchesFilter('power save battery performance mode') && (
+        <PowerSaveSection expandedSections={expandedSections} toggleSection={toggleSection} powerSaveMode={powerSaveMode} setPowerSaveMode={setPowerSaveMode} />
+      )}
+      {matchesFilter('factory reset wipe defaults') && (
+        <FactoryResetSection expandedSections={expandedSections} toggleSection={toggleSection} onResetApps={onResetApps} />
+      )}
+      {isVaultUnlocked && matchesFilter('vault lock chrono auto lock security') && (
+        <VaultLockSection expandedSections={expandedSections} toggleSection={toggleSection} onResetVault={onResetVault} />
+      )}
+      {matchesFilter('about version feature tour info') && (
+        <AboutSection expandedSections={expandedSections} toggleSection={toggleSection} onTriggerFeatureTour={onTriggerFeatureTour} />
+      )}
 
       <div className="py-2 border-t border-outline-variant/20 space-y-1">
         <div className="flex items-center gap-2">

@@ -65,7 +65,7 @@ const UNIT_CONVERSIONS = {
     C: 'celsius', F: 'fahrenheit', K: 'kelvin',
   },
   volume: {
-    L: 1, mL: 0.001, gal: 3.78541, qt: 0.946353, pt: 0.473176, cup: 0.236588, floz: 0.0295735,
+    l: 1, ml: 0.001, gal: 3.78541, qt: 0.946353, pt: 0.473176, cup: 0.236588, floz: 0.0295735,
   },
 }
 
@@ -197,9 +197,17 @@ export function useSearchViewModel({ installedApps = [], onLaunchApp, onNavigate
   const searchApps = useCallback((q) => {
     if (!q) return []
     const qLower = q.toLowerCase()
+    let excluded = new Set()
+    try {
+      const locked = JSON.parse(localStorage.getItem('iris_locked_apps') || '[]')
+      const hidden = JSON.parse(localStorage.getItem('iris_hidden_apps') || '[]')
+      if (Array.isArray(locked)) locked.forEach(p => excluded.add(p))
+      if (Array.isArray(hidden)) hidden.forEach(p => excluded.add(p))
+    } catch {}
     const scored = []
     for (let i = 0; i < indexedApps.length; i++) {
       const { app, labelLower, pkgLower } = indexedApps[i]
+      if (excluded.has(app.packageId)) continue
       const score = Math.max(
         fuzzyMatchLower(qLower, labelLower),
         fuzzyMatchLower(qLower, pkgLower) * 0.8,

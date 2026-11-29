@@ -11,10 +11,17 @@ export function SettingToggle({ label, sublabel, icon, value, onChange }) {
         </div>
       </div>
       <button
+        type="button"
         onClick={() => onChange(!value)}
-        className={`w-8 h-4.5 rounded-full relative transition-colors ${value ? 'bg-primary-fixed-dim/40' : 'bg-white/10'}`}
+        className={`w-9 h-5 rounded-full relative transition-colors duration-200 spring-press ${value ? 'bg-primary-fixed-dim/45' : 'bg-white/10'}`}
       >
-        <div className={`absolute top-[2px] w-3.5 h-3.5 rounded-full bg-white transition-all ${value ? 'right-[2px]' : 'left-[2px]'}`} />
+        <div
+          className="absolute top-[3px] left-[3px] w-3.5 h-3.5 rounded-full bg-white shadow-sm will-change-transform"
+          style={{
+            transform: value ? 'translate3d(16px, 0, 0) scale(1.04)' : 'translate3d(0, 0, 0) scale(1)',
+            transition: 'transform 260ms cubic-bezier(0.32, 1.38, 0.42, 1)',
+          }}
+        />
       </button>
     </div>
   )

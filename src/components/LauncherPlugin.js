@@ -1547,3 +1547,41 @@ export async function getUniversalDeviceProfile() {
     return null
   }
 }
+
+export async function syncActivationConfig(mode = 'SYSTEM_ASSIST', shakeSensitivity = 'NORMAL') {
+  if (!isNative) return { success: true }
+  try {
+    return await NativeLauncher.syncActivationConfig({ mode, shakeSensitivity })
+  } catch {
+    return { success: false }
+  }
+}
+
+export async function executeAutonomousTask(command = '') {
+  if (!isNative || !command) return { handled: false }
+  try {
+    return await NativeLauncher.executeAutonomousTask({ command })
+  } catch {
+    return { handled: false }
+  }
+}
+
+export function subscribeToVoiceAssistTrigger(callback) {
+  if (!isNative || !NativeLauncher?.addListener) return () => {}
+  let handle = null
+  try {
+    const res = NativeLauncher.addListener('onVoiceAssistTriggered', (data) => {
+      if (typeof callback === 'function') callback(data)
+    })
+    if (res && typeof res.then === 'function') {
+      res.then((h) => { handle = h }).catch(() => {})
+    } else {
+      handle = res
+    }
+  } catch {}
+  return () => {
+    try {
+      if (handle && typeof handle.remove === 'function') handle.remove()
+    } catch {}
+  }
+}

@@ -69,7 +69,7 @@ const FEATURE_PRESETS = {
     widgetMetricsPollMs: 120000,
     clockPollMs: 5000,
     networkPollMs: 30000,
-    keepAlivePollMs: 120000,
+    keepAlivePollMs: 600000,
     taskCheckPollMs: 120000,
     wallpaperFps: 0,
     maxCanvasDpr: 1.0,
@@ -217,9 +217,12 @@ class PowerSaveManager {
     this._governorActive = true
     this._slowFrameStreak = 0
     this._throttledUntil = 0
+    this._burstRunning = false
+    this._restoreTimer = null
 
     const sampleBurst = () => {
-      if (document.hidden) return
+      if (document.hidden || this._burstRunning) return
+      this._burstRunning = true
       let framesLeft = 10
       let lastTs = performance.now()
       const step = (now) => {
@@ -230,6 +233,13 @@ class PowerSaveManager {
           if (this._slowFrameStreak >= 3) {
             this._throttledUntil = Date.now() + 6000
             document.body?.classList?.add('power-save-mode')
+            if (this._restoreTimer) clearTimeout(this._restoreTimer)
+            this._restoreTimer = setTimeout(() => {
+              if (!this.isEnabled()) {
+                this._throttledUntil = 0
+                document.body?.classList?.remove('power-save-mode')
+              }
+            }, 6200)
           }
         } else {
           this._slowFrameStreak = Math.max(0, this._slowFrameStreak - 1)
@@ -239,6 +249,7 @@ class PowerSaveManager {
           }
         }
         if (--framesLeft > 0) requestAnimationFrame(step)
+        else this._burstRunning = false
       }
       requestAnimationFrame(step)
     }

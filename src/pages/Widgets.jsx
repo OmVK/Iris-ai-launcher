@@ -15,6 +15,7 @@ import useWidgetWeather from '../hooks/useWidgetWeather'
 import WidgetConfig from './widgets/WidgetConfig'
 import WidgetCardWrapper from './widgets/WidgetCardWrapper'
 import WidgetContentRenderer, { getWidgetMeta } from './widgets/WidgetContentRenderer'
+import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 
 const TRACKS = [
   {
@@ -277,15 +278,30 @@ export default function Widgets() {
   useEffect(() => {
     if (!isAppActive || activePage !== 'widgets') return
     syncActiveMediaSession()
-    const interval = setInterval(syncActiveMediaSession, 4000)
+    const mediaPollMs = Math.max(4000, PowerSaveManager.getPollingInterval('widgetMetricsPollMs') || 6000)
+    const interval = setInterval(() => {
+      if (!document.hidden) syncActiveMediaSession()
+    }, mediaPollMs)
     const sub = addNotificationListener(() => {
       syncActiveMediaSession()
     })
     return () => {
       clearInterval(interval)
-      if (sub && sub.remove) sub.remove()
+      if (sub && typeof sub.remove === 'function') sub.remove()
+      else if (sub && typeof sub.then === 'function') sub.then(h => h?.remove?.()).catch(() => {})
     }
   }, [isAppActive, activePage, syncActiveMediaSession])
+
+  useEffect(() => {
+    const syncTasks = () => {
+      try {
+        const cached = JSON.parse(localStorage.getItem('iris_day_tasks') || '[]')
+        if (Array.isArray(cached)) setTasks(cached)
+      } catch {}
+    }
+    window.addEventListener('TASKS_SYNCED_GLOBALLY', syncTasks)
+    return () => window.removeEventListener('TASKS_SYNCED_GLOBALLY', syncTasks)
+  }, [])
 
   useEffect(() => {
     localStorage.setItem('iris_active_widgets', JSON.stringify(activeWidgetIds))
@@ -511,9 +527,8 @@ export default function Widgets() {
           setPingHistory((prev) => [...prev.slice(1), rtt])
           setPingFailed((prev) => [...prev.slice(1), false])
         } catch {
-          const fallbackRtt = Math.floor(Math.random() * 14) + 12
-          setPingResult(fallbackRtt)
-          setPingHistory((prev) => [...prev.slice(1), fallbackRtt])
+          setPingResult('OFFLINE')
+          setPingHistory((prev) => [...prev.slice(1), 0])
           setPingFailed((prev) => [...prev.slice(1), true])
         }
       }
@@ -538,9 +553,8 @@ export default function Widgets() {
         setPingHistory((prev) => [...prev.slice(1), rtt])
         setPingFailed((prev) => [...prev.slice(1), false])
       } catch {
-        const sim = Math.floor(Math.random() * 20) + 15
-        setPingResult(sim)
-        setPingHistory((prev) => [...prev.slice(1), sim])
+        setPingResult('OFFLINE')
+        setPingHistory((prev) => [...prev.slice(1), 0])
         setPingFailed((prev) => [...prev.slice(1), true])
       }
       await new Promise((r) => setTimeout(r, 250))
@@ -597,8 +611,11 @@ export default function Widgets() {
     saveTasks([])
   }, [saveTasks])
 
+  const widgetsScrollRef = useRef(null)
+  useRubberBandOverscroll(widgetsScrollRef, true)
+
   return (
-    <div className="flex-1 min-h-0 w-full overflow-y-auto scroll-container pt-14 pb-32 px-4 max-w-6xl mx-auto space-y-4">
+    <div ref={widgetsScrollRef} className="flex-1 min-h-0 w-full overflow-y-auto scroll-container pt-14 pb-32 px-4 max-w-6xl mx-auto space-y-4">
       <div className="pt-2">
         <WidgetConfig
           activeWidgetIds={activeWidgetIds}

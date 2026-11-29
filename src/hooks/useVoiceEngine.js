@@ -139,9 +139,16 @@ export default function useVoiceEngine() {
           else setTextPrompt(txt)
         }
       }
-      recognition.onerror = () => {
+      recognition.onerror = (ev) => {
         isListeningRef.current = false
         setIsListening(false)
+        if (isLiveVoiceRef.current && ev?.error === 'no-speech' && !isSpeakingRef.current && mountedRef.current) {
+          finishSpeakingTimerRef.current = setTimeout(() => {
+            if (mountedRef.current && isLiveVoiceRef.current && !isSpeakingRef.current && !isListeningRef.current) {
+              startVoiceInputRef.current?.()
+            }
+          }, 450)
+        }
       }
       recognition.onend = () => {
         isListeningRef.current = false
@@ -238,7 +245,7 @@ export default function useVoiceEngine() {
     }
   }, [setIsSpeaking])
 
-  const stopSpeaking = useCallback(() => {
+  const stopSpeaking = useCallback((abortGeneration = true) => {
     lastTtsTextRef.current = ''
     window.speechSynthesis?.cancel()
     stopCartesiaAudio()
@@ -249,11 +256,14 @@ export default function useVoiceEngine() {
     }
     isSpeakingRef.current = false
     setIsSpeaking(false)
-    if (backendAbortRef.current?.current) {
-      backendAbortRef.current.current.abort()
-      backendAbortRef.current.current = null
+    if (abortGeneration) {
+      if (backendAbortRef.current?.current) {
+        backendAbortRef.current.current.abort()
+        backendAbortRef.current.current = null
+      }
+      if (backendIsGeneratingRef.current) backendIsGeneratingRef.current.current = false
+      useAssistantStore.getState().setIsGenerating(false)
     }
-    if (backendIsGeneratingRef.current) backendIsGeneratingRef.current.current = false
   }, [setIsSpeaking])
 
   const speakText = useCallback(async (rawText, forceSpeak = false) => {
@@ -264,9 +274,9 @@ export default function useVoiceEngine() {
       .trim()
     if (!text) return
     if (text === lastTtsTextRef.current && isSpeakingRef.current) return
-    lastTtsTextRef.current = text
 
-    stopSpeaking()
+    stopSpeaking(false)
+    lastTtsTextRef.current = text
     isSpeakingRef.current = true
     setIsSpeaking(true)
 
@@ -309,11 +319,10 @@ export default function useVoiceEngine() {
         if (setVoiceSettingsNative) setVoiceSettingsNative(voicePitch, voiceRate, voiceTimbre)
         await speakTextNative(text)
         finishSpeaking()
+        return
       } catch (e) {
-        console.warn('[IRIS] Native TTS speak failed, falling back:', e)
-        finishSpeaking()
+        console.warn('[IRIS] Native TTS speak failed, falling back to Web Speech:', e)
       }
-      return
     }
 
     if (!window.speechSynthesis) { finishSpeaking(); return }
@@ -544,6 +553,7 @@ export default function useVoiceEngine() {
     let latestInlineQuery = ''
     isWakeLoopRunningRef.current = true
 
+    let activateTimer = null
     const wakePartialListener = NativeLauncher.addListener('onSpeechPartial', (data) => {
       if (cancelled || partialTriggered || isListeningRef.current || isSpeakingRef.current || isLiveVoiceRef.current || window.__iris_offline_assistant_active) return
       const partial = (data?.text || '').trim()
@@ -558,14 +568,16 @@ export default function useVoiceEngine() {
           const cmdToRun = latestInlineQuery
           latestInlineQuery = ''
           NativeLauncher.stopOfflineSpeech().catch(() => {})
-          setTimeout(() => {
-            activateAssistant(cmdToRun)
+          if (activateTimer) clearTimeout(activateTimer)
+          activateTimer = setTimeout(() => {
+            if (!cancelled) activateAssistant(cmdToRun)
           }, 140)
         }, inlineQuery.length === 0 ? 500 : 850)
       }
     })
 
     const runWakeLoop = async () => {
+      let consecutiveErrors = 0
       while (!cancelled && mountedRef.current && useAIStore.getState().wakeWordEnabled && useAppStore.getState().isAppActive) {
         if (
           document.hidden ||
@@ -574,7 +586,7 @@ export default function useVoiceEngine() {
           isLiveVoiceRef.current ||
           window.__iris_offline_assistant_active
         ) {
-          await new Promise(r => setTimeout(r, 700))
+          await new Promise(r => setTimeout(r, 850))
           continue
         }
 
@@ -582,6 +594,7 @@ export default function useVoiceEngine() {
         latestInlineQuery = ''
         try {
           const res = await NativeLauncher.startOfflineSpeech()
+          consecutiveErrors = 0
           if (partialDebounceTimer) {
             clearTimeout(partialDebounceTimer)
             partialDebounceTimer = null
@@ -597,9 +610,10 @@ export default function useVoiceEngine() {
             await new Promise(r => setTimeout(r, 1500))
           }
         } catch {
-          // Silence timeout or recognizer stopped
+          consecutiveErrors = Math.min(consecutiveErrors + 1, 5)
         }
-        await new Promise(r => setTimeout(r, 500))
+        const backoffMs = consecutiveErrors === 0 ? 600 : Math.min(5000, 600 * Math.pow(2, consecutiveErrors - 1))
+        await new Promise(r => setTimeout(r, backoffMs))
       }
     }
 
@@ -609,6 +623,7 @@ export default function useVoiceEngine() {
       cancelled = true
       isWakeLoopRunningRef.current = false
       if (partialDebounceTimer) clearTimeout(partialDebounceTimer)
+      if (activateTimer) clearTimeout(activateTimer)
       if (typeof wakePartialListener?.then === 'function') wakePartialListener.then(l => l.remove())
       else wakePartialListener?.remove?.()
       if (!isListeningRef.current && !isLiveVoiceRef.current && !window.__iris_offline_assistant_active) {

@@ -1,10 +1,11 @@
 export default function SettingsSection({ title, icon, sectionKey, expandedSections, toggleSection, children, badge }) {
-  const isExpanded = expandedSections[sectionKey]
+  const isExpanded = !!expandedSections[sectionKey]
   return (
     <section className="iris-card border border-outline-variant/30 glass-border rounded-xl p-4 font-mono-data text-xs">
       <button
+        type="button"
         onClick={() => toggleSection(sectionKey)}
-        className="w-full flex items-center justify-between font-label-caps text-xs text-on-surface-variant tracking-wider py-1 focus:outline-none"
+        className="w-full flex items-center justify-between font-label-caps text-xs text-on-surface-variant tracking-wider py-1 focus:outline-none spring-press"
       >
         <span className="flex items-center gap-1.5 font-semibold text-primary-fixed-dim">
           <span className="material-symbols-outlined text-sm">{icon}</span>
@@ -12,16 +13,26 @@ export default function SettingsSection({ title, icon, sectionKey, expandedSecti
         </span>
         <div className="flex items-center gap-2">
           {badge}
-          <span className="material-symbols-outlined text-sm text-primary-fixed-dim transition-transform duration-200">
-            {isExpanded ? 'expand_less' : 'expand_more'}
+          <span
+            className="material-symbols-outlined text-sm text-primary-fixed-dim transition-transform duration-300"
+            style={{
+              transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
+              transitionTimingFunction: 'cubic-bezier(0.32, 1.28, 0.42, 1)',
+            }}
+          >
+            expand_more
           </span>
         </div>
       </button>
-      {isExpanded && (
-        <div className="pt-4 border-t border-white/5 space-y-4">
-          {children}
+      <div className={`iris-accordion-grid ${isExpanded ? 'is-open' : ''}`}>
+        <div>
+          {isExpanded && (
+            <div className="pt-4 mt-2 border-t border-white/5 space-y-4">
+              {children}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </section>
   )
 }

@@ -171,13 +171,17 @@ export const useAssistantStore = create((set, get) => ({
   },
 
   deleteSession: (id) => {
-    const { sessions, activeSessionId } = get()
+    const { sessions, activeSessionId, isPrivateSession } = get()
     if (sessions.length <= 1) return
     const updated = sessions.filter(s => s.id !== id)
     try { localStorage.setItem('iris_assistant_sessions', JSON.stringify(updated)) } catch {}
     if (activeSessionId === id) {
       try { localStorage.setItem('iris_assistant_active_session', updated[0].id) } catch {}
-      set({ sessions: updated, activeSessionId: updated[0].id, chatLog: updated[0].log })
+      if (isPrivateSession) {
+        set({ sessions: updated, activeSessionId: updated[0].id })
+      } else {
+        set({ sessions: updated, activeSessionId: updated[0].id, chatLog: updated[0].log })
+      }
     } else {
       set({ sessions: updated })
     }

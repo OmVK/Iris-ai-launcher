@@ -89,14 +89,16 @@ function InteractiveUnitConverter({ initialValue = '', onClose }) {
       setRes('')
       return
     }
-    const conversionRates = {
-      m: 1, km: 1000, cm: 0.01, mm: 0.001, mi: 1609.344, yd: 0.9144, ft: 0.3048, in: 0.0254,
-      kg: 1, g: 0.001, lb: 0.453592, oz: 0.0283495
-    }
+    const lengthRates = { m: 1, km: 1000, cm: 0.01, mm: 0.001, mi: 1609.344, yd: 0.9144, ft: 0.3048, in: 0.0254 }
+    const weightRates = { kg: 1, g: 0.001, lb: 0.453592, oz: 0.0283495 }
     
-    if (conversionRates[fromUnit] && conversionRates[toUnit]) {
-      const inBase = parseFloat(val) * conversionRates[fromUnit]
-      const out = inBase / conversionRates[toUnit]
+    if (lengthRates[fromUnit] && lengthRates[toUnit]) {
+      const inBase = parseFloat(val) * lengthRates[fromUnit]
+      const out = inBase / lengthRates[toUnit]
+      setRes(out.toPrecision(6).replace(/\.0+$/, ''))
+    } else if (weightRates[fromUnit] && weightRates[toUnit]) {
+      const inBase = parseFloat(val) * weightRates[fromUnit]
+      const out = inBase / weightRates[toUnit]
       setRes(out.toPrecision(6).replace(/\.0+$/, ''))
     } else if (['c', 'f', 'k'].includes(fromUnit) && ['c', 'f', 'k'].includes(toUnit)) {
       let c = 0
@@ -136,8 +138,19 @@ function InteractiveUnitConverter({ initialValue = '', onClose }) {
          </select>
        </div>
        
-       <div className="flex justify-center text-primary-fixed/50">
-         <span className="material-symbols-outlined">swap_vert</span>
+       <div className="flex justify-center">
+         <button
+           type="button"
+           onClick={() => {
+             const prevFrom = fromUnit
+             setFromUnit(toUnit)
+             setToUnit(prevFrom)
+           }}
+           className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-primary-fixed/80 spring-press"
+           aria-label="Swap units"
+         >
+           <span className="material-symbols-outlined">swap_vert</span>
+         </button>
        </div>
        
        <div className="flex gap-4 items-center">

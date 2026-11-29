@@ -38,11 +38,12 @@ import useAppGestures from './hooks/useAppGestures'
 import useAppEffects from './hooks/useAppEffects'
 import useThemeVars from './hooks/useThemeVars'
 import usePageRouter from './hooks/usePageRouter'
+import { syncActivationConfig, consumePendingVoiceAssist, subscribeToVoiceAssistTrigger } from './components/LauncherPlugin'
 
 export default function App() {
   const { activePage, setActivePage, showChronoLock, setShowChronoLock, chronoTarget, setChronoTarget, isVaultUnlocked, setIsVaultUnlocked, showVaultExplorer, setShowVaultExplorer, vaultTab, setVaultTab, lockedApps, toggleAppLock, showArcSearch, setShowArcSearch, isAppActive, setIsAppActive, setupComplete, setSetupComplete } = useAppStore()
   const { themeColor, glassOpacity, wallpaper, hasCustomWallpaper, dpiScale, showAppLabels, use24HourClock, globalIconTheme, activeLiveWallpaper, pageTransitionEffect, pageTransitionSpeed, pageTransitionEasing, fullscreenActive, darkGlassTheme, wallpaperBlur, wallpaperVignette, setThemeColor, setGlassOpacity } = useThemeStore()
-  const { llmBackend, setLlmBackend, geminiKey, geminiModel, groqKey, voicePitch, voiceRate } = useAIStore()
+  const { llmBackend, setLlmBackend, geminiKey, geminiModel, groqKey, voicePitch, voiceRate, assistantActivationMode, shakeSensitivity } = useAIStore()
   const { isLiveVoice, isListening, showVoiceOverlay, setShowVoiceOverlay, showLiveConfigModal, setShowLiveConfigModal, liveSetupEngine, setLiveSetupEngine, liveSetupKey, setLiveSetupKey } = useAssistantStore()
   const { installedApps, setInstalledApps, loadNativeApps, resetToDefaults } = useAppsStore()
   const { powerSaveMode, setPowerSaveMode } = usePowerStore()
@@ -59,8 +60,124 @@ export default function App() {
       }
     }
     window.addEventListener('iris-trigger-assistant', handler)
-    return () => window.removeEventListener('iris-trigger-assistant', handler)
-  }, [setShowVoiceOverlay])
+    window.addEventListener('iris-activate-assistant', handler)
+
+    const unsubNative = subscribeToVoiceAssistTrigger(() => {
+      setShowVoiceOverlay(true)
+    })
+
+    const checkPendingAssist = () => {
+      consumePendingVoiceAssist().then((res) => {
+        if (res?.triggered) setShowVoiceOverlay(true)
+      }).catch(() => {})
+    }
+    checkPendingAssist()
+    window.addEventListener('focus', checkPendingAssist)
+    const onVis = () => { if (!document.hidden) checkPendingAssist() }
+    document.addEventListener('visibilitychange', onVis)
+
+    return () => {
+      window.removeEventListener('iris-trigger-assistant', handler)
+      window.removeEventListener('iris-activate-assistant', handler)
+      window.removeEventListener('focus', checkPendingAssist)
+      document.removeEventListener('visibilitychange', onVis)
+      unsubNative()
+    }
+  }, [setShowVoiceOverlay, isAppActive])
+
+  useEffect(() => {
+    syncActivationConfig(assistantActivationMode || 'SYSTEM_ASSIST', shakeSensitivity || 'NORMAL').catch(() => {})
+  }, [assistantActivationMode, shakeSensitivity])
+
+  useEffect(() => {
+    if (assistantActivationMode !== 'WRIST_SHAKE') return undefined
+    let shakeHits = 0
+    let firstShakeTs = 0
+    let lastPeakTs = 0
+    let lastTriggerTs = 0
+    const threshold = shakeSensitivity === 'LIGHT' ? 11.5 : (shakeSensitivity === 'FIRM' ? 18.5 : 14.2)
+    const requiredPeaks = shakeSensitivity === 'LIGHT' ? 1 : (shakeSensitivity === 'FIRM' ? 3 : 2)
+
+    const onMotion = (e) => {
+      if (document.hidden) return
+      const acc = e.accelerationIncludingGravity
+      if (!acc) return
+      const mag = Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0)
+      const delta = Math.abs(mag - 9.81)
+      if (delta < threshold) return
+      const now = Date.now()
+      if (now - lastTriggerTs < 1600 || now - lastPeakTs < 130) return
+      lastPeakTs = now
+      if (shakeHits === 0 || now - firstShakeTs > 950) {
+        shakeHits = 1
+        firstShakeTs = now
+      } else {
+        shakeHits += 1
+      }
+      if (shakeHits >= requiredPeaks) {
+        shakeHits = 0
+        lastTriggerTs = now
+        setShowVoiceOverlay(true)
+      }
+    }
+    window.addEventListener('devicemotion', onMotion)
+    return () => window.removeEventListener('devicemotion', onMotion)
+  }, [assistantActivationMode, shakeSensitivity, setShowVoiceOverlay])
+
+  useEffect(() => {
+    if (assistantActivationMode !== 'HEY_IRIS' || !isAppActive || showVoiceOverlay || isListening || isLiveVoice) {
+      return undefined
+    }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SpeechRecognition) return undefined
+    let stopped = false
+    let recog = null
+    let restartTimer = null
+
+    const startWakeListener = () => {
+      if (stopped || document.hidden) return
+      try {
+        recog = new SpeechRecognition()
+        recog.continuous = true
+        recog.interimResults = true
+        recog.lang = 'en-US'
+        recog.onresult = (event) => {
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const transcript = (event.results[i][0]?.transcript || '').toLowerCase().trim()
+            const match = transcript.match(/\b(?:hey|hi|ok|okay|yo|wake up)\s+iris\b(.*)$/i)
+            if (match) {
+              stopped = true
+              try { recog.stop() } catch {}
+              const trailing = (match[1] || '').trim()
+              if (trailing.length > 2) {
+                window.__iris_pending_wake_command = trailing
+              }
+              setShowVoiceOverlay(true)
+              return
+            }
+          }
+        }
+        recog.onend = () => {
+          if (!stopped && !document.hidden) {
+            restartTimer = setTimeout(startWakeListener, 700)
+          }
+        }
+        recog.onerror = () => {
+          if (!stopped && !document.hidden) {
+            restartTimer = setTimeout(startWakeListener, 1500)
+          }
+        }
+        recog.start()
+      } catch {}
+    }
+
+    startWakeListener()
+    return () => {
+      stopped = true
+      if (restartTimer) clearTimeout(restartTimer)
+      try { if (recog) recog.stop() } catch {}
+    }
+  }, [assistantActivationMode, isAppActive, showVoiceOverlay, isListening, isLiveVoice, setShowVoiceOverlay])
 
   useEffect(() => {
     if (activePage === 'widgets' && !warmPages.widgets) {

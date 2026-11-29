@@ -5,11 +5,13 @@ import { useThemeStore } from '../stores/themeStore'
 import { routeAppClick } from '../utils/appClickRouter'
 import { IRIS_ICON_PACK } from '../utils/IrisIconPack'
 
-export default function HomeScreenFolder({ folder, installedApps = [], onOpen, onRemove }) {
+export default function HomeScreenFolder({ folder, installedApps = [], onOpen, onRemove, onAppClick, onEditFolder }) {
   const [isOpen, setIsOpen] = useState(false)
   const [folderName, setFolderName] = useState(folder?.name || 'Folder')
   const [isEditing, setIsEditing] = useState(false)
   const globalIconTheme = useThemeStore(s => s.globalIconTheme) || 'DEFAULT'
+  const updateHomeScreenFolder = useThemeStore(s => s.updateHomeScreenFolder)
+  const removeHomeScreenFolder = useThemeStore(s => s.removeHomeScreenFolder)
   const activeTheme = globalIconTheme.toUpperCase()
   const themeClass = `icon-theme-${activeTheme.toLowerCase()}`
   const useVectorGlyph = activeTheme === 'GLYPH_ONLY' || activeTheme === 'RETRO' || activeTheme === 'SOLID'
@@ -30,6 +32,11 @@ export default function HomeScreenFolder({ folder, installedApps = [], onOpen, o
   }, [folder, installedApps])
 
   const handleAppClick = useCallback((app) => {
+    if (onAppClick) {
+      onAppClick(app)
+      setIsOpen(false)
+      return
+    }
     const { lockedApps, isVaultUnlocked, setShowChronoLock, setChronoTarget, setActivePage } = useAppStore.getState()
     routeAppClick(app, {
       onNavigate: setActivePage,
@@ -42,7 +49,7 @@ export default function HomeScreenFolder({ folder, installedApps = [], onOpen, o
       lockedApps,
       isVaultUnlocked
     })
-  }, [])
+  }, [onAppClick])
 
   const handleFolderClick = useCallback(() => {
     setIsOpen(true)
@@ -51,7 +58,23 @@ export default function HomeScreenFolder({ folder, installedApps = [], onOpen, o
 
   const handleNameSubmit = useCallback(() => {
     setIsEditing(false)
-  }, [])
+    const trimmed = folderName.trim() || 'Folder'
+    setFolderName(trimmed)
+    if (onEditFolder) {
+      onEditFolder({ ...folder, name: trimmed })
+    } else if (typeof updateHomeScreenFolder === 'function' && folder?.id) {
+      updateHomeScreenFolder(folder.id, { name: trimmed })
+    }
+  }, [folder, folderName, onEditFolder, updateHomeScreenFolder])
+
+  const handleRemoveFolder = useCallback(() => {
+    if (onRemove) {
+      onRemove(folder.id)
+    } else if (typeof removeHomeScreenFolder === 'function' && folder?.id) {
+      removeHomeScreenFolder(folder.id)
+    }
+    setIsOpen(false)
+  }, [folder, onRemove, removeHomeScreenFolder])
 
   if (!folder) return null
 
@@ -59,7 +82,7 @@ export default function HomeScreenFolder({ folder, installedApps = [], onOpen, o
     <>
       <div
         onClick={handleFolderClick}
-        className="home-folder-preview glass-surface rounded-2xl p-2.5 border border-white/10 cursor-pointer hover:bg-white/10 transition-all group flex flex-col items-center justify-between aspect-square"
+        className="home-folder-preview spring-press glass-surface rounded-2xl p-2.5 border border-white/10 cursor-pointer hover:bg-white/10 group flex flex-col items-center justify-between aspect-square"
       >
         <div className="grid grid-cols-2 gap-1 w-full flex-1 p-0.5">
           {folderApps.map(app => {
@@ -96,7 +119,7 @@ export default function HomeScreenFolder({ folder, installedApps = [], onOpen, o
           onNameSubmit={handleNameSubmit}
           onAppClick={handleAppClick}
           onClose={() => setIsOpen(false)}
-          onRemove={onRemove}
+          onRemove={handleRemoveFolder}
           themeClass={themeClass}
           useVectorGlyph={useVectorGlyph}
         />

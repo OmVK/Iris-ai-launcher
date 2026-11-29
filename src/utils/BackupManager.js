@@ -14,16 +14,32 @@ async function createBackupBundle() {
     localStorage: {},
   }
 
-  const { keys } = await Preferences.keys()
-  for (const key of keys) {
-    if (key.startsWith('CapacitorStorage')) continue
-    if (key === 'custom_wallpaper') continue
-    if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
-    const { value } = await Preferences.get({ key })
-    if (value !== null) {
-      bundle.localStorage[key] = value
+  // Snapshot all non-secret localStorage settings (theme, grid, dock, widgets, folders, tasks, gestures, etc.)
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (!key) continue
+      if (key === 'custom_wallpaper' || key.startsWith('CapacitorStorage')) continue
+      if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
+      const val = localStorage.getItem(key)
+      if (val !== null && val.length < 500000) {
+        bundle.localStorage[key] = val
+      }
     }
-  }
+  } catch {}
+
+  try {
+    const { keys } = await Preferences.keys()
+    for (const key of keys) {
+      if (key.startsWith('CapacitorStorage')) continue
+      if (key === 'custom_wallpaper') continue
+      if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
+      const { value } = await Preferences.get({ key })
+      if (value !== null && !(key in bundle.localStorage)) {
+        bundle.localStorage[key] = value
+      }
+    }
+  } catch {}
 
   const storeKeys = [
     'iris_ds_app_positions_positions',
@@ -81,18 +97,20 @@ export async function exportBackup(filename) {
   }
 }
 
-export async function importBackup(filePath) {
+export async function importBackup(filePathOrJson) {
   try {
-    let json
-    if (Capacitor.isNativePlatform()) {
+    let json = ''
+    if (typeof filePathOrJson === 'string' && filePathOrJson.trim().startsWith('{')) {
+      json = filePathOrJson
+    } else if (Capacitor.isNativePlatform()) {
       const result = await Filesystem.readFile({
-        path: filePath,
+        path: filePathOrJson,
         directory: Directory.Documents,
         encoding: Encoding.UTF8,
       })
       json = result.data
     } else {
-      throw new Error('Web import not supported — use file picker')
+      throw new Error('Invalid backup payload')
     }
 
     const bundle = JSON.parse(json)
@@ -105,22 +123,17 @@ export async function importBackup(filePath) {
 
     for (const [key, value] of Object.entries(bundle.localStorage || {})) {
       try {
-        const existing = localStorage.getItem(key)
-        if (existing === null) {
-          localStorage.setItem(key, value)
-          await Preferences.set({ key, value })
-          migratedCount++
-        }
+        if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
+        localStorage.setItem(key, value)
+        try { await Preferences.set({ key, value }) } catch {}
+        migratedCount++
       } catch (e) { /* skip */ }
     }
 
     for (const [key, value] of Object.entries(bundle.stores || {})) {
       try {
-        const existing = await Preferences.get({ key })
-        if (!existing.value) {
-          await Preferences.set({ key, value })
-          migratedCount++
-        }
+        await Preferences.set({ key, value })
+        migratedCount++
       } catch (e) { /* skip */ }
     }
 

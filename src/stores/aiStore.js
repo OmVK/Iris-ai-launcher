@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { SecureStorage } from '../utils/secureStorage'
 import { getLS } from '../utils/storage'
-import { syncAIConfig, getAIConfig } from '../components/LauncherPlugin'
+import { syncAIConfig, getAIConfig, syncActivationConfig } from '../components/LauncherPlugin'
 import { fetchLiveGeminiModels, fetchLiveGroqModels, isDiscontinuedGeminiModel, sanitizeGeminiModelId } from '../utils/modelResolver'
 
 function getInitialGeminiModel() {
@@ -67,6 +67,7 @@ export const useAIStore = create((set, get) => ({
 
     set({ geminiKey, groqKey, cartesiaKey, _keysLoaded: true })
     syncToNative(get().llmBackend, geminiKey, groqKey, get().geminiModel, get().groqModel)
+    syncActivationConfig(get().assistantActivationMode, get().shakeSensitivity).catch(() => {})
 
     // Automatically sync live models & purge discontinued models in the background
     if (geminiKey) {
@@ -92,43 +93,39 @@ export const useAIStore = create((set, get) => ({
   },
   setGeminiKey: (v) => {
     const prev = get().geminiKey
-    try {
-      SecureStorage.setItem('gemini_api_key', v)
-      set({ geminiKey: v })
-      syncToNative(get().llmBackend, v, get().groqKey, get().geminiModel, get().groqModel)
-      if (v && v.trim()) {
-        fetchLiveGeminiModels(v).then((list) => {
-          if (Array.isArray(list) && list.length > 0 && !list.includes(get().geminiModel)) {
-            get().setGeminiModel(list[0])
-          }
-        }).catch(() => {})
-      }
-    } catch {
+    set({ geminiKey: v })
+    SecureStorage.setItem('gemini_api_key', v).catch(() => {
       set({ geminiKey: prev })
+    })
+    syncToNative(get().llmBackend, v, get().groqKey, get().geminiModel, get().groqModel)
+    if (v && v.trim()) {
+      fetchLiveGeminiModels(v).then((list) => {
+        if (Array.isArray(list) && list.length > 0 && !list.includes(get().geminiModel)) {
+          get().setGeminiModel(list[0])
+        }
+      }).catch(() => {})
     }
   },
   setGroqKey: (v) => {
     const prev = get().groqKey
-    try {
-      SecureStorage.setItem('groq_api_key', v)
-      set({ groqKey: v })
-      syncToNative(get().llmBackend, get().geminiKey, v, get().geminiModel, get().groqModel)
-      if (v && v.trim()) {
-        fetchLiveGroqModels(v).then((list) => {
-          if (Array.isArray(list) && list.length > 0 && !list.includes(get().groqModel)) {
-            get().setGroqModel(list[0])
-          }
-        }).catch(() => {})
-      }
-    } catch {
+    set({ groqKey: v })
+    SecureStorage.setItem('groq_api_key', v).catch(() => {
       set({ groqKey: prev })
+    })
+    syncToNative(get().llmBackend, get().geminiKey, v, get().geminiModel, get().groqModel)
+    if (v && v.trim()) {
+      fetchLiveGroqModels(v).then((list) => {
+        if (Array.isArray(list) && list.length > 0 && !list.includes(get().groqModel)) {
+          get().setGroqModel(list[0])
+        }
+      }).catch(() => {})
     }
   },
   setCartesiaKey: (v) => {
     const trimmed = (v || '').trim()
-    SecureStorage.setItem('cartesia_api_key', trimmed)
-    localStorage.removeItem('cartesia_api_key')
     set({ cartesiaKey: trimmed })
+    SecureStorage.setItem('cartesia_api_key', trimmed).catch(() => {})
+    localStorage.removeItem('cartesia_api_key')
   },
   setVoiceEngineProvider: (v) => { localStorage.setItem('iris_voice_engine_provider', v); set({ voiceEngineProvider: v }) },
   setGeminiModel: (v) => {
@@ -152,11 +149,13 @@ export const useAIStore = create((set, get) => ({
     localStorage.setItem('iris_assistant_activation_mode', mode)
     localStorage.setItem('iris_wake_word_enabled', String(isHeyIris))
     localStorage.setItem('iris_shake_wake_enabled', String(isShake))
+    localStorage.setItem('iris_dock_hold_assistant', String(mode === 'DOCK_HOLD'))
     set({
       assistantActivationMode: mode,
       wakeWordEnabled: isHeyIris,
       shakeWakeEnabled: isShake,
     })
+    syncActivationConfig(mode, get().shakeSensitivity).catch(() => {})
   },
   setWakeWordEnabled: (v) => {
     const mode = v ? 'HEY_IRIS' : 'SYSTEM_ASSIST'
@@ -166,7 +165,11 @@ export const useAIStore = create((set, get) => ({
     const mode = v ? 'WRIST_SHAKE' : 'SYSTEM_ASSIST'
     get().setAssistantActivationMode(mode)
   },
-  setShakeSensitivity: (v) => { localStorage.setItem('iris_shake_sensitivity', v); set({ shakeSensitivity: v }) },
+  setShakeSensitivity: (v) => {
+    localStorage.setItem('iris_shake_sensitivity', v)
+    set({ shakeSensitivity: v })
+    syncActivationConfig(get().assistantActivationMode, v).catch(() => {})
+  },
   setCallAutoWakeEnabled: (v) => { localStorage.setItem('iris_call_auto_wake', String(!!v)); set({ callAutoWakeEnabled: !!v }) },
   setAssistantWakeTarget: (v) => { localStorage.setItem('iris_assistant_wake_target', v); set({ assistantWakeTarget: v }) },
 }))

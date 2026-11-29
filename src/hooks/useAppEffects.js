@@ -65,6 +65,7 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
     })
     return () => {
       if (pkgListener && typeof pkgListener.remove === 'function') pkgListener.remove()
+      else if (pkgListener && typeof pkgListener.then === 'function') pkgListener.then(h => h?.remove?.()).catch(() => {})
     }
   }, [loadNativeApps])
 
@@ -92,7 +93,8 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
         let changed = false
         tasks.forEach(task => {
           if (!task.done && task.time !== "ALL_DAY // DIRECTIVE" && !task.alarmTriggered) {
-            const taskTime = new Date(task.time).getTime()
+            const rawIso = task.rawTime || (typeof task.time === 'string' ? task.time.replace(' @ ', 'T') : '')
+            const taskTime = rawIso ? new Date(rawIso).getTime() : NaN
             if (!isNaN(taskTime) && Date.now() >= taskTime && Date.now() < taskTime + 120000) {
               task.alarmTriggered = true; changed = true
               window.dispatchEvent(new CustomEvent('TRIGGER_TASK_ALARM', { detail: task }))
@@ -237,7 +239,9 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
     return () => {
       document.removeEventListener('visibilitychange', onVis)
       if (postedListener && typeof postedListener.remove === 'function') postedListener.remove()
+      else if (postedListener && typeof postedListener.then === 'function') postedListener.then(h => h?.remove?.()).catch(() => {})
       if (listener && typeof listener.remove === 'function') listener.remove()
+      else if (listener && typeof listener.then === 'function') listener.then(h => h?.remove?.()).catch(() => {})
     }
-  }, [isAppActive])
+  }, [])
 }

@@ -238,8 +238,8 @@ export async function processCommand(text) {
         result.keepListening = false
         break
       case 'flashlight':
-        result.sideEffects.push({ action: 'toggle_flashlight' })
-        result.response = 'Toggling flashlight.'
+        result.sideEffects.push({ action: 'toggle_flashlight', params: { on: match.on } })
+        result.response = match.on === true ? 'Turning flashlight on.' : match.on === false ? 'Turning flashlight off.' : 'Toggling flashlight.'
         break
       case 'open_settings':
         result.sideEffects.push({ action: 'open_settings', params: { setting: match.setting } })

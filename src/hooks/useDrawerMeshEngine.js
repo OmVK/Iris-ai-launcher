@@ -117,14 +117,17 @@ export default function useDrawerMeshEngine({ filteredApps, showAppLabels, drawe
       return colCache[key]
     }
 
+    let idleTimeoutId = null
     const render = () => {
       if (!running) return
 
       const now = Date.now()
       const idleMs = now - lastInteractRef.current
-      const isIdle = idleMs > 3000
+      const isIdle = idleMs > 2800
       if (isIdle) {
-        rafRef.current = setTimeout(() => { rafRef.current = requestAnimationFrame(render) }, 100)
+        idleTimeoutId = setTimeout(() => {
+          if (running) rafRef.current = requestAnimationFrame(render)
+        }, 250)
       } else {
         rafRef.current = requestAnimationFrame(render)
       }
@@ -155,48 +158,52 @@ export default function useDrawerMeshEngine({ filteredApps, showAppLabels, drawe
 
       if (isDragging) dirtyRef.current = true
 
-      const simSpeed = isDragging ? 0.5 : isIdle ? 0.04 : 0.15
-      const nLen = nodes.length
-      const dragIdx = isDragging ? dragRef.current.nodeIdx : -1
-      timeRef.current += 0.016
-      for (let i = 0; i < nLen; i++) {
-        const node = nodes[i]
-        if (i === dragIdx) continue
-        let fx = 0, fy = 0
-        for (let j = 0; j < nLen; j++) {
-          if (i === j) continue
-          const dx = node.x - nodes[j].x
-          const dy = node.y - nodes[j].y
-          const distSq = dx * dx + dy * dy
-          if (distSq > 40000 || distSq < 1) continue
-          const invDist = 1 / Math.sqrt(distSq)
-          fx += dx * invDist * 900 * invDist * invDist
-          fy += dy * invDist * 900 * invDist * invDist
+      // Sleep physics completely when idle & camera is still (0% idle CPU/battery)
+      if (!isIdle || isDragging || camMoving) {
+        const simSpeed = isDragging ? 0.5 : 0.15
+        const nLen = nodes.length
+        const dragIdx = isDragging ? dragRef.current.nodeIdx : -1
+        timeRef.current += 0.016
+        let totalEnergy = 0
+        for (let i = 0; i < nLen; i++) {
+          const node = nodes[i]
+          if (i === dragIdx) continue
+          let fx = 0, fy = 0
+          for (let j = 0; j < nLen; j++) {
+            if (i === j) continue
+            const dx = node.x - nodes[j].x
+            const dy = node.y - nodes[j].y
+            const distSq = dx * dx + dy * dy
+            if (distSq > 40000 || distSq < 1) continue
+            const invDist = 1 / Math.sqrt(distSq)
+            fx += dx * invDist * 900 * invDist * invDist
+            fy += dy * invDist * 900 * invDist * invDist
+          }
+          for (let e = 0; e < edgeList.length; e++) {
+            const edge = edgeList[e]
+            let other = -1
+            if (edge.a === i) other = edge.b
+            else if (edge.b === i) other = edge.a
+            if (other === -1) continue
+            const dx = nodes[other].x - node.x
+            const dy = nodes[other].y - node.y
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1
+            const force = (dist - 80) * 0.012
+            fx += (dx / dist) * force
+            fy += (dy / dist) * force
+          }
+          fx += -node.x * 0.004
+          fy += -node.y * 0.004
+          node.vx = (node.vx + fx * simSpeed) * 0.82
+          node.vy = (node.vy + fy * simSpeed) * 0.82
+          node.x += node.vx
+          node.y += node.vy
+          totalEnergy += Math.abs(node.vx) + Math.abs(node.vy)
         }
-        for (let e = 0; e < edgeList.length; e++) {
-          const edge = edgeList[e]
-          let other = -1
-          if (edge.a === i) other = edge.b
-          else if (edge.b === i) other = edge.a
-          if (other === -1) continue
-          const dx = nodes[other].x - node.x
-          const dy = nodes[other].y - node.y
-          const dist = Math.sqrt(dx * dx + dy * dy) || 1
-          const force = (dist - 80) * 0.012
-          fx += (dx / dist) * force
-          fy += (dy / dist) * force
+        if (totalEnergy > 0.15 || isDragging || camMoving) {
+          dirtyRef.current = true
         }
-        fx += -node.x * 0.004
-        fy += -node.y * 0.004
-        const idlePhase = timeRef.current + i * 0.7
-        fx += Math.sin(idlePhase * 0.5) * 0.8
-        fy += Math.cos(idlePhase * 0.7) * 0.6
-        node.vx = (node.vx + fx * simSpeed) * 0.82
-        node.vy = (node.vy + fy * simSpeed) * 0.82
-        node.x += node.vx
-        node.y += node.vy
       }
-      dirtyRef.current = true
 
       if (!dirtyRef.current) return
       dirtyRef.current = false
@@ -295,8 +302,13 @@ export default function useDrawerMeshEngine({ filteredApps, showAppLabels, drawe
       ctx.restore()
     }
     rafRef.current = requestAnimationFrame(render)
-    return () => { running = false; if (rafRef.current) { cancelAnimationFrame(rafRef.current); clearTimeout(rafRef.current) } ro.disconnect() }
-  }, [filteredApps, showAppLabels, drawerIconSize, globalIconTheme, isActive])
+    return () => {
+      running = false
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      if (idleTimeoutId) clearTimeout(idleTimeoutId)
+      ro.disconnect()
+    }
+  }, [filteredApps, drawerIconSize, globalIconTheme, isActive])
 
   const markDirty = useCallback(() => { dirtyRef.current = true; lastInteractRef.current = Date.now() }, [])
 

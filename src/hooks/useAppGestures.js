@@ -2,7 +2,7 @@ import { useRef, useCallback, useEffect } from 'react'
 import { expandNotificationPanel, performAccessibilityAction, openSystemSettings, logNotification } from '../components/LauncherPlugin'
 import HapticFeedback from '../utils/HapticFeedback'
 import { useAppStore } from '../stores/appStore'
-import { useThemeStore } from '../stores/themeStore'
+import { animateSpring, SPRING_PRESETS } from '../utils/springPhysics'
 
 let contextMenuOpen = false
 let doubleTapTimerRef = null
@@ -63,9 +63,14 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
   const lastSampleYRef = useRef(null)
   const lastSampleTimeRef = useRef(0)
   const releaseVelocityYRef = useRef(0)
+  const cancelDrawerSpringRef = useRef(null)
 
   useEffect(() => {
     return () => {
+      if (cancelDrawerSpringRef.current) {
+        cancelDrawerSpringRef.current()
+        cancelDrawerSpringRef.current = null
+      }
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current)
         rafRef.current = null
@@ -244,7 +249,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
       // Exclude touches originating from the bottom 64px system navigation zone (Recent Apps swipe)
       const vh = window.innerHeight || 800
       const isFromBottomSystemNav = touchStartY.current !== null && touchStartY.current > vh - 64
-      if (activePage === 'home' && drawerSheetRef?.current && !isFromBottomSystemNav) {
+      if (activePage === 'home' && touchCountRef.current === 1 && drawerSheetRef?.current && !isFromBottomSystemNav) {
         if (!swipeUpActiveRef.current) {
           const swipeUpGesture = getGestureAction('swipe_up')
           swipeUpActiveRef.current = swipeUpGesture?.action === 'open_drawer'
@@ -257,12 +262,15 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
               const sheetEl = drawerSheetRef.current
               if (!sheetEl) return
               const currentTranslate = Math.max(0, vh + deltaY)
+              const progress = Math.max(0, Math.min(1, 1 - currentTranslate / vh))
               sheetEl.style.transition = 'none'
               sheetEl.style.transform = `translate3d(0, ${currentTranslate}px, 0)`
-              if (mainRef?.current && mainRef.current.dataset.fadedOnSwipe !== 'true') {
-                mainRef.current.dataset.fadedOnSwipe = 'true'
-                mainRef.current.style.transition = 'opacity 140ms ease-out'
-                mainRef.current.style.opacity = '0'
+              if (mainRef?.current) {
+                const bgScale = 1 - progress * 0.06
+                const bgOpacity = Math.max(0.2, 1 - progress * 0.85)
+                mainRef.current.style.transition = 'none'
+                mainRef.current.style.transform = `scale3d(${bgScale.toFixed(4)}, ${bgScale.toFixed(4)}, 1)`
+                mainRef.current.style.opacity = bgOpacity.toFixed(3)
               }
             })
           }
@@ -295,8 +303,8 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
     const absDeltaY = Math.abs(deltaY)
     const absDeltaX = Math.abs(deltaX)
 
-    // Interactive release on Home: snap open or closed with spring physics (only if swipe_up is assigned to open_drawer)
-    if (activePage === 'home' && drawerSheetRef?.current && touchStartY.current !== null && touchEndY.current !== null) {
+    // Interactive release on Home: snap open or closed with spring physics (only if 1-finger swipe_up is assigned to open_drawer)
+    if (activePage === 'home' && touchCountRef.current === 1 && drawerSheetRef?.current && touchStartY.current !== null && touchEndY.current !== null) {
       const vh = window.innerHeight || 800
       const isFromBottomSystemNav = touchStartY.current > vh - 64
 
@@ -317,38 +325,74 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
           if (deltaY < -8 && absDeltaX < Math.abs(deltaY) * 1.5) {
             const avgVelocity = Math.abs(deltaY) / Math.max(1, duration)
             const velocity = Math.max(avgVelocity, releaseVelocityYRef.current)
-            const { pageTransitionEasing, pageTransitionSpeed } = useThemeStore.getState()
-            const ease = pageTransitionEasing === 'SPRING'
-              ? 'cubic-bezier(0.32, 1.28, 0.42, 1)'
-              : pageTransitionEasing === 'CRISP'
-                ? 'cubic-bezier(0, 0, 0.2, 1)'
-                : 'cubic-bezier(0.22, 1, 0.36, 1)'
-            const speed = Number(pageTransitionSpeed) || 260
-            if (deltaY < -38 || (velocity > 0.2 && deltaY < -14)) {
+            const currentTranslate = Math.max(0, vh + deltaY)
+            const opening = deltaY < -38 || (velocity > 0.2 && deltaY < -14)
+            if (cancelDrawerSpringRef.current) {
+              cancelDrawerSpringRef.current()
+              cancelDrawerSpringRef.current = null
+            }
+            const sheetEl = drawerSheetRef.current
+            const mainEl = mainRef?.current
+            if (opening) {
               HapticFeedback.light()
-              drawerSheetRef.current.dataset.drawerOpen = 'true'
-              drawerSheetRef.current.style.transition = `transform ${speed}ms ${ease}`
-              drawerSheetRef.current.style.transform = 'translate3d(0, 0, 0)'
-              drawerSheetRef.current.style.pointerEvents = 'auto'
-              if (mainRef?.current) {
-                mainRef.current.dataset.fadedOnSwipe = 'false'
-                mainRef.current.style.transition = 'opacity 140ms ease-out'
-                mainRef.current.style.opacity = '0'
-                mainRef.current.style.pointerEvents = 'none'
-              }
-              setTimeout(() => setActivePage('drawer'), speed + 10)
+              sheetEl.dataset.drawerOpen = 'true'
+              sheetEl.style.transition = 'none'
+              sheetEl.style.pointerEvents = 'auto'
+              if (mainEl) mainEl.style.pointerEvents = 'none'
+              cancelDrawerSpringRef.current = animateSpring({
+                from: currentTranslate,
+                to: 0,
+                velocity: -velocity * 1000,
+                ...SPRING_PRESETS.sheet,
+                onUpdate: (y) => {
+                  const clamped = Math.max(0, y)
+                  sheetEl.style.transform = `translate3d(0, ${clamped.toFixed(2)}px, 0)`
+                  if (mainEl) {
+                    const p = Math.max(0, Math.min(1, 1 - clamped / vh))
+                    const s = 1 - p * 0.06
+                    mainEl.style.transform = `scale3d(${s.toFixed(4)}, ${s.toFixed(4)}, 1)`
+                    mainEl.style.opacity = Math.max(0, 1 - p).toFixed(3)
+                  }
+                },
+                onComplete: () => {
+                  sheetEl.style.transform = 'translate3d(0, 0, 0)'
+                  if (mainEl) {
+                    mainEl.style.transform = ''
+                    mainEl.style.opacity = '0'
+                  }
+                  cancelDrawerSpringRef.current = null
+                  setActivePage('drawer')
+                },
+              })
             } else {
-              const closeSpeed = Math.max(150, Math.round(speed * 0.8))
-              drawerSheetRef.current.dataset.drawerOpen = 'false'
-              drawerSheetRef.current.style.transition = `transform ${closeSpeed}ms ${ease}`
-              drawerSheetRef.current.style.transform = 'translate3d(0, 100%, 0)'
-              drawerSheetRef.current.style.pointerEvents = 'none'
-              if (mainRef?.current) {
-                mainRef.current.dataset.fadedOnSwipe = 'false'
-                mainRef.current.style.transition = 'opacity 140ms ease-out'
-                mainRef.current.style.opacity = '1'
-                mainRef.current.style.pointerEvents = 'auto'
-              }
+              sheetEl.dataset.drawerOpen = 'false'
+              sheetEl.style.transition = 'none'
+              sheetEl.style.pointerEvents = 'none'
+              if (mainEl) mainEl.style.pointerEvents = 'auto'
+              cancelDrawerSpringRef.current = animateSpring({
+                from: currentTranslate,
+                to: vh,
+                velocity: velocity * 600,
+                ...SPRING_PRESETS.sheet,
+                onUpdate: (y) => {
+                  const clamped = Math.max(0, Math.min(vh, y))
+                  sheetEl.style.transform = `translate3d(0, ${clamped.toFixed(2)}px, 0)`
+                  if (mainEl) {
+                    const p = Math.max(0, Math.min(1, 1 - clamped / vh))
+                    const s = 1 - p * 0.06
+                    mainEl.style.transform = `scale3d(${s.toFixed(4)}, ${s.toFixed(4)}, 1)`
+                    mainEl.style.opacity = Math.max(0.2, 1 - p * 0.85).toFixed(3)
+                  }
+                },
+                onComplete: () => {
+                  sheetEl.style.transform = 'translate3d(0, 100%, 0)'
+                  if (mainEl) {
+                    mainEl.style.transform = ''
+                    mainEl.style.opacity = '1'
+                  }
+                  cancelDrawerSpringRef.current = null
+                },
+              })
             }
             touchStartX.current = null; touchEndX.current = null; touchStartY.current = null; touchEndY.current = null
             initialPinchDistRef.current = 0; currentPinchDistRef.current = 0

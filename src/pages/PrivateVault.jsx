@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Capacitor } from '@capacitor/core'
+import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 
 export default function PrivateVault({ onNavigate }) {
   const [items, setItems] = useState([])
@@ -8,6 +9,7 @@ export default function PrivateVault({ onNavigate }) {
   const [selectedItem, setSelectedItem] = useState(null)
   const [loadedCount, setLoadedCount] = useState(24)
   const scrollRef = useRef(null)
+  useRubberBandOverscroll(scrollRef, true)
 
   const loadMedia = async () => {
     try {
@@ -42,9 +44,10 @@ export default function PrivateVault({ onNavigate }) {
       loadedItems.sort((a, b) => b.name.localeCompare(a.name))
       setItems(loadedItems)
 
-      // Load initial batch URIs / base64
+      // Load initial batch URIs / base64 in parallel and commit in 1 state update
       const initialBatch = loadedItems.slice(0, 24)
-      for (const item of initialBatch) {
+      const resolvedMap = new Map()
+      await Promise.all(initialBatch.map(async (item) => {
         try {
           if (item.isVideo || item.isAudio) {
             const uriResult = await Filesystem.getUri({
@@ -52,16 +55,19 @@ export default function PrivateVault({ onNavigate }) {
               directory: Directory.Data
             })
             const nativeSrc = Capacitor.convertFileSrc(uriResult.uri)
-            setItems(prev => prev.map(i => i.name === item.name ? { ...i, uri: nativeSrc, data: nativeSrc, loaded: true } : i))
+            resolvedMap.set(item.name, { uri: nativeSrc, data: nativeSrc, loaded: true })
           } else {
             const fileData = await Filesystem.readFile({
               path: `silent_captures/${item.name}`,
               directory: Directory.Data
             })
-            const dataUrl = `data:image/jpeg;base64,${fileData.data}`
-            setItems(prev => prev.map(i => i.name === item.name ? { ...i, data: dataUrl, loaded: true } : i))
+            const mime = item.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg'
+            resolvedMap.set(item.name, { data: `data:${mime};base64,${fileData.data}`, loaded: true })
           }
         } catch (_) {}
+      }))
+      if (resolvedMap.size > 0) {
+        setItems(prev => prev.map(i => resolvedMap.has(i.name) ? { ...i, ...resolvedMap.get(i.name) } : i))
       }
     } catch (e) {
       console.warn('No silent_captures directory yet or read error:', e)
@@ -74,26 +80,38 @@ export default function PrivateVault({ onNavigate }) {
     loadMedia()
   }, [])
 
+  const isLoadingMoreRef = useRef(false)
   const loadMoreMedia = useCallback(async () => {
+    if (isLoadingMoreRef.current) return
     const unloaded = items.filter(i => !i.loaded).slice(0, 20)
-    for (const item of unloaded) {
-      try {
-        if (item.isVideo || item.isAudio) {
-          const uriResult = await Filesystem.getUri({
-            path: `silent_captures/${item.name}`,
-            directory: Directory.Data
-          })
-          const nativeSrc = Capacitor.convertFileSrc(uriResult.uri)
-          setItems(prev => prev.map(i => i.name === item.name ? { ...i, uri: nativeSrc, data: nativeSrc, loaded: true } : i))
-        } else {
-          const fileData = await Filesystem.readFile({
-            path: `silent_captures/${item.name}`,
-            directory: Directory.Data
-          })
-          const dataUrl = `data:image/jpeg;base64,${fileData.data}`
-          setItems(prev => prev.map(i => i.name === item.name ? { ...i, data: dataUrl, loaded: true } : i))
-        }
-      } catch (_) {}
+    if (unloaded.length === 0) return
+    isLoadingMoreRef.current = true
+    try {
+      const resolvedMap = new Map()
+      await Promise.all(unloaded.map(async (item) => {
+        try {
+          if (item.isVideo || item.isAudio) {
+            const uriResult = await Filesystem.getUri({
+              path: `silent_captures/${item.name}`,
+              directory: Directory.Data
+            })
+            const nativeSrc = Capacitor.convertFileSrc(uriResult.uri)
+            resolvedMap.set(item.name, { uri: nativeSrc, data: nativeSrc, loaded: true })
+          } else {
+            const fileData = await Filesystem.readFile({
+              path: `silent_captures/${item.name}`,
+              directory: Directory.Data
+            })
+            const mime = item.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg'
+            resolvedMap.set(item.name, { data: `data:${mime};base64,${fileData.data}`, loaded: true })
+          }
+        } catch (_) {}
+      }))
+      if (resolvedMap.size > 0) {
+        setItems(prev => prev.map(i => resolvedMap.has(i.name) ? { ...i, ...resolvedMap.get(i.name) } : i))
+      }
+    } finally {
+      isLoadingMoreRef.current = false
     }
   }, [items])
 

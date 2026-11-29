@@ -253,11 +253,11 @@ body.dark-glass-theme .iris-card,
 
 @keyframes scan {
   0% {
-    top: 0%;
+    transform: translate3d(0, 0, 0);
   }
 
   100% {
-    top: 100%;
+    transform: translate3d(0, 100%, 0);
   }
 }
 
@@ -386,12 +386,12 @@ body.dark-glass-theme .iris-card,
 
   0%,
   100% {
-    height: 10px;
+    transform: scaleY(0.25);
     opacity: 0.5;
   }
 
   50% {
-    height: 40px;
+    transform: scaleY(1);
     opacity: 1;
   }
 }
@@ -422,18 +422,20 @@ body.dark-glass-theme .iris-card,
   background: linear-gradient(0deg, rgba(0, 219, 231, 0) 0%, rgba(0, 219, 231, 0.05) 50%, rgba(0, 219, 231, 0) 100%);
   opacity: 0.15;
   position: absolute;
-  bottom: 100%;
+  top: 0;
+  left: 0;
   animation: scanline 8s linear infinite;
+  will-change: transform;
   pointer-events: none;
 }
 
 @keyframes scanline {
   0% {
-    bottom: 100%;
+    transform: translate3d(0, -100px, 0);
   }
 
   100% {
-    bottom: -100px;
+    transform: translate3d(0, 100vh, 0);
   }
 }
 
@@ -961,13 +963,18 @@ body .icon-theme-classic,
   animation: none !important;
 }
 
-/* High-specificity Drawer GPU optimization: eliminate per-icon drop-shadow & multi-layer blur box-shadows across 100+ icons during 120Hz slide-up */
+/* High-specificity Drawer GPU optimization: eliminate per-icon drop-shadow & multi-layer blur box-shadows across 100+ icons during 120Hz slide-up while keeping GPU spring transform */
 body .drawer-app-item .glass-icon-container,
 .drawer-app-item .glass-icon-container {
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  transition: none !important;
+  transition: transform 240ms cubic-bezier(0.32, 1.38, 0.42, 1) !important;
+}
+
+body .drawer-app-item:active .glass-icon-container,
+.drawer-app-item:active .glass-icon-container {
+  transform: scale3d(0.88, 0.88, 1);
 }
 
 body .drawer-app-item .glass-icon-container img,
@@ -979,4 +986,66 @@ body .drawer-app-item .glass-icon-container span,
   filter: none !important;
   text-shadow: none !important;
   mix-blend-mode: normal !important;
+}
+
+/* Universal 120Hz Spring Pop-In / Modal / Press Physics (replaces missing tailwindcss-animate classes) */
+@keyframes iris-spring-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale3d(0.9, 0.9, 1);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale3d(1.022, 1.022, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes iris-fade-pop {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.animate-in {
+  animation: iris-spring-pop 290ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-fade-in {
+  animation: iris-fade-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity;
+}
+
+.animate-in.fade-in:not(.zoom-in):not(.zoom-in-95):not(.zoom-in-50) {
+  animation: iris-fade-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.spring-press {
+  transition: transform 240ms cubic-bezier(0.32, 1.38, 0.42, 1);
+  will-change: transform;
+}
+
+.spring-press:active {
+  transform: scale3d(0.9, 0.9, 1);
+}
+
+.iris-accordion-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms cubic-bezier(0.22, 1.18, 0.36, 1);
+}
+
+.iris-accordion-grid.is-open {
+  grid-template-rows: 1fr;
+}
+
+.iris-accordion-grid > div {
+  overflow: hidden;
 }

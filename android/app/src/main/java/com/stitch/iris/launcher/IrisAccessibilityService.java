@@ -17,6 +17,7 @@ public class IrisAccessibilityService extends AccessibilityService {
     private float touchStartX = 0;
     private float touchStartY = 0;
     private final android.os.Handler serviceHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final java.util.concurrent.ExecutorService screenshotExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
     private Runnable continuousScrollRunnable = null;
     private int continuousScrollTicks = 0;
     private long lastContentSyncMs = 0L;
@@ -52,8 +53,12 @@ public class IrisAccessibilityService extends AccessibilityService {
         }
         if (IrisFloatingCopilot.isScreenLocked(this)) {
             if (copilot != null) {
-                copilot.hideCard();
-                copilot.hidePill();
+                final IrisFloatingCopilot lockedCopilot = copilot;
+                serviceHandler.post(() -> {
+                    lockedCopilot.hideCard();
+                    lockedCopilot.hidePill();
+                    lockedCopilot.hideAuroraScreenOverlay();
+                });
             }
             return;
         }
@@ -66,9 +71,16 @@ public class IrisAccessibilityService extends AccessibilityService {
                 if (pkgStr != null && !pkgStr.isEmpty()) {
                     if (!pkgStr.equals(getPackageName())) {
                         broadcastWindowChanged(pkgStr);
-                    }
-                    if (copilot != null) {
-                        copilot.onPackageChanged(pkgStr);
+                        if (copilot != null) {
+                            copilot.onPackageChanged(pkgStr);
+                        }
+                    } else {
+                        CharSequence rawCls = event.getClassName();
+                        String clsStr = rawCls != null ? rawCls.toString() : "";
+                        // Only notify onPackageChanged for MainActivity (never for our own overlay FrameLayout or IrisAssistActivity)
+                        if (clsStr.contains("MainActivity") && MainActivity.isIrisHomeResumed && copilot != null) {
+                            copilot.onPackageChanged(pkgStr);
+                        }
                     }
                 }
             } catch (Exception e) {
@@ -139,6 +151,9 @@ public class IrisAccessibilityService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        stopContinuousScroll();
+        serviceHandler.removeCallbacksAndMessages(null);
+        try { screenshotExecutor.shutdownNow(); } catch (Exception ignored) {}
         IrisFloatingCopilot.destroy();
         instance = null;
         super.onDestroy();
@@ -367,24 +382,38 @@ public class IrisAccessibilityService extends AccessibilityService {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             takeScreenshot(
                 android.view.Display.DEFAULT_DISPLAY,
-                getMainExecutor(),
+                screenshotExecutor,
                 new TakeScreenshotCallback() {
                     @Override
                     public void onSuccess(ScreenshotResult result) {
+                        android.hardware.HardwareBuffer hb = null;
+                        android.graphics.Bitmap hwBitmap = null;
+                        android.graphics.Bitmap swBitmap = null;
                         try {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                android.graphics.Bitmap bitmap = android.graphics.Bitmap.wrapHardwareBuffer(
-                                    result.getHardwareBuffer(),
-                                    result.getColorSpace()
-                                );
-                                if (bitmap != null) {
-                                    broadcastScreenshot(bitmap);
-                                    bitmap.recycle();
+                                hb = result.getHardwareBuffer();
+                                if (hb != null) {
+                                    hwBitmap = android.graphics.Bitmap.wrapHardwareBuffer(hb, result.getColorSpace());
+                                    if (hwBitmap != null) {
+                                        swBitmap = hwBitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                                        if (swBitmap != null) {
+                                            broadcastScreenshot(swBitmap);
+                                        }
+                                    }
                                 }
                             }
-
                         } catch (Exception e) {
                             Log.e(TAG, "Error processing screenshot", e);
+                        } finally {
+                            if (swBitmap != null && !swBitmap.isRecycled()) {
+                                try { swBitmap.recycle(); } catch (Exception ignored) {}
+                            }
+                            if (hwBitmap != null && !hwBitmap.isRecycled()) {
+                                try { hwBitmap.recycle(); } catch (Exception ignored) {}
+                            }
+                            if (hb != null) {
+                                try { hb.close(); } catch (Exception ignored) {}
+                            }
                         }
                     }
 

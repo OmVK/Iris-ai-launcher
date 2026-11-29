@@ -10,6 +10,7 @@ import { launchApp } from '../components/LauncherPlugin'
 import { routeAppClick } from '../utils/appClickRouter'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppsStore } from '../stores/appsStore'
+import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 
 const CATEGORY_PATTERNS = {
   COMMUNICATION: ['whatsapp', 'telegram', 'discord', 'signal', 'messaging', 'message', 'mail', 'slack', 'teams', 'zoom', 'skype', 'snapchat', 'instagram', 'facebook', 'twitter', 'reddit'],
@@ -130,6 +131,7 @@ export default function Drawer({
   const activeContextMenuRef = useRef(null)
   const drawerRootRef = useRef(null)
   const scrollRef = useRef(null)
+  useRubberBandOverscroll(scrollRef, drawerLayout !== 'MESH')
   const scrollTimerRef = useRef(null)
   const drawerLayoutRef = useRef(drawerLayout)
   drawerLayoutRef.current = drawerLayout
@@ -155,7 +157,14 @@ export default function Drawer({
   const autoCategoriesItems = useMemo(() => {
     if (drawerLayout !== 'CATEGORIES') return categoriesItems
     const byCat = {}
+    const lockedSet = new Set(Array.isArray(lockedApps) ? lockedApps : [])
+    let hiddenSet = new Set()
+    try {
+      const h = JSON.parse(localStorage.getItem('iris_hidden_apps') || '[]')
+      if (Array.isArray(h)) hiddenSet = new Set(h)
+    } catch {}
     for (const app of categorizedApps) {
+      if (lockedSet.has(app.packageId) || hiddenSet.has(app.packageId)) continue
       const cat = app.detectedCat
       if (!byCat[cat]) byCat[cat] = []
       byCat[cat].push(app.packageId)
@@ -171,7 +180,7 @@ export default function Drawer({
       ...categoriesItems,
       ...autoFolders
     ].filter(f => f.apps && f.apps.length > 0)
-  }, [categorizedApps, categoriesItems, drawerLayout])
+  }, [categorizedApps, categoriesItems, drawerLayout, lockedApps])
 
   useEffect(() => {
     const rootEl = drawerRootRef.current
@@ -350,7 +359,7 @@ export default function Drawer({
           )}
 
           <div data-category-bar className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-[8px] font-label-caps tracking-wider">
-            {['ALL', 'COMMUNICATION', 'MEDIA', 'GAMES', 'SYSTEM', 'PRODUCTIVITY', 'FINANCE'].map(cat => (
+            {['ALL', 'COMMUNICATION', 'MEDIA', 'GAMES', 'SYSTEM', 'PRODUCTIVITY', 'FINANCE', 'SHOPPING', 'TRAVEL', 'HEALTH', 'OTHER'].map(cat => (
               <button
                 key={cat}
                 onClick={() => setActiveCategory(cat)}

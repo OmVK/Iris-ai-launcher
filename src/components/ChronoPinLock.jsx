@@ -134,11 +134,15 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
           // Don't capture threat if hardware is just unavailable
         }
       } catch (e) {
-        addLog(`SYS: BIOMETRIC AUTHENTICATION FAILED OR CANCELLED: ${e.message || 'No match'}`)
-        if (e && e.message && (e.message.includes("Too many") || e.message.includes("lockout") || e.message.includes("cancelled"))) {
-          logNotification('BIOMETRIC', 'Scanner temporarily locked out. Please use your PIN.', 'error')
+        const msg = e?.message || 'Cancelled'
+        addLog(`SYS: BIOMETRIC AUTHENTICATION FAILED OR CANCELLED: ${msg}`)
+        const isBenignCancel = /cancel|negative|user|dismiss|fallback/i.test(msg)
+        if (!isBenignCancel) {
+          if (msg.includes("Too many") || msg.includes("lockout")) {
+            logNotification('BIOMETRIC', 'Scanner temporarily locked out. Please use your PIN.', 'error')
+          }
+          captureThreatPhoto()
         }
-        captureThreatPhoto()
       }
     }
     // Delay slightly to let the UI render the lock screen first
@@ -157,7 +161,7 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
   const getCorrectPins = useCallback(() => {
     const rawOffset = parseInt(localStorage.getItem('iris_chrono_pin_offset') || '0', 10)
     const offsetMinutes = isNaN(rawOffset) ? 0 : rawOffset
-    const targetDate = new Date(currentTime.getTime() + offsetMinutes * 60 * 1000)
+    const targetDate = new Date(Date.now() + offsetMinutes * 60 * 1000)
 
     const h24 = targetDate.getHours()
     const minutes = String(targetDate.getMinutes()).padStart(2, '0')
@@ -170,14 +174,20 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
       `${h24Str}${minutes}`,
       `${h12Str}${minutes}`
     ]
-  }, [currentTime])
+  }, [])
+
+  const isVerifyingPinRef = useRef(false)
+  const [lockedOutUntil, setLockedOutUntil] = useState(0)
 
   const handleVerifyPin = useCallback((input) => {
+    if (isVerifyingPinRef.current) return
+    isVerifyingPinRef.current = true
     setStatusState('VALIDATING')
     addLog("SYS: RUNNING SECURE CHRONO-AUTHENTICATOR PIPELINE...")
 
     const correctPins = getCorrectPins()
 
+    if (biometricTimeoutRef.current) clearTimeout(biometricTimeoutRef.current)
     const validationTimeout = setTimeout(() => {
       if (!mountedRef.current) return
       if (correctPins.includes(input)) {
@@ -189,6 +199,7 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
         authorizeVaultSession()
         
         const unlockTimeout = setTimeout(() => {
+          isVerifyingPinRef.current = false
           if (mountedRef.current && onUnlockSuccessRef.current) onUnlockSuccessRef.current()
         }, 1200)
         biometricTimeoutRef.current = unlockTimeout
@@ -202,12 +213,14 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
         HapticFeedback.error()
         recordFailedVaultAttempt().then(res => {
           if (res && res.lockedOut) {
+            setLockedOutUntil(Date.now() + 30000)
             addLog(`SYS: [LOCKOUT] 5 CONSECUTIVE FAILURES. RATE-LIMIT LOCKOUT ACTIVE (30s).`)
             logNotification('SECURITY', 'Vault locked out for 30s due to repeated failures.', 'error')
           }
         }).catch(() => {})
 
         const resetTimeout = setTimeout(() => {
+          isVerifyingPinRef.current = false
           if (!mountedRef.current) return
           setPinInput('')
           setStatusState('AWAITING_PASSKEY')
@@ -221,13 +234,17 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
 
   // Monitor PIN entry length to trigger fluid instant verification on 4th digit
   useEffect(() => {
-    if (pinInput.length === 4) {
+    if (pinInput.length === 4 && !isVerifyingPinRef.current) {
       handleVerifyPin(pinInput)
     }
   }, [pinInput, handleVerifyPin])
 
   const handleKeyPress = (num) => {
-    if (statusState === 'VALIDATING' || statusState === 'GRANTED') return
+    if (Date.now() < lockedOutUntil) {
+      HapticFeedback.error()
+      return
+    }
+    if (statusState === 'VALIDATING' || statusState === 'GRANTED' || isVerifyingPinRef.current) return
     if (pinInput.length >= 4) return
 
     // Trigger haptic rumble feedback if device supports it
@@ -304,12 +321,15 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
               addLog("SYS: BIOMETRIC MATCH CONFIRMED!")
               logNotification('BIOMETRIC', 'Access Granted: Fingerprint validation succeeded.', 'success')
               HapticFeedback.success()
+              await authorizeVaultSession()
               setTimeout(() => {
-                if (onUnlockSuccess) onUnlockSuccess()
+                if (mountedRef.current && onUnlockSuccess) onUnlockSuccess()
               }, 1200)
             } else {
               addLog(`SYS: MANUAL BIOMETRIC FAILED: ${res.error || 'No match'}`)
-              captureThreatPhoto()
+              if (!/cancel|dismiss|user/i.test(res.error || '')) {
+                captureThreatPhoto()
+              }
             }
           }}
           onCaptureThreat={captureThreatPhoto}

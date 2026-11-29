@@ -1,4 +1,5 @@
-import React, { useEffect, useCallback, useMemo } from 'react'
+import React, { useEffect, useCallback, useMemo, useRef } from 'react'
+import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 import { launchApp } from '../components/LauncherPlugin'
 import { IRIS_ICON_PACK } from '../utils/IrisIconPack'
 import HudIcon from '../components/HudIcon'
@@ -147,19 +148,22 @@ export default function Home({
 
   const pageCount = Array.isArray(homePages) ? Math.max(1, homePages.length) : Math.max(1, Number(homePages) || 1)
   const glassOpacity = useThemeStore(s => s.glassOpacity)
+  const homeScrollRef = useRef(null)
+  useRubberBandOverscroll(homeScrollRef, true)
 
   const homeApps = useMemo(() => {
-    return installedApps.filter(app => app.isHome !== false).slice(0, gridColumns * gridRows * pageCount)
+    return installedApps.filter(app => app.isHome === true).slice(0, gridColumns * gridRows * pageCount)
   }, [installedApps, gridColumns, gridRows, pageCount])
 
   return (
     <div
+      ref={homeScrollRef}
       className="relative flex-1 flex flex-col pt-4 pb-28 px-margin z-10 select-none overflow-y-auto no-scrollbar"
     >
 
       {toastText && (
         <div className="fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 pointer-events-none">
-          <div className="glass-surface border border-primary-fixed-dim/40 px-5 py-2.5 rounded-lg flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(var(--primary-rgb),0.4)] animate-bounce bg-[#020617]/95">
+          <div className="glass-surface border border-primary-fixed-dim/40 px-5 py-2.5 rounded-lg flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(var(--primary-rgb),0.4)] animate-in zoom-in-95 bg-[#020617]/95">
             <span className="material-symbols-outlined text-primary-fixed-dim text-xs animate-spin animate-iris-rotate">settings_backup_restore</span>
             <span className="font-mono-data text-[10px] font-bold text-primary-fixed-dim tracking-widest uppercase">
               {toastText}
@@ -170,24 +174,23 @@ export default function Home({
 
       {pageCount > 1 ? (
         <HomePager
-          pages={Array.from({ length: pageCount })}
-          activePage={activeHomePage}
-          onPageChange={setActiveHomePage}
-        >
-          {Array.from({ length: pageCount }).map((_, pageIndex) => {
+          pages={Array.from({ length: pageCount }).map((_, pageIndex) => {
             const pageApps = homeApps.slice(
               pageIndex * gridColumns * gridRows,
               (pageIndex + 1) * gridColumns * gridRows
             )
             return (
-              <HomeGrid
-                key={pageIndex}
-                {...homeGridProps}
-                installedApps={pageApps}
-              />
+              <div key={pageIndex} className={layoutStyle === 'CORE_BOTTOM' ? 'mt-auto' : 'my-auto'}>
+                <HomeGrid
+                  {...homeGridProps}
+                  installedApps={pageApps}
+                />
+              </div>
             )
           })}
-        </HomePager>
+          activePage={activeHomePage}
+          onPageChange={setActiveHomePage}
+        />
       ) : (
         <div className={layoutStyle === 'CORE_BOTTOM' ? 'mt-auto' : 'my-auto'}>
           <HomeGrid {...homeGridProps} installedApps={homeApps} />
@@ -209,6 +212,9 @@ export default function Home({
               onAppClick={(app) => launchApp(app.packageId, app.label)}
               onEditFolder={(updatedFolder) => {
                 setHomeScreenFolders(prev => prev.map(f => f.id === updatedFolder.id ? updatedFolder : f))
+              }}
+              onRemove={(folderId) => {
+                setHomeScreenFolders(prev => prev.filter(f => f.id !== folderId))
               }}
             />
           ))}

@@ -128,12 +128,15 @@ export default function Assistant({
   const [selectedOllamaModel, setSelectedOllamaModel] = useState(() => localStorage.getItem('ollama_model') || '')
   const [showOllamaManager, setShowOllamaManager] = useState(false)
 
+  const storeGroqModel = useAIStore(s => s.groqModel)
+  const keysLoaded = useAIStore(s => s._keysLoaded)
   const activeGeminiModel = geminiModel || localStorage.getItem('gemini_model') || 'gemini-2.5-flash'
-  const activeGroqModel = localStorage.getItem('groq_model') || 'llama-3.3-70b-versatile'
+  const activeGroqModel = storeGroqModel || localStorage.getItem('groq_model') || 'llama-3.3-70b-versatile'
   const activeNvidiaModel = localStorage.getItem('nvidia_model') || 'meta/llama-3.1-70b-instruct'
 
   const getGeminiKey = () => useAIStore.getState().geminiKey || ''
   const getGroqKey = () => useAIStore.getState().groqKey || ''
+  const hasNvidiaKey = () => localStorage.getItem('iris_has_nvidia_key') === 'true' || Boolean(localStorage.getItem('nvidia_api_key'))
 
   const [backendStatus, setBackendStatus] = useState(() => ({
     ONDEVICE: getBackendStatus('ONDEVICE'),
@@ -143,9 +146,15 @@ export default function Assistant({
     OLLAMA: getBackendStatus('OLLAMA'),
   }))
 
+  const toastTimerRef = useRef(null)
   const showToast = useCallback((msg) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
     setToastBanner(msg)
-    setTimeout(() => setToastBanner(''), 2300)
+    toastTimerRef.current = setTimeout(() => setToastBanner(''), 2300)
+  }, [])
+
+  useEffect(() => () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
   }, [])
 
   useEffect(() => {
@@ -190,11 +199,17 @@ export default function Assistant({
   useEffect(() => { if (llmBackend === 'OLLAMA') fetchOllamaModels() }, [llmBackend, fetchOllamaModels])
 
   const saveApiKey = useCallback(async () => {
-    if (tempKeyVal.trim()) {
-      const keyName = llmBackend === 'GEMINI' ? 'gemini_api_key' : 'groq_api_key'
-      await SecureStorage.setItem(keyName, tempKeyVal.trim())
-      if (llmBackend === 'GEMINI') useAIStore.getState().setGeminiKey(tempKeyVal.trim())
-      else useAIStore.getState().setGroqKey(tempKeyVal.trim())
+    const clean = tempKeyVal.trim()
+    if (clean) {
+      if (llmBackend === 'GEMINI') {
+        await SecureStorage.setItem('gemini_api_key', clean)
+        useAIStore.getState().setGeminiKey(clean)
+      } else if (llmBackend === 'NVIDIA') {
+        await SecureStorage.setItem('nvidia_api_key', clean)
+      } else {
+        await SecureStorage.setItem('groq_api_key', clean)
+        useAIStore.getState().setGroqKey(clean)
+      }
       setTempKeyVal('')
       setShowKeyInput(false)
       logNotification('AUTH', `${llmBackend} key saved & live model synced!`, 'success')
@@ -257,8 +272,15 @@ export default function Assistant({
 
   const streamEndRef = useRef(null)
   useEffect(() => {
-    if (streamEndRef.current) streamEndRef.current.scrollIntoView({ behavior: 'smooth' })
-  }, [chatLog])
+    const el = streamEndRef.current
+    if (!el) return
+    const scroller = el.parentElement
+    if (scroller) {
+      const distFromBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
+      if (distFromBottom > 180) return
+    }
+    el.scrollIntoView({ behavior: isGenerating ? 'auto' : 'smooth' })
+  }, [chatLog, isGenerating])
 
   const handleInputSubmit = (e) => {
     if (e) e.preventDefault()
@@ -566,7 +588,7 @@ export default function Assistant({
             )}
 
             {/* Missing API Key Banner */}
-            {((llmBackend === 'GEMINI' && !getGeminiKey()) || (llmBackend === 'GROQ' && !getGroqKey())) && (
+            {keysLoaded && ((llmBackend === 'GEMINI' && !getGeminiKey()) || (llmBackend === 'GROQ' && !getGroqKey()) || (llmBackend === 'NVIDIA' && !hasNvidiaKey())) && (
               <div className="mx-3 mt-2 z-30 px-3.5 py-2.5 bg-[#020617]/90 backdrop-blur-xl border border-red-500/35 rounded-xl flex flex-col gap-2 shadow-lg">
                 <div className="flex justify-between items-center text-red-400 font-bold uppercase text-[10px]">
                   <span className="flex items-center gap-1.5">

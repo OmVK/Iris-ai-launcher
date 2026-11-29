@@ -19,40 +19,52 @@ export function getLongTermMemories() {
   }
 }
 
-export function saveLongTermMemoryFact(fact) {
-  if (!fact || typeof fact !== 'string') return
-  const cleaned = fact.replace(/\s+/g, ' ').trim()
-  if (cleaned.length < 4 || cleaned.length > 260) return
+export function saveLongTermMemoryFacts(facts = [], skipNativeSync = false) {
+  if (!Array.isArray(facts) || facts.length === 0) return getLongTermMemories()
   try {
-    const existing = getLongTermMemories()
-    const lowerCleaned = cleaned.toLowerCase()
-    const filtered = existing.filter(f => f.toLowerCase() !== lowerCleaned)
-    const updated = [...filtered, cleaned].slice(-MAX_FACTS)
-    localStorage.setItem(MEMORY_FACTS_KEY, JSON.stringify(updated))
-    syncMemoryToNative(updated, null)
-  } catch {}
+    let updated = getLongTermMemories()
+    let changed = false
+    for (const fact of facts) {
+      if (!fact || typeof fact !== 'string') continue
+      const cleaned = fact.replace(/\s+/g, ' ').trim()
+      if (cleaned.length < 4 || cleaned.length > 260) continue
+      const lowerCleaned = cleaned.toLowerCase()
+      updated = updated.filter(f => f.toLowerCase() !== lowerCleaned)
+      updated.push(cleaned)
+      changed = true
+    }
+    if (!changed) return updated
+    const trimmed = updated.slice(-MAX_FACTS)
+    localStorage.setItem(MEMORY_FACTS_KEY, JSON.stringify(trimmed))
+    if (!skipNativeSync) syncMemoryToNative(trimmed, null)
+    return trimmed
+  } catch {
+    return getLongTermMemories()
+  }
 }
 
-export function extractAndStoreMemoriesFromTurn(userText, aiResponse = '') {
+export function saveLongTermMemoryFact(fact) {
+  saveLongTermMemoryFacts([fact], false)
+}
+
+export function extractAndStoreMemoriesFromTurn(userText, aiResponse = '', skipNativeSync = false) {
   if (!userText || typeof userText !== 'string') return []
   const extracted = []
   const cleanUser = userText.trim()
 
-  // 1. Explicit "remember that..." / "don't forget..." / "keep in mind..."
-  const explicitMatch = cleanUser.match(/(?:remember\s+(?:that\s+)?|don'?t\s+forget\s+(?:that\s+)?|keep\s+in\s+mind\s+(?:that\s+)?|note\s+that\s+)(.{5,200})/i)
+  const explicitMatch = cleanUser.match(/(?:remember\s+(?:that\s+)?|don'?t\s+forget\s+(?:that\s+)?|keep\s+in\s+mind\s+(?:that\s+)?|note\s+that\s+)([^.!?\n]{5,180})/i)
   if (explicitMatch?.[1]) {
     extracted.push(`User asked to remember: ${explicitMatch[1].trim()}`)
   }
 
-  // 2. Identity & personal facts ("my name is...", "call me...", "I work as...", "I live in...", "my girlfriend/wife/friend/brother/boss is...")
   const identityPatterns = [
-    /\bmy\s+name\s+is\s+([A-Za-z][A-Za-z\s]{1,35})/i,
-    /\bcall\s+me\s+([A-Za-z][A-Za-z\s]{1,25})/i,
-    /\bi\s+(?:am\s+a|work\s+as\s+(?:a|an)?|study)\s+([A-Za-z0-9\s,&-]{3,60})/i,
-    /\bi\s+live\s+in\s+([A-Za-z\s,]{2,45})/i,
-    /\bmy\s+(girlfriend|boyfriend|wife|husband|partner|best\s+friend|brother|sister|mom|mother|dad|father|boss|manager|dog|cat)(?:'s\s+name)?\s+is\s+([A-Za-z][A-Za-z\s]{1,35})/i,
-    /\bmy\s+(?:favorite|preferred)\s+([a-z\s]{2,25})\s+is\s+([^.!?,]{2,50})/i,
-    /\bi\s+(?:always\s+)?prefer\s+([^.!?]{4,80})/i,
+    /\bmy\s+name\s+is\s+([A-Za-z][A-Za-z'-]{1,24}(?:\s+[A-Za-z][A-Za-z'-]{1,24})?)(?=\s+(?:and|but|so|because|who|that)\b|[,.!?]|$)/i,
+    /\bcall\s+me\s+([A-Za-z][A-Za-z'-]{1,24})(?=\s+(?:and|but|so|because|when|please)\b|[,.!?]|$)/i,
+    /\bi\s+(?:am\s+a|work\s+as\s+(?:a|an)?|study)\s+([A-Za-z0-9\s,&-]{3,45}?)(?=\s+(?:and|but|so|because|in|at)\b|[,.!?]|$)/i,
+    /\bi\s+live\s+in\s+([A-Za-z\s]{2,35}?)(?=\s+(?:and|but|so|because|near|with)\b|[,.!?]|$)/i,
+    /\bmy\s+(girlfriend|boyfriend|wife|husband|partner|best\s+friend|brother|sister|mom|mother|dad|father|boss|manager|dog|cat)(?:'s\s+name)?\s+is\s+([A-Za-z][A-Za-z'-]{1,24}(?:\s+[A-Za-z][A-Za-z'-]{1,20})?)(?=\s+(?:and|but|so|because|who)\b|[,.!?]|$)/i,
+    /\bmy\s+(?:favorite|preferred)\s+([a-z\s]{2,22})\s+is\s+([^.!?,]{2,40})/i,
+    /\bi\s+(?:always\s+)?prefer\s+([^.!?,]{4,65})/i,
   ]
 
   for (const regex of identityPatterns) {
@@ -62,7 +74,6 @@ export function extractAndStoreMemoriesFromTurn(userText, aiResponse = '') {
     }
   }
 
-  // 3. Parse [[MEMORY: ...]] tags emitted by the LLM response
   if (aiResponse && typeof aiResponse === 'string') {
     const tagRegex = /\[\[MEMORY:\s*([^\]]+)\]\]/gi
     let match
@@ -73,8 +84,8 @@ export function extractAndStoreMemoriesFromTurn(userText, aiResponse = '') {
     }
   }
 
-  for (const fact of extracted) {
-    saveLongTermMemoryFact(fact)
+  if (extracted.length > 0) {
+    saveLongTermMemoryFacts(extracted, skipNativeSync)
   }
   return extracted
 }
@@ -136,7 +147,7 @@ export function appendConversationTurn(userText, assistantText) {
     }
     const trimmed = current.slice(-MAX_ROLLING_TURNS)
     localStorage.setItem(ROLLING_HISTORY_KEY, JSON.stringify(trimmed))
-    extractAndStoreMemoriesFromTurn(userText, assistantText)
+    extractAndStoreMemoriesFromTurn(userText, assistantText, true)
     syncMemoryToNative(null, trimmed)
   } catch {}
 }

@@ -11,6 +11,10 @@ import android.view.WindowManager;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    public static volatile boolean isIrisHomeResumed = false;
+    public static volatile long lastIrisHomePausedAtMs = 0L;
+    private volatile boolean rendererDiedInBackground = false;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(LauncherPlugin.class);
@@ -95,15 +99,14 @@ public class MainActivity extends BridgeActivity {
 
                 @Override
                 public boolean onRenderProcessGone(android.webkit.WebView view, android.webkit.RenderProcessGoneDetail detail) {
-                    if (view != null) {
-                        view.post(() -> {
-                            try {
-                                view.reload();
-                            } catch (Exception ignored) {}
+                    if (isIrisHomeResumed) {
+                        runOnUiThread(() -> {
+                            try { recreate(); } catch (Exception ignored) {}
                         });
-                        return true;
+                    } else {
+                        rendererDiedInBackground = true;
                     }
-                    return super.onRenderProcessGone(view, detail);
+                    return true;
                 }
             });
         }
@@ -178,15 +181,21 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        // When system is low on memory, try to keep our services alive
         if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            LauncherPlugin.trimMemoryCaches();
             restartKeepAliveService();
+        }
+        if (level >= TRIM_MEMORY_MODERATE && bridge != null && bridge.getWebView() != null) {
+            try {
+                bridge.getWebView().clearCache(false);
+            } catch (Exception ignored) {}
         }
     }
 
     @Override
     public void onLowMemory() {
         super.onLowMemory();
+        LauncherPlugin.trimMemoryCaches();
         restartKeepAliveService();
     }
 
@@ -249,7 +258,27 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        isIrisHomeResumed = true;
+        if (rendererDiedInBackground) {
+            rendererDiedInBackground = false;
+            try {
+                recreate();
+                return;
+            } catch (Exception ignored) {}
+        }
         enforceHighRefreshRate();
+        IrisFloatingCopilot copilot = IrisFloatingCopilot.getInstance();
+        if (copilot != null) {
+            copilot.onIrisHomeResumed();
+        }
+    }
+
+    @Override
+    public void onPause() {
+        isIrisHomeResumed = false;
+        lastIrisHomePausedAtMs = System.currentTimeMillis();
+        restartKeepAliveService();
+        super.onPause();
     }
 
     @Override
