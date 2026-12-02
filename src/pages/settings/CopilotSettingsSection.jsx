@@ -49,6 +49,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
     personaMode: 'AUTO',
     userBio: '',
     clipboardTrigger: true,
+    autoChatSuggest: true,
     serviceRunning: true,
   })
   const [bioSaved, setBioSaved] = useState(false)
@@ -90,6 +91,14 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
           icon="smart_toy"
           value={settings.enabled}
           onChange={(v) => applySetting({ enabled: v })}
+        />
+
+        <SettingToggle
+          label="Auto Chat Suggestion Box"
+          sublabel="AUTO_SIDE_REPLIES_IN_OPEN_CHATS"
+          icon="quickreply"
+          value={settings.autoChatSuggest !== false}
+          onChange={(v) => applySetting({ autoChatSuggest: v })}
         />
 
         {!settings.serviceRunning && settings.enabled && (

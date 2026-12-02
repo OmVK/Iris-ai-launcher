@@ -15,6 +15,10 @@ public class BootReceiver extends BroadcastReceiver {
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)
                 || "android.intent.action.QUICKBOOT_POWERON".equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            if (Build.VERSION.SDK_INT >= 35) {
+                Log.d(TAG, "Android 15+ boot detected; Accessibility/Notification services bind automatically");
+                return;
+            }
             Log.d(TAG, "Boot/Update detected, starting Iris KeepAlive service");
             try {
                 Intent serviceIntent = new Intent(context, IrisKeepAliveService.class);

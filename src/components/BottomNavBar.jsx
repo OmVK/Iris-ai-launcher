@@ -1,13 +1,14 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useThemeStore } from '../stores/themeStore'
 import { useAssistantStore } from '../stores/assistantStore'
 import { useNotificationStore } from '../stores/notificationStore'
 import HapticFeedback from '../utils/HapticFeedback'
 
 export default function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
-  const { dockColumns, dockBackground, dockHoldAssistant } = useThemeStore()
-  const { isListening, isSpeaking, isGenerating, showVoiceOverlay } = useAssistantStore()
-  const { activeGlow } = useNotificationStore()
+  const { dockColumns, dockBackground, dockHoldAssistant } = useThemeStore(useShallow(s => ({ dockColumns: s.dockColumns, dockBackground: s.dockBackground, dockHoldAssistant: s.dockHoldAssistant })))
+  const { isListening, isSpeaking, isGenerating, showVoiceOverlay } = useAssistantStore(useShallow(s => ({ isListening: s.isListening, isSpeaking: s.isSpeaking, isGenerating: s.isGenerating, showVoiceOverlay: s.showVoiceOverlay })))
+  const activeGlow = useNotificationStore(s => s.activeGlow)
   const [collapsed, setCollapsed] = useState(false)
   const collapseTimer = useRef(null)
   const navRef = useRef(null)

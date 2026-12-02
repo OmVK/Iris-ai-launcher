@@ -1,8 +1,21 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { fetchZeroScreenFeed } from '../utils/zeroScreenData'
 import { useNotificationStore } from '../stores/notificationStore'
+import { useAppsStore } from '../stores/appsStore'
+import { getPredictedApps } from '../utils/predictiveRanker'
 import { launchApp } from './LauncherPlugin'
 import HapticFeedback from '../utils/HapticFeedback'
+
+function loadPendingTasks() {
+  try {
+    const raw = localStorage.getItem('iris_day_tasks')
+    const arr = raw ? JSON.parse(raw) : []
+    return Array.isArray(arr) ? arr : []
+  } catch {
+    return []
+  }
+}
 
 export default function ZeroScreen({ onNavigate, isAppActive }) {
   const [activeTab, setActiveTab] = useState('briefing')
@@ -11,8 +24,30 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
   const [briefing, setBriefing] = useState("Generating daily briefing...")
   const [newsStories, setNewsStories] = useState([])
   const [refreshing, setRefreshing] = useState(false)
+  const [dayTasks, setDayTasks] = useState(() => loadPendingTasks())
 
-  const { history, clearHistory, deleteHistoryItem } = useNotificationStore()
+  const { history, clearHistory, deleteHistoryItem } = useNotificationStore(useShallow(s => ({ history: s.history, clearHistory: s.clearHistory, deleteHistoryItem: s.deleteHistoryItem })))
+  const installedApps = useAppsStore(s => s.installedApps)
+
+  const predictedApps = useMemo(() => getPredictedApps(installedApps, 4), [installedApps, isAppActive])
+  const pendingTasks = useMemo(() => dayTasks.filter(t => t && !t.done && !t.completed).slice(0, 4), [dayTasks])
+  const priorityNotifs = useMemo(() => history.slice(0, 3), [history])
+
+  const greetingLabel = useMemo(() => {
+    const h = new Date().getHours()
+    if (h < 12) return 'MORNING NOW BRIEF'
+    if (h < 17) return 'AFTERNOON NOW BRIEF'
+    return 'EVENING NOW BRIEF'
+  }, [])
+
+  const toggleTaskDone = useCallback((taskId) => {
+    HapticFeedback.light()
+    setDayTasks(prev => {
+      const next = prev.map(t => (t.id === taskId ? { ...t, done: true, completed: true } : t))
+      try { localStorage.setItem('iris_day_tasks', JSON.stringify(next)) } catch {}
+      return next
+    })
+  }, [])
 
   const filteredHistory = useMemo(() => {
     if (!searchQuery.trim()) return history
@@ -38,6 +73,7 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
 
   useEffect(() => {
     if (!isAppActive) return
+    setDayTasks(loadPendingTasks())
     refreshAll()
   }, [isAppActive, refreshAll])
 
@@ -95,6 +131,80 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
       <div className="space-y-6 max-w-lg mx-auto w-full">
         {activeTab === 'briefing' ? (
           <>
+            {/* Proactive Actionable NOW BRIEF */}
+            <div className="glass-surface border border-[#00f2ff]/30 p-4 rounded-2xl shadow-[0_0_20px_rgba(0,242,255,0.12)] space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[#00f2ff] text-base">auto_awesome</span>
+                  <h3 className="font-bold text-[10px] tracking-widest uppercase text-[#00f2ff] font-mono-data">{greetingLabel}</h3>
+                </div>
+                <span className="text-[9px] font-mono-data text-white/45">
+                  {pendingTasks.length} tasks · {history.length} alerts
+                </span>
+              </div>
+
+              {pendingTasks.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[9px] font-mono-data uppercase tracking-wider text-white/45">Pending Tasks</div>
+                  {pendingTasks.map((t, idx) => (
+                    <button
+                      key={t.id || idx}
+                      onClick={() => toggleTaskDone(t.id)}
+                      className="w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 hover:border-[#00f2ff]/40 transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-xs text-[#00f2ff]">radio_button_unchecked</span>
+                      <span className="text-[11px] text-white/90 truncate flex-1">{t.text || t.title}</span>
+                      {t.time && <span className="text-[9px] font-mono-data text-[#00f2ff]/70">{t.time}</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {priorityNotifs.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[9px] font-mono-data uppercase tracking-wider text-white/45">Priority Unread</span>
+                    <button
+                      onClick={() => { HapticFeedback.light(); clearHistory() }}
+                      className="text-[9px] font-mono-data text-[#ff007f] hover:underline"
+                    >
+                      Clear {history.length}
+                    </button>
+                  </div>
+                  {priorityNotifs.map((n, idx) => (
+                    <button
+                      key={n.id || idx}
+                      onClick={() => { HapticFeedback.light(); if (n.packageName) launchApp(n.packageName, n.appName) }}
+                      className="w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 hover:border-[#ff007f]/40 transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-xs text-[#ff007f]">notifications_active</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] font-bold text-white/90 truncate">{n.title || n.appName}</div>
+                        <div className="text-[10px] text-white/55 truncate">{n.text}</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {predictedApps.length > 0 && (
+                <div className="pt-1 border-t border-white/10">
+                  <div className="text-[9px] font-mono-data uppercase tracking-wider text-white/45 mb-1.5">Predicted For Now</div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {predictedApps.map(app => (
+                      <button
+                        key={app.packageId}
+                        onClick={() => { HapticFeedback.light(); launchApp(app.packageId, app.label) }}
+                        className="px-2.5 py-1 rounded-full text-[10px] font-mono-data bg-[#00f2ff]/12 border border-[#00f2ff]/30 text-[#00f2ff] hover:bg-[#00f2ff]/20 transition-colors"
+                      >
+                        {app.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* AI Daily Briefing + Hot News Topics */}
             <div className="glass-surface border border-[#ff007f]/30 p-5 rounded-2xl shadow-[0_0_20px_rgba(255,0,127,0.1)]">
               <div className="flex items-center gap-3 mb-3">

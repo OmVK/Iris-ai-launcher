@@ -47,6 +47,7 @@ public class IrisNotificationListenerService extends NotificationListenerService
     @Override
     public void onListenerDisconnected() {
         super.onListenerDisconnected();
+        replyActions.clear();
         instance = null;
     }
 
@@ -87,6 +88,9 @@ public class IrisNotificationListenerService extends NotificationListenerService
             if (extracted != null) {
                 recordToNativeArchive(this, extracted);
                 LauncherPlugin.onNotificationPostedEvent(extracted);
+                if (extracted.optBoolean("canReply", false)) {
+                    IrisFloatingCopilot.onIncomingReplyableNotification(extracted);
+                }
             }
         } catch (Exception e) {
             Log.e(TAG, "Error handling onNotificationPosted", e);
@@ -579,14 +583,24 @@ public class IrisNotificationListenerService extends NotificationListenerService
         }
     }
 
+    private void pruneReplyAction(StatusBarNotification sbn) {
+        if (sbn == null) return;
+        try {
+            if (sbn.getKey() != null) replyActions.remove(sbn.getKey());
+            if (replyActions.size() > 80) replyActions.clear();
+        } catch (Exception ignored) {}
+    }
+
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn) {
+        pruneReplyAction(sbn);
         markRemovedInNativeArchive(this, sbn, 0);
         broadcastUpdate();
     }
 
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn, RankingMap rankingMap, int reason) {
+        pruneReplyAction(sbn);
         markRemovedInNativeArchive(this, sbn, reason);
         broadcastUpdate();
     }

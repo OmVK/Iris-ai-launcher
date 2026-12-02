@@ -10,6 +10,19 @@ export class ErrorBoundary extends React.Component {
   componentDidCatch(error, errorInfo) {
     this.setState({ errorInfo });
     console.error("ErrorBoundary caught an error", error, errorInfo);
+    try {
+      const raw = localStorage.getItem('iris_crash_logs_v1');
+      const logs = raw ? JSON.parse(raw) : [];
+      logs.push({
+        ts: new Date().toISOString(),
+        message: error ? String(error) : 'Unknown error',
+        stack: (errorInfo?.componentStack || error?.stack || '').slice(0, 600),
+      });
+      if (logs.length > 20) logs.splice(0, logs.length - 20);
+      localStorage.setItem('iris_crash_logs_v1', JSON.stringify(logs));
+    } catch {
+      // ignore storage errors
+    }
   }
   handleRetry = () => {
     if (this.state.retryCount >= 5) {
@@ -46,6 +59,15 @@ export class ErrorBoundary extends React.Component {
             style={{ marginLeft: 8, padding: "8px 16px", backgroundColor: "rgba(255,23,68,0.1)", border: "1px solid rgba(255,23,68,0.4)", color: "#ff1744", cursor: "pointer", fontSize: 11, fontWeight: "bold", borderRadius: 4 }}
           >
             FORCE RELOAD
+          </button>
+          <button
+            onClick={() => {
+              const txt = `${this.state.error || ''}\n${this.state.errorInfo?.componentStack || ''}`
+              navigator.clipboard?.writeText(txt).catch(() => {})
+            }}
+            style={{ marginLeft: 8, padding: "8px 16px", backgroundColor: "rgba(148,163,184,0.12)", border: "1px solid rgba(148,163,184,0.35)", color: "#cbd5e1", cursor: "pointer", fontSize: 11, fontWeight: "bold", borderRadius: 4 }}
+          >
+            COPY LOG
           </button>
         </div>
       );

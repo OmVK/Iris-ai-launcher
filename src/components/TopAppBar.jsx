@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import PowerSaveManager from '../utils/PowerSaveManager'
 import { fetchCurrentWeather } from '../utils/weather'
 import { useAssistantStore } from '../stores/assistantStore'
@@ -121,10 +122,10 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
     setExpanded(false)
   }, [activePage])
 
-  const { isListening, isSpeaking, isGenerating, showVoiceOverlay, activeUserTranscript, activeAiResponse } = useAssistantStore()
-  const { totalUnread } = useBadgeStore()
-  const { islandProfile, islandWidthScale, islandHeightScale, islandTopMargin, notifPopupsEnabled } = useThemeStore()
-  const { activeNotification, activeGlow, dismissActive, history } = useNotificationStore()
+  const { isListening, isSpeaking, isGenerating, showVoiceOverlay, activeUserTranscript, activeAiResponse } = useAssistantStore(useShallow(s => ({ isListening: s.isListening, isSpeaking: s.isSpeaking, isGenerating: s.isGenerating, showVoiceOverlay: s.showVoiceOverlay, activeUserTranscript: s.activeUserTranscript, activeAiResponse: s.activeAiResponse })))
+  const totalUnread = useBadgeStore(s => s.totalUnread)
+  const { islandProfile, islandWidthScale, islandHeightScale, islandTopMargin, notifPopupsEnabled } = useThemeStore(useShallow(s => ({ islandProfile: s.islandProfile, islandWidthScale: s.islandWidthScale, islandHeightScale: s.islandHeightScale, islandTopMargin: s.islandTopMargin, notifPopupsEnabled: s.notifPopupsEnabled })))
+  const { activeNotification, activeGlow, dismissActive, history } = useNotificationStore(useShallow(s => ({ activeNotification: s.activeNotification, activeGlow: s.activeGlow, dismissActive: s.dismissActive, history: s.history })))
 
   useEffect(() => {
     const onSteps = (e) => {

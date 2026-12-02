@@ -20,12 +20,7 @@ async function getOrCreateKey() {
     req.onsuccess = async () => {
       if (req.result) { resolve(req.result); return }
       try {
-        const salt = crypto.getRandomValues(new Uint8Array(16))
-        const pinMaterial = new TextEncoder().encode(localStorage.getItem('iris_chrono_pin_offset') || 'iris-system-master')
-        const baseKey = await crypto.subtle.importKey('raw', pinMaterial, 'PBKDF2', false, ['deriveKey'])
-        const derivedKey = await crypto.subtle.deriveKey(
-          { name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' },
-          baseKey,
+        const derivedKey = await crypto.subtle.generateKey(
           { name: 'AES-GCM', length: 256 },
           false,
           ['encrypt', 'decrypt']
@@ -92,8 +87,14 @@ const PROTECTED_DATA_KEYS = new Set([
   'iris_notif_archive_v1',
   'iris_notification_history',
   'iris_memory_vault',
+  'iris_long_term_memory_v1',
+  'iris_rolling_conversation_v1',
   'iris_split_app_pairs',
 ])
+
+export function isProtectedKey(key) {
+  return PROTECTED_DATA_KEYS.has(key) || (typeof key === 'string' && (key.startsWith(OLD_PREFIX) || key.startsWith(KS_PREFIX)))
+}
 
 const memoryVault = new Map()
 const rawGetItem = Storage.prototype.getItem.bind(localStorage)

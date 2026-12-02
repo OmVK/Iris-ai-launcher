@@ -2649,8 +2649,8 @@ public class LauncherPlugin extends Plugin {
         String lowerCmd = command.toLowerCase();
         if (lowerCmd.contains("/data/") || lowerCmd.contains("shared_prefs") || lowerCmd.contains("leveldb")
                 || lowerCmd.contains("databases") || lowerCmd.contains("keystore") || lowerCmd.contains(";")
-                || lowerCmd.contains("&&") || lowerCmd.contains("||") || lowerCmd.contains("|")
-                || lowerCmd.contains("`") || lowerCmd.contains("$(") || lowerCmd.contains(">")
+                || lowerCmd.contains("&") || lowerCmd.contains("|") || lowerCmd.contains("\n") || lowerCmd.contains("\r")
+                || lowerCmd.contains("`") || lowerCmd.contains("$") || lowerCmd.contains(">")
                 || lowerCmd.contains("<")) {
             JSObject blocked = new JSObject();
             blocked.put("output", "Blocked by IRIS Zero-Trust Sandbox: restricted path or shell operator.");
@@ -2659,7 +2659,8 @@ public class LauncherPlugin extends Plugin {
             call.resolve(blocked);
             return;
         }
-        String firstToken = lowerCmd.split("\\s+")[0];
+        String[] tokens = command.split("\\s+");
+        String firstToken = tokens[0].toLowerCase();
         java.util.Set<String> allowedBins = new java.util.HashSet<>(java.util.Arrays.asList(
                 "ping", "uptime", "df", "free", "ip", "ifconfig", "netstat",
                 "ps", "top", "getprop", "uname", "date", "id", "whoami", "dumpsys"
@@ -2676,7 +2677,7 @@ public class LauncherPlugin extends Plugin {
             JSObject ret = new JSObject();
             long startMs = System.currentTimeMillis();
             try {
-                Process process = new ProcessBuilder("sh", "-c", command)
+                Process process = new ProcessBuilder(java.util.Arrays.asList(tokens))
                         .redirectErrorStream(true)
                         .start();
                 java.io.InputStream is = process.getInputStream();
@@ -2813,6 +2814,7 @@ public class LauncherPlugin extends Plugin {
         ret.put("personaMode", prefs.getString(IrisFloatingCopilot.KEY_PERSONA_MODE, "AUTO"));
         ret.put("userBio", prefs.getString(IrisFloatingCopilot.KEY_USER_BIO, ""));
         ret.put("clipboardTrigger", prefs.getBoolean(IrisFloatingCopilot.KEY_CLIPBOARD_TRIGGER, true));
+        ret.put("autoChatSuggest", prefs.getBoolean(IrisFloatingCopilot.KEY_AUTO_CHAT_SUGGEST, true));
         ret.put("serviceRunning", IrisAccessibilityService.getInstance() != null);
         call.resolve(ret);
     }
@@ -2833,6 +2835,7 @@ public class LauncherPlugin extends Plugin {
         if (call.hasOption("personaMode")) editor.putString(IrisFloatingCopilot.KEY_PERSONA_MODE, call.getString("personaMode", "AUTO"));
         if (call.hasOption("userBio")) editor.putString(IrisFloatingCopilot.KEY_USER_BIO, call.getString("userBio", ""));
         if (call.hasOption("clipboardTrigger")) editor.putBoolean(IrisFloatingCopilot.KEY_CLIPBOARD_TRIGGER, call.getBoolean("clipboardTrigger", true));
+        if (call.hasOption("autoChatSuggest")) editor.putBoolean(IrisFloatingCopilot.KEY_AUTO_CHAT_SUGGEST, call.getBoolean("autoChatSuggest", true));
         editor.apply();
 
         IrisFloatingCopilot copilot = IrisFloatingCopilot.getInstance();
@@ -4058,52 +4061,25 @@ public class LauncherPlugin extends Plugin {
             return;
         }
 
-        // Only allow: am start -a android.intent.action.VIEW -d <url>
-        if (!command.matches("^am\\s+start\\s+-a\\s+android\\.intent\\.action\\.VIEW\\s+-d\\s+\"https?://[^\"]+\"$") &&
-            !command.matches("^am\\s+start\\s+-a\\s+android\\.intent\\.action\\.VIEW\\s+-d\\s+https?://\\S+$")) {
+        // Only allow: am start -a android.intent.action.VIEW -d <url> (executed safely via native Intent, never sh -c)
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^am\\s+start\\s+-a\\s+android\\.intent\\.action\\.VIEW\\s+-d\\s+\"?(https?://[^\\s\"'`$;|&]+)\"?$")
+                .matcher(command);
+        if (!m.matches()) {
             call.reject("Only 'am start -a VIEW -d <url>' is allowed");
             return;
         }
 
+        String safeUrl = m.group(1);
         try {
-            String[] commands = { "/system/bin/sh", "-c", command };
-            Process process = Runtime.getRuntime().exec(commands);
-            BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()));
-            BufferedReader errorReader = new BufferedReader(new InputStreamReader(process.getErrorStream()));
-
-            StringBuilder output = new StringBuilder();
-            StringBuilder errors = new StringBuilder();
-            String line;
-            long startTime = System.currentTimeMillis();
-
-            while ((line = reader.readLine()) != null) {
-                output.append(line).append("\n");
-                if (System.currentTimeMillis() - startTime > 10000) {
-                    process.destroyForcibly();
-                    output.append("\n[TIMEOUT]\n");
-                    break;
-                }
-            }
-            while ((line = errorReader.readLine()) != null) {
-                errors.append(line).append("\n");
-            }
-
-            int exitCode = -1;
-            try {
-                boolean finished = process.waitFor(15, TimeUnit.SECONDS);
-                if (!finished) { process.destroyForcibly(); }
-                else { exitCode = process.exitValue(); }
-            } catch (InterruptedException e) {
-                process.destroyForcibly();
-                Thread.currentThread().interrupt();
-            }
-            reader.close();
-            errorReader.close();
+            Intent viewIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl));
+            viewIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(viewIntent);
 
             JSObject result = new JSObject();
-            result.put("output", output.toString().trim());
-            result.put("error", errors.toString().trim());
-            result.put("exitCode", exitCode);
+            result.put("output", "Launched " + safeUrl);
+            result.put("error", "");
+            result.put("exitCode", 0);
             call.resolve(result);
         } catch (Exception e) {
             call.reject("Command failed: " + e.getMessage());

@@ -26,6 +26,7 @@ public class IrisKeystorePlugin extends Plugin {
     private static final int GCM_IV_LENGTH = 12;
     private static final int GCM_TAG_LENGTH = 128;
     public static final String NATIVE_ENC_PREFIX = "ENC_V1:";
+    private static volatile SecretKey cachedSecretKey = null;
 
     public static synchronized String encryptNative(String plaintext) {
         if (plaintext == null || plaintext.isEmpty()) return "";
@@ -125,6 +126,7 @@ public class IrisKeystorePlugin extends Plugin {
     @PluginMethod
     public void deleteKey(PluginCall call) {
         try {
+            cachedSecretKey = null;
             KeyStore ks = KeyStore.getInstance(KEYSTORE_PROVIDER);
             ks.load(null);
             ks.deleteEntry(KEY_ALIAS);
@@ -137,11 +139,13 @@ public class IrisKeystorePlugin extends Plugin {
     }
 
     private static synchronized SecretKey getOrCreateKeyStatic() throws Exception {
+        if (cachedSecretKey != null) return cachedSecretKey;
         KeyStore ks = KeyStore.getInstance(KEYSTORE_PROVIDER);
         ks.load(null);
 
         if (ks.containsAlias(KEY_ALIAS)) {
-            return ((KeyStore.SecretKeyEntry) ks.getEntry(KEY_ALIAS, null)).getSecretKey();
+            cachedSecretKey = ((KeyStore.SecretKeyEntry) ks.getEntry(KEY_ALIAS, null)).getSecretKey();
+            return cachedSecretKey;
         }
 
         KeyGenerator kg = KeyGenerator.getInstance(
@@ -153,6 +157,7 @@ public class IrisKeystorePlugin extends Plugin {
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
                 .build());
-        return kg.generateKey();
+        cachedSecretKey = kg.generateKey();
+        return cachedSecretKey;
     }
 }

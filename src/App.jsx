@@ -1,27 +1,27 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import TopAppBar from './components/TopAppBar'
 import BottomNavBar from './components/BottomNavBar'
-import ChronoPinLock from './components/ChronoPinLock'
 import InteractiveWallpaper from './components/InteractiveWallpaper'
-import SetupWizard from './components/SetupWizard'
-import ArcSearch from './components/ArcSearch'
 import TaskAlarmOverlay from './components/TaskAlarmOverlay'
-import VaultExplorer from './components/VaultExplorer'
 import LiveVoiceFAB from './components/LiveVoiceFAB'
-import LiveConfigModal from './components/LiveConfigModal'
-import FeatureTour from './components/FeatureTour'
 import GracefulDegradation from './components/GracefulDegradation'
-import IrisVoiceOverlay from './components/IrisVoiceOverlay'
 import PowerSaveManager from './utils/PowerSaveManager'
 import WallpaperManager from './utils/WallpaperManager'
 import Home from './pages/Home'
 import Drawer from './pages/Drawer'
 
+const ChronoPinLock = lazy(() => import('./components/ChronoPinLock'))
+const SetupWizard = lazy(() => import('./components/SetupWizard'))
+const ArcSearch = lazy(() => import('./components/ArcSearch'))
+const VaultExplorer = lazy(() => import('./components/VaultExplorer'))
+const LiveConfigModal = lazy(() => import('./components/LiveConfigModal'))
+const FeatureTour = lazy(() => import('./components/FeatureTour'))
+const IrisVoiceOverlay = lazy(() => import('./components/IrisVoiceOverlay'))
 const Widgets = lazy(() => import('./pages/Widgets'))
 const Assistant = lazy(() => import('./pages/Assistant'))
 const Settings = lazy(() => import('./pages/Settings'))
 const IrisTools = lazy(() => import('./pages/IrisTools'))
-
 const PrivateVault = lazy(() => import('./pages/PrivateVault'))
 const ZeroScreen = lazy(() => import('./components/ZeroScreen'))
 
@@ -41,12 +41,12 @@ import usePageRouter from './hooks/usePageRouter'
 import { syncActivationConfig, consumePendingVoiceAssist, subscribeToVoiceAssistTrigger } from './components/LauncherPlugin'
 
 export default function App() {
-  const { activePage, setActivePage, showChronoLock, setShowChronoLock, chronoTarget, setChronoTarget, isVaultUnlocked, setIsVaultUnlocked, showVaultExplorer, setShowVaultExplorer, vaultTab, setVaultTab, lockedApps, toggleAppLock, showArcSearch, setShowArcSearch, isAppActive, setIsAppActive, setupComplete, setSetupComplete } = useAppStore()
-  const { themeColor, glassOpacity, wallpaper, hasCustomWallpaper, dpiScale, showAppLabels, use24HourClock, globalIconTheme, activeLiveWallpaper, pageTransitionEffect, pageTransitionSpeed, pageTransitionEasing, fullscreenActive, darkGlassTheme, wallpaperBlur, wallpaperVignette, setThemeColor, setGlassOpacity } = useThemeStore()
-  const { llmBackend, setLlmBackend, geminiKey, geminiModel, groqKey, voicePitch, voiceRate, assistantActivationMode, shakeSensitivity } = useAIStore()
-  const { isLiveVoice, isListening, showVoiceOverlay, setShowVoiceOverlay, showLiveConfigModal, setShowLiveConfigModal, liveSetupEngine, setLiveSetupEngine, liveSetupKey, setLiveSetupKey } = useAssistantStore()
-  const { installedApps, setInstalledApps, loadNativeApps, resetToDefaults } = useAppsStore()
-  const { powerSaveMode, setPowerSaveMode } = usePowerStore()
+  const { activePage, setActivePage, showChronoLock, setShowChronoLock, chronoTarget, setChronoTarget, isVaultUnlocked, setIsVaultUnlocked, showVaultExplorer, setShowVaultExplorer, vaultTab, setVaultTab, lockedApps, toggleAppLock, showArcSearch, setShowArcSearch, isAppActive, setIsAppActive, setupComplete, setSetupComplete } = useAppStore(useShallow(s => ({ activePage: s.activePage, setActivePage: s.setActivePage, showChronoLock: s.showChronoLock, setShowChronoLock: s.setShowChronoLock, chronoTarget: s.chronoTarget, setChronoTarget: s.setChronoTarget, isVaultUnlocked: s.isVaultUnlocked, setIsVaultUnlocked: s.setIsVaultUnlocked, showVaultExplorer: s.showVaultExplorer, setShowVaultExplorer: s.setShowVaultExplorer, vaultTab: s.vaultTab, setVaultTab: s.setVaultTab, lockedApps: s.lockedApps, toggleAppLock: s.toggleAppLock, showArcSearch: s.showArcSearch, setShowArcSearch: s.setShowArcSearch, isAppActive: s.isAppActive, setIsAppActive: s.setIsAppActive, setupComplete: s.setupComplete, setSetupComplete: s.setSetupComplete })))
+  const { themeColor, glassOpacity, wallpaper, hasCustomWallpaper, dpiScale, showAppLabels, use24HourClock, globalIconTheme, activeLiveWallpaper, pageTransitionEffect, pageTransitionSpeed, pageTransitionEasing, fullscreenActive, darkGlassTheme, wallpaperBlur, wallpaperVignette, setThemeColor, setGlassOpacity } = useThemeStore(useShallow(s => ({ themeColor: s.themeColor, glassOpacity: s.glassOpacity, wallpaper: s.wallpaper, hasCustomWallpaper: s.hasCustomWallpaper, dpiScale: s.dpiScale, showAppLabels: s.showAppLabels, use24HourClock: s.use24HourClock, globalIconTheme: s.globalIconTheme, activeLiveWallpaper: s.activeLiveWallpaper, pageTransitionEffect: s.pageTransitionEffect, pageTransitionSpeed: s.pageTransitionSpeed, pageTransitionEasing: s.pageTransitionEasing, fullscreenActive: s.fullscreenActive, darkGlassTheme: s.darkGlassTheme, wallpaperBlur: s.wallpaperBlur, wallpaperVignette: s.wallpaperVignette, setThemeColor: s.setThemeColor, setGlassOpacity: s.setGlassOpacity })))
+  const { llmBackend, setLlmBackend, geminiKey, geminiModel, groqKey, voicePitch, voiceRate, assistantActivationMode, shakeSensitivity } = useAIStore(useShallow(s => ({ llmBackend: s.llmBackend, setLlmBackend: s.setLlmBackend, geminiKey: s.geminiKey, geminiModel: s.geminiModel, groqKey: s.groqKey, voicePitch: s.voicePitch, voiceRate: s.voiceRate, assistantActivationMode: s.assistantActivationMode, shakeSensitivity: s.shakeSensitivity })))
+  const { isLiveVoice, isListening, showVoiceOverlay, setShowVoiceOverlay, showLiveConfigModal, setShowLiveConfigModal, liveSetupEngine, setLiveSetupEngine, liveSetupKey, setLiveSetupKey } = useAssistantStore(useShallow(s => ({ isLiveVoice: s.isLiveVoice, isListening: s.isListening, showVoiceOverlay: s.showVoiceOverlay, setShowVoiceOverlay: s.setShowVoiceOverlay, showLiveConfigModal: s.showLiveConfigModal, setShowLiveConfigModal: s.setShowLiveConfigModal, liveSetupEngine: s.liveSetupEngine, setLiveSetupEngine: s.setLiveSetupEngine, liveSetupKey: s.liveSetupKey, setLiveSetupKey: s.setLiveSetupKey })))
+  const { installedApps, setInstalledApps, loadNativeApps, resetToDefaults } = useAppsStore(useShallow(s => ({ installedApps: s.installedApps, setInstalledApps: s.setInstalledApps, loadNativeApps: s.loadNativeApps, resetToDefaults: s.resetToDefaults })))
+  const { powerSaveMode, setPowerSaveMode } = usePowerStore(useShallow(s => ({ powerSaveMode: s.powerSaveMode, setPowerSaveMode: s.setPowerSaveMode })))
   const [showFeatureTour, setShowFeatureTour] = useState(false)
   const [warmPages, setWarmPages] = useState({ widgets: false, assistant: false })
   const drawerSheetRef = useRef(null)
@@ -204,15 +204,16 @@ export default function App() {
 
   useEffect(() => {
     WallpaperManager.checkDailyRotation()
-    const preloadTimer = setTimeout(() => {
+    if (PowerSaveManager.isEnabled()) return undefined
+    const schedule = typeof requestIdleCallback === 'function'
+      ? (cb) => requestIdleCallback(cb, { timeout: 6000 })
+      : (cb) => setTimeout(cb, 2500)
+    const cancel = typeof cancelIdleCallback === 'function' ? cancelIdleCallback : clearTimeout
+    const id = schedule(() => {
       import('./pages/Widgets')
       import('./pages/Assistant')
-      import('./pages/Settings')
-      import('./pages/IrisTools')
-      import('./pages/PrivateVault')
-      import('./components/ZeroScreen')
-    }, 150)
-    return () => clearTimeout(preloadTimer)
+    })
+    return () => cancel(id)
   }, [])
 
   useEffect(() => {
@@ -384,7 +385,11 @@ export default function App() {
       {!PowerSaveManager.shouldDisable('useWallpaper') && (
         <InteractiveWallpaper mode={activeLiveWallpaper} activePage={activePage} isAppActive={isAppActive} />
       )}
-      <ArcSearch isOpen={showArcSearch} onClose={() => setShowArcSearch(false)} installedApps={installedApps} launchApp={handleLaunchApp} activePage={activePage} setActivePage={setActivePage} globalIconTheme={globalIconTheme} />
+      {showArcSearch && (
+        <Suspense fallback={null}>
+          <ArcSearch isOpen={showArcSearch} onClose={() => setShowArcSearch(false)} installedApps={installedApps} launchApp={handleLaunchApp} activePage={activePage} setActivePage={setActivePage} globalIconTheme={globalIconTheme} />
+        </Suspense>
+      )}
       <TaskAlarmOverlay setActivePage={setActivePage} />
       <TopAppBar title={activePage === 'home' ? 'IRIS-SYSTEM-OS' : `IRIS // ${activePage.toUpperCase()}`} activePage={activePage} use24HourClock={use24HourClock} isAppActive={isAppActive} powerSaveMode={powerSaveMode} onNavigate={setActivePage} />
       <main ref={mainRef} className="flex-1 flex flex-col overflow-hidden min-h-0 relative z-10" style={{ backfaceVisibility: 'hidden', transform: 'translate3d(0, 0, 0)' }}>
@@ -481,44 +486,48 @@ export default function App() {
           isAppActive={isAppActive}
         />
       </div>
-      {showVoiceOverlay && (
-        <IrisVoiceOverlay
-          isVisible={showVoiceOverlay}
-          onClose={() => setShowVoiceOverlay(false)}
-          appsList={installedApps}
-          isAppActive={isAppActive}
-          onNavigate={setActivePage}
-        />
-      )}
+      <Suspense fallback={null}>
+        {showVoiceOverlay && (
+          <IrisVoiceOverlay
+            isVisible={showVoiceOverlay}
+            onClose={() => setShowVoiceOverlay(false)}
+            appsList={installedApps}
+            isAppActive={isAppActive}
+            onNavigate={setActivePage}
+          />
+        )}
+      </Suspense>
       <BottomNavBar activePage={activePage} setActivePage={setActivePage} showAppLabels={showAppLabels} />
-      {showChronoLock && <ChronoPinLock onUnlockSuccess={handleUnlockSuccess} onClose={() => setShowChronoLock(false)} source={chronoTarget} />}
-      {showVaultExplorer && (
-        <VaultExplorer
-          vaultTab={vaultTab} setVaultTab={setVaultTab} lockedApps={lockedApps} installedApps={installedApps}
-          isVaultUnlocked={isVaultUnlocked} onToggleAppLock={toggleAppLock}
-          onTriggerUnlock={(t) => { setChronoTarget(t); setShowChronoLock(true) }}
-          onClose={() => setShowVaultExplorer(false)} onUnlock={setIsVaultUnlocked} onLaunchApp={handleLaunchApp}
-        />
-      )}
+      <Suspense fallback={null}>
+        {showChronoLock && <ChronoPinLock onUnlockSuccess={handleUnlockSuccess} onClose={() => setShowChronoLock(false)} source={chronoTarget} />}
+        {showVaultExplorer && (
+          <VaultExplorer
+            vaultTab={vaultTab} setVaultTab={setVaultTab} lockedApps={lockedApps} installedApps={installedApps}
+            isVaultUnlocked={isVaultUnlocked} onToggleAppLock={toggleAppLock}
+            onTriggerUnlock={(t) => { setChronoTarget(t); setShowChronoLock(true) }}
+            onClose={() => setShowVaultExplorer(false)} onUnlock={setIsVaultUnlocked} onLaunchApp={handleLaunchApp}
+          />
+        )}
+        {showLiveConfigModal && (
+          <LiveConfigModal
+            liveSetupEngine={liveSetupEngine} setLiveSetupEngine={setLiveSetupEngine}
+            liveSetupKey={liveSetupKey} setLiveSetupKey={setLiveSetupKey}
+            onSave={voiceEngine.handleSaveLiveConfig} onClose={() => setShowLiveConfigModal(false)}
+          />
+        )}
+        {!setupComplete && (
+          <SetupWizard
+            onComplete={(opts) => {
+              setSetupComplete(true)
+              if (opts?.startTour) setShowFeatureTour(true)
+            }}
+          />
+        )}
+        {showFeatureTour && <FeatureTour onClose={() => setShowFeatureTour(false)} />}
+      </Suspense>
       {isLiveVoice && activePage !== 'assistant' && (
         <LiveVoiceFAB isListening={isListening} onClick={() => setActivePage('assistant')} />
       )}
-      {showLiveConfigModal && (
-        <LiveConfigModal
-          liveSetupEngine={liveSetupEngine} setLiveSetupEngine={setLiveSetupEngine}
-          liveSetupKey={liveSetupKey} setLiveSetupKey={setLiveSetupKey}
-          onSave={voiceEngine.handleSaveLiveConfig} onClose={() => setShowLiveConfigModal(false)}
-        />
-      )}
-      {!setupComplete && (
-        <SetupWizard
-          onComplete={(opts) => {
-            setSetupComplete(true)
-            if (opts?.startTour) setShowFeatureTour(true)
-          }}
-        />
-      )}
-      {showFeatureTour && <FeatureTour onClose={() => setShowFeatureTour(false)} />}
       <GracefulDegradation />
     </div>
   )

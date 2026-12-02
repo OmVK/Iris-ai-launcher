@@ -4,6 +4,7 @@ import { safeEvaluate } from '../utils/safeMath'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppsStore } from '../stores/appsStore'
 import { getIconContainerStyle } from '../utils/IconShapeMask'
+import { getPredictedApps } from '../utils/predictiveRanker'
 
 function ArcAppIcon({ icon, label, size = 36, iconTheme = 'DEFAULT' }) {
   const isImage = icon && typeof icon === 'string' && (icon.startsWith('data:') || icon.startsWith('http') || icon.startsWith('/'))
@@ -816,6 +817,33 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             </button>
           </div>
         </div>
+
+        {!query.trim() && (() => {
+          const predicted = getPredictedApps(effectiveInstalledApps, 5)
+          if (predicted.length === 0) return null
+          return (
+            <div className="glass-surface border border-primary-fixed/20 rounded-2xl p-2.5 shadow-lg">
+              <div className="flex items-center justify-between px-1 mb-2">
+                <span className="text-[9px] font-mono-data uppercase tracking-widest text-primary-fixed/75">
+                  NOW DOCK · PREDICTED
+                </span>
+                <span className="text-[8px] font-mono-data text-on-surface-variant/50">ADAPTIVE</span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {predicted.map(app => (
+                  <button
+                    key={app.packageId}
+                    onClick={() => { launchApp(app); onClose() }}
+                    className="flex flex-col items-center gap-1 p-1 rounded-xl hover:bg-primary-fixed/10 active:scale-95 transition-transform"
+                  >
+                    <ArcAppIcon icon={app.icon} label={app.label} size={36} iconTheme={globalIconTheme} />
+                    <span className="text-[9px] text-on-surface/85 truncate w-full text-center">{app.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+        })()}
 
         {/* Favorite Apps Quick Access Folder (Below Quick Action Chips) - Only shown when search query is empty */}
         {!query.trim() && (

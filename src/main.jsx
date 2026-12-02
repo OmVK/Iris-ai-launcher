@@ -1,46 +1,16 @@
-import { ErrorBoundary } from './ErrorBoundary.jsx';
+import { ErrorBoundary } from './ErrorBoundary.jsx'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 import { Preferences } from '@capacitor/preferences'
 import { useAIStore } from './stores/aiStore'
-window.useGlobalHudIcons = localStorage.getItem('use_global_hud_icons') !== 'false';
+import { isProtectedKey } from './utils/secureStorage'
 
-async function initApp() {
-  // CRITICAL PATH: Only sync preferences and render immediately
-  try {
-    const { keys } = await Preferences.keys()
-    const criticalKeys = ['iris_setup_complete', 'system_llm_backend', 'gemini_model', 'theme_color', 'glass_opacity', 'wallpaper', 'installed_apps']
+window.useGlobalHudIcons = localStorage.getItem('use_global_hud_icons') !== 'false'
 
-    for (const key of keys) {
-      if (key.startsWith('CapacitorStorage') || key === 'custom_wallpaper') {
-        await Preferences.remove({ key })
-        continue
-      }
-      if (!criticalKeys.some(ck => key.startsWith(ck) || key === ck)) continue
-
-      const { value } = await Preferences.get({ key })
-      if (value !== null) {
-        try { localStorage.setItem(key, value) } catch (e) { if (e.name !== 'QuotaExceededError') console.warn(`Failed to sync ${key}`, e) }
-      }
-    }
-
-    setupStorageBridge()
-  } catch (e) {
-    console.error("Failed to initialize capacitor preferences bridge", e)
-  }
-
-  try { await useAIStore.getState().loadKeys() } catch (e) { console.warn('Failed to load secure keys:', e) }
-
-  ReactDOM.createRoot(document.getElementById('root')).render(
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>,
-  )
-
-  // DEFERRED: Sync remaining preferences in background after render
-  requestIdleCallback(() => deferBackgroundSync(), { timeout: 5000 })
-}
+const scheduleIdle = typeof requestIdleCallback === 'function'
+  ? (cb) => requestIdleCallback(cb, { timeout: 4000 })
+  : (cb) => setTimeout(cb, 300)
 
 function setupStorageBridge() {
   const originalSetItem = localStorage.setItem
@@ -50,7 +20,7 @@ function setupStorageBridge() {
       return
     }
     try { originalSetItem.apply(this, arguments) } catch (e) { if (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014) console.warn('LocalStorage Quota Exceeded:', e) }
-    if (key !== 'custom_wallpaper') {
+    if (key !== 'custom_wallpaper' && !isProtectedKey(key)) {
       Preferences.set({ key, value: String(value) }).catch(console.error)
     }
   }
@@ -58,7 +28,9 @@ function setupStorageBridge() {
   const originalRemoveItem = localStorage.removeItem
   localStorage.removeItem = function (key) {
     originalRemoveItem.apply(this, arguments)
-    Preferences.remove({ key }).catch(console.error)
+    if (!isProtectedKey(key)) {
+      Preferences.remove({ key }).catch(console.error)
+    }
   }
 
   const originalClear = localStorage.clear
@@ -68,24 +40,58 @@ function setupStorageBridge() {
   }
 }
 
-async function deferBackgroundSync(_allKeys) {
+async function hydrateAsyncState() {
+  try {
+    const [{ keys }] = await Promise.all([
+      Preferences.keys(),
+      useAIStore.getState().loadKeys().catch((e) => console.warn('Failed to load secure keys:', e)),
+    ])
+    const criticalKeys = ['iris_setup_complete', 'system_llm_backend', 'gemini_model', 'theme_color', 'glass_opacity', 'wallpaper', 'installed_apps']
+    const toRemove = []
+    const toFetch = []
+
+    for (const key of keys) {
+      if (key.startsWith('CapacitorStorage') || key === 'custom_wallpaper' || isProtectedKey(key)) {
+        toRemove.push(key)
+      } else if (criticalKeys.some(ck => key.startsWith(ck) || key === ck)) {
+        toFetch.push(key)
+      }
+    }
+
+    await Promise.all([
+      ...toRemove.map(key => Preferences.remove({ key }).catch(() => {})),
+      ...toFetch.map(async (key) => {
+        const { value } = await Preferences.get({ key })
+        if (value !== null) {
+          try { localStorage.setItem(key, value) } catch (e) { if (e.name !== 'QuotaExceededError') console.warn(`Failed to sync ${key}`, e) }
+        }
+      }),
+    ])
+  } catch (e) {
+    console.error('Failed to initialize capacitor preferences bridge', e)
+  }
+
+  scheduleIdle(() => deferBackgroundSync())
+}
+
+async function deferBackgroundSync() {
   try {
     const keysResult = await Preferences.keys()
     const skipPrefixes = ['CapacitorStorage', 'iris_ds_']
     const skipExact = ['custom_wallpaper', 'installed_apps', 'system_llm_backend', 'gemini_model', 'theme_color', 'glass_opacity', 'wallpaper']
+    const keysToSync = keysResult.keys.filter(key =>
+      !skipPrefixes.some(p => key.startsWith(p)) &&
+      !skipExact.includes(key) &&
+      !isProtectedKey(key)
+    )
 
-    for (const key of keysResult.keys) {
-      if (skipPrefixes.some(p => key.startsWith(p))) continue
-      if (skipExact.includes(key)) continue
-      if (key.startsWith('CapacitorStorage')) continue
-
+    await Promise.all(keysToSync.map(async (key) => {
       const { value } = await Preferences.get({ key })
       if (value !== null) {
         try { localStorage.setItem(key, value) } catch (e) { /* quota */ }
       }
-    }
+    }))
 
-    // Purge oversized wallpaper
     const cw = localStorage.getItem('custom_wallpaper')
     if (cw && cw.length > 3000000) {
       localStorage.removeItem('custom_wallpaper')
@@ -95,4 +101,12 @@ async function deferBackgroundSync(_allKeys) {
   }
 }
 
-initApp()
+setupStorageBridge()
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>,
+)
+
+hydrateAsyncState()

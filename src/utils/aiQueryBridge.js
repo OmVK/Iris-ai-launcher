@@ -14,6 +14,7 @@ import {
 } from './modelResolver'
 import { getAIConfig } from '../components/LauncherPlugin'
 import { executeDeviceAgentIntent } from './aiAgentTools'
+import { shouldUseToolAgent, runGeminiToolAgent, runGroqToolAgent } from './irisToolAgent'
 import {
   buildMemoryPromptBlock,
   getRollingConversationHistory,
@@ -215,6 +216,41 @@ ${searchContext ? `\n${searchContext}` : ''}`
 
   if (chain.length === 0) {
     throw new Error('Please configure your Gemini, Groq, or NVIDIA API key in Settings > IRIS Home & AI Assistant.')
+  }
+
+  // NEXT-GEN: Native LLM Function-Calling ReAct OS Agent (Plan -> Tool Call -> Observe -> Answer)
+  if (shouldUseToolAgent(prompt)) {
+    try {
+      const topBackend = chain[0]
+      let agentReply = null
+      if (topBackend === 'GEMINI' && geminiKey) {
+        const gModel = sanitizeGeminiModelId(useAIStore.getState().geminiModel || localStorage.getItem('gemini_model') || 'gemini-2.5-flash')
+        agentReply = await runGeminiToolAgent({
+          apiKey: geminiKey.trim(),
+          model: gModel,
+          systemPrompt: voiceSystemPrompt,
+          userPrompt: prompt,
+          executeDeviceIntentFn: executeDeviceAgentIntent,
+        })
+      } else if (topBackend === 'GROQ' && groqKey) {
+        const qModel = await resolveWorkingGroqModel(groqKey.trim())
+        agentReply = await runGroqToolAgent({
+          apiKey: groqKey.trim(),
+          model: qModel,
+          systemPrompt: voiceSystemPrompt,
+          userPrompt: prompt,
+          executeDeviceIntentFn: executeDeviceAgentIntent,
+        })
+      }
+      if (agentReply) {
+        const cleanReply = stripMemoryTags(agentReply)
+        if (onChunk) onChunk(cleanReply)
+        if (!isPrivateSession) appendConversationTurn(prompt, cleanReply)
+        return cleanReply
+      }
+    } catch {
+      // Fall through seamlessly to standard SSE pipeline
+    }
   }
 
   let lastError = null

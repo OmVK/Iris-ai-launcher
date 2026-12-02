@@ -111,8 +111,12 @@ public class MainActivity extends BridgeActivity {
             });
         }
         
-        // Enable display cutout mode to draw behind notch (API 28+)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+        // Enable display cutout mode to draw behind notch (API 30+: ALWAYS for Android 15/16 edge-to-edge)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            getWindow().setAttributes(lp);
+        } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
@@ -200,6 +204,10 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void restartKeepAliveService() {
+        // Android 14/15/16 (API 34+): never start FGS from background lifecycle callbacks
+        if (Build.VERSION.SDK_INT >= 34 && !isIrisHomeResumed) {
+            return;
+        }
         try {
             Intent keepAlive = new Intent(this, IrisKeepAliveService.class);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -214,7 +222,9 @@ public class MainActivity extends BridgeActivity {
 
     private void enforceHighRefreshRate() {
         try {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            boolean batterySaver = pm != null && pm.isPowerSaveMode();
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M && !batterySaver) {
                 WindowManager.LayoutParams lpRefresh = getWindow().getAttributes();
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
                     android.view.Display display = getDisplay();
