@@ -1,11 +1,40 @@
 import { useState, useEffect, useRef } from 'react'
 import { STOCK_DB } from '../data/stockData'
+import { fetchNativeJson, isNative } from '../components/LauncherPlugin'
 
 const DEFAULT_TICKER = { name: 'Unknown', price: 0, change: 0, pe: 0, cap: '0', volume: '0', history: [], candles: [] }
+const STOCK_CACHE_KEY = 'iris_stock_cache_v1'
+const STOCK_CACHE_TTL_MS = 5 * 60 * 1000
+
+function readCachedTicker(ticker) {
+  try {
+    const raw = localStorage.getItem(STOCK_CACHE_KEY)
+    if (!raw) return null
+    const map = JSON.parse(raw)
+    const entry = map?.[ticker]
+    if (entry && entry.ts && Date.now() - entry.ts < STOCK_CACHE_TTL_MS && entry.data) {
+      return entry.data
+    }
+  } catch {}
+  return null
+}
+
+function writeCachedTicker(ticker, data) {
+  try {
+    const raw = localStorage.getItem(STOCK_CACHE_KEY)
+    const map = raw ? JSON.parse(raw) : {}
+    map[ticker] = { ts: Date.now(), data }
+    const keys = Object.keys(map)
+    if (keys.length > 20) {
+      delete map[keys[0]]
+    }
+    localStorage.setItem(STOCK_CACHE_KEY, JSON.stringify(map))
+  } catch {}
+}
 
 export default function useStockData({ ticker1, ticker2 }) {
-  const [liveData1, setLiveData1] = useState(STOCK_DB['BTC'] || DEFAULT_TICKER)
-  const [liveData2, setLiveData2] = useState(STOCK_DB['SOL'] || DEFAULT_TICKER)
+  const [liveData1, setLiveData1] = useState(() => readCachedTicker(ticker1) || STOCK_DB[ticker1] || STOCK_DB['BTC'] || DEFAULT_TICKER)
+  const [liveData2, setLiveData2] = useState(() => readCachedTicker(ticker2) || STOCK_DB[ticker2] || STOCK_DB['SOL'] || DEFAULT_TICKER)
   const [isLoading, setIsLoading] = useState(false)
   const mountedRef = useRef(true)
   const abortRef = useRef(null)
@@ -18,6 +47,14 @@ export default function useStockData({ ticker1, ticker2 }) {
   }, [])
 
   const fetchLiveTicker = async (ticker, isPrimary, signal) => {
+    const cached = readCachedTicker(ticker)
+    if (cached) {
+      if (mountedRef.current) {
+        if (isPrimary) setLiveData1(cached)
+        else setLiveData2(cached)
+      }
+      return
+    }
     const isCrypto = ['BTC', 'ETH', 'SOL', 'DOGE', 'XRP', 'ADA'].includes(ticker)
     const baseMeta = STOCK_DB[ticker] || DEFAULT_TICKER
 
@@ -51,27 +88,32 @@ export default function useStockData({ ticker1, ticker2 }) {
           candles: candleHistory
         }
 
+        writeCachedTicker(ticker, finalObj)
         if (mountedRef.current) {
           if (isPrimary) setLiveData1(finalObj)
           else setLiveData2(finalObj)
         }
       } else {
-        const yfUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=15d`
+        const yfUrls = [
+          `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=15d`,
+          `https://query2.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=15d`,
+        ]
         let parsed = null
-        try {
-          const directRes = await fetch(yfUrl, { signal, headers: { 'Accept': 'application/json' } })
-          if (directRes.ok) {
-            parsed = await directRes.json()
+        if (isNative) {
+          for (const url of yfUrls) {
+            parsed = await fetchNativeJson(url)
+            if (parsed?.chart?.result?.[0]) break
           }
-        } catch (_) {}
-
+        }
         if (!parsed || !parsed.chart?.result?.[0]) {
-          try {
-            const proxyRes = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(yfUrl)}`, { signal })
-            const proxyJson = await proxyRes.json()
-            parsed = JSON.parse(proxyJson.contents)
-          } catch (_) {
-            parsed = null
+          for (const url of yfUrls) {
+            try {
+              const directRes = await fetch(url, { signal, headers: { Accept: 'application/json' } })
+              if (directRes.ok) {
+                parsed = await directRes.json()
+                if (parsed?.chart?.result?.[0]) break
+              }
+            } catch {}
           }
         }
 
@@ -107,6 +149,7 @@ export default function useStockData({ ticker1, ticker2 }) {
           candles: candleHistory
         }
 
+        writeCachedTicker(ticker, finalObj)
         if (mountedRef.current) {
           if (isPrimary) setLiveData1(finalObj)
           else setLiveData2(finalObj)

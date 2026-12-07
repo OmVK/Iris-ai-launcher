@@ -1,17 +1,23 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import PowerSaveManager from '../utils/PowerSaveManager'
 
 export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home', isAppActive = true }) {
   const canvasRef = useRef(null)
   const mouseRef = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 })
-  const activePageRef = useRef(activePage)
-  activePageRef.current = activePage
+  const [powerDisabled, setPowerDisabled] = useState(() => PowerSaveManager.shouldDisable('wallpaper'))
+
+  useEffect(() => {
+    return PowerSaveManager.subscribe(() => {
+      setPowerDisabled(PowerSaveManager.shouldDisable('wallpaper'))
+    })
+  }, [])
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    if (!isAppActive || mode === 'NONE') {
+    if (!isAppActive || mode === 'NONE' || activePage !== 'home' || powerDisabled) {
       const ctx = canvas.getContext('2d')
-      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height)
+      if (ctx && activePage === 'home') ctx.clearRect(0, 0, canvas.width, canvas.height)
       return
     }
     const ctx = canvas.getContext('2d')
@@ -23,7 +29,8 @@ export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home
 
     // Handle Resize
     const resizeCanvas = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      const maxDpr = PowerSaveManager.getFeature('maxCanvasDpr') || 1.5
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr)
       canvas.width = getW() * dpr
       canvas.height = getH() * dpr
       canvas.style.width = getW() + 'px'
@@ -98,14 +105,10 @@ export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home
       const now = performance.now()
       const elapsed = now - lastTime
 
-      // Determine target FPS dynamically:
-      // When on Home screen, run at full refresh speed (e.g. 60-120fps, targetInterval = 0)
-      // When on settings, drawer, assistant, widgets, throttle background rendering to 24fps
-      const currentActivePage = activePageRef.current
-      const targetFps = currentActivePage === 'home' ? 60 : 24
+      const targetFps = Math.max(15, PowerSaveManager.getFeature('wallpaperFps') || 60)
       const targetInterval = 1000 / targetFps
 
-      if (currentActivePage !== 'home' && elapsed < targetInterval) {
+      if (targetFps < 60 && elapsed < targetInterval) {
         return
       }
 
@@ -268,7 +271,7 @@ export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home
       window.removeEventListener('touchmove', handleTouchMove)
       window.removeEventListener('deviceorientation', handleOrientation)
     }
-  }, [mode, isAppActive])
+  }, [mode, isAppActive, activePage, powerDisabled])
 
   return (
     <canvas 
@@ -276,7 +279,7 @@ export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home
       className="absolute inset-0 pointer-events-none transition-opacity duration-500" 
       style={{ 
         zIndex: 0,
-        opacity: mode === 'NONE' ? 0 : 0.65 
+        opacity: mode === 'NONE' || powerDisabled || activePage !== 'home' ? 0 : 0.65 
       }} 
     />
   )

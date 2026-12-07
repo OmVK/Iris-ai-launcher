@@ -2814,7 +2814,7 @@ public class LauncherPlugin extends Plugin {
         ret.put("personaMode", prefs.getString(IrisFloatingCopilot.KEY_PERSONA_MODE, "AUTO"));
         ret.put("userBio", prefs.getString(IrisFloatingCopilot.KEY_USER_BIO, ""));
         ret.put("clipboardTrigger", prefs.getBoolean(IrisFloatingCopilot.KEY_CLIPBOARD_TRIGGER, true));
-        ret.put("autoChatSuggest", prefs.getBoolean(IrisFloatingCopilot.KEY_AUTO_CHAT_SUGGEST, true));
+        ret.put("copilotStyle", prefs.getString(IrisFloatingCopilot.KEY_COPILOT_STYLE, "KEYBOARD_BAR"));
         ret.put("serviceRunning", IrisAccessibilityService.getInstance() != null);
         call.resolve(ret);
     }
@@ -2835,18 +2835,104 @@ public class LauncherPlugin extends Plugin {
         if (call.hasOption("personaMode")) editor.putString(IrisFloatingCopilot.KEY_PERSONA_MODE, call.getString("personaMode", "AUTO"));
         if (call.hasOption("userBio")) editor.putString(IrisFloatingCopilot.KEY_USER_BIO, call.getString("userBio", ""));
         if (call.hasOption("clipboardTrigger")) editor.putBoolean(IrisFloatingCopilot.KEY_CLIPBOARD_TRIGGER, call.getBoolean("clipboardTrigger", true));
-        if (call.hasOption("autoChatSuggest")) editor.putBoolean(IrisFloatingCopilot.KEY_AUTO_CHAT_SUGGEST, call.getBoolean("autoChatSuggest", true));
+        if (call.hasOption("copilotStyle")) editor.putString(IrisFloatingCopilot.KEY_COPILOT_STYLE, call.getString("copilotStyle", "KEYBOARD_BAR"));
         editor.apply();
 
+        IrisAccessibilityService svc = IrisAccessibilityService.getInstance();
         IrisFloatingCopilot copilot = IrisFloatingCopilot.getInstance();
+        if (copilot == null && svc != null) {
+            try {
+                IrisFloatingCopilot.initialize(svc);
+                copilot = IrisFloatingCopilot.getInstance();
+            } catch (Exception ignored) {}
+        }
         if (copilot != null) {
             copilot.reloadSettings();
+            if (call.hasOption("copilotStyle")) {
+                copilot.previewSelectedTrigger();
+            }
         }
 
         JSObject ret = new JSObject();
         ret.put("success", true);
-        ret.put("serviceRunning", IrisAccessibilityService.getInstance() != null);
+        ret.put("serviceRunning", svc != null);
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void previewCopilotTrigger(PluginCall call) {
+        IrisAccessibilityService svc = IrisAccessibilityService.getInstance();
+        IrisFloatingCopilot copilot = IrisFloatingCopilot.getInstance();
+        if (copilot == null && svc != null) {
+            try {
+                IrisFloatingCopilot.initialize(svc);
+                copilot = IrisFloatingCopilot.getInstance();
+            } catch (Exception ignored) {}
+        }
+        if (copilot != null) {
+            copilot.previewSelectedTrigger();
+        }
+        JSObject ret = new JSObject();
+        ret.put("success", copilot != null);
+        ret.put("serviceRunning", svc != null);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void fetchUrlJson(PluginCall call) {
+        final String rawUrl = call.getString("url", "");
+        if (rawUrl == null || !rawUrl.startsWith("https://")) {
+            call.reject("Only HTTPS URLs are permitted");
+            return;
+        }
+        try {
+            java.net.URI uri = new java.net.URI(rawUrl);
+            String host = uri.getHost() != null ? uri.getHost().toLowerCase(java.util.Locale.ROOT) : "";
+            boolean allowed = host.endsWith("finance.yahoo.com")
+                    || host.equals("api.binance.com")
+                    || host.equals("api.open-meteo.com");
+            if (!allowed) {
+                call.reject("Host not in native feed allowlist: " + host);
+                return;
+            }
+        } catch (Exception e) {
+            call.reject("Invalid URL");
+            return;
+        }
+
+        new Thread(() -> {
+            java.net.HttpURLConnection conn = null;
+            try {
+                java.net.URL url = new java.net.URL(rawUrl);
+                conn = (java.net.HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setRequestProperty("Accept", "application/json");
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36");
+                conn.setConnectTimeout(7000);
+                conn.setReadTimeout(7000);
+                int status = conn.getResponseCode();
+                java.io.InputStream is = status >= 200 && status < 300 ? conn.getInputStream() : conn.getErrorStream();
+                StringBuilder sb = new StringBuilder();
+                if (is != null) {
+                    try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(is, java.nio.charset.StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = br.readLine()) != null) {
+                            sb.append(line);
+                        }
+                    }
+                }
+                JSObject ret = new JSObject();
+                ret.put("status", status);
+                ret.put("body", sb.toString());
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Native fetch failed: " + e.getMessage());
+            } finally {
+                if (conn != null) {
+                    try { conn.disconnect(); } catch (Exception ignored) {}
+                }
+            }
+        }).start();
     }
 
     @PluginMethod

@@ -1,15 +1,29 @@
-# Capacitor bridge
+# Capacitor bridge & third-party plugins
 -keep class com.getcapacitor.** { *; }
+-keep class com.capgo.** { *; }
+-keep class ee.forgr.** { *; }
 -keep class com.stitch.iris.launcher.** { *; }
 -keep class com.stitch.iris.launcher.MainActivity { *; }
 -keep class com.stitch.iris.launcher.LauncherPlugin { *; }
 
 # Keep plugin method annotations for Capacitor reflection
 -keepclassmembers class * {
+    @com.getcapacitor.PluginMethod <methods>;
+}
+-keepclassmembers class * {
+    @com.getcapacitor.annotation.PluginMethod <methods>;
+}
+-keepclassmembers class * {
     @com.getcapacitor.annotation.CapacitorPlugin <methods>;
 }
 -keepclassmembers class * {
     @com.getcapacitor.annotation.CapacitorCallback <methods>;
+}
+-keepclassmembers class * {
+    @com.getcapacitor.annotation.ActivityCallback <methods>;
+}
+-keepclassmembers class * {
+    @com.getcapacitor.annotation.PermissionCallback <methods>;
 }
 
 # AndroidX
@@ -32,7 +46,10 @@
 -keep class com.google.mlkit.genai.** { *; }
 -keep class com.google.firebase.ai.** { *; }
 -keep class com.google.android.gms.internal.mlkit_vision_common.** { *; }
+-dontwarn com.google.mlkit.**
+-dontwarn com.google.firebase.**
+-dontwarn com.google.errorprone.annotations.**
 
-# Preserve line numbers for crash reports
--keepattributes SourceFile,LineNumberTable
+# Preserve runtime annotations and line numbers for reflection + crash reports
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

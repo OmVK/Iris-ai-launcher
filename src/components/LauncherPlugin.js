@@ -1410,6 +1410,28 @@ export async function updateCopilotSettings(options) {
   }
 }
 
+export async function previewCopilotTrigger() {
+  if (!isNative) return { success: true }
+  try {
+    return await NativeLauncher.previewCopilotTrigger()
+  } catch (e) {
+    return { success: false }
+  }
+}
+
+export async function fetchNativeJson(url) {
+  if (!isNative) return null
+  try {
+    const res = await NativeLauncher.fetchUrlJson({ url })
+    if (res && res.status >= 200 && res.status < 300 && res.body) {
+      return JSON.parse(res.body)
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 export async function consumeCopilotSavedItems() {
   if (!isNative) return { tasks: [], notes: [] }
   try {

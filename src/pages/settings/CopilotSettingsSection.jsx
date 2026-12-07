@@ -1,12 +1,12 @@
 import { useState, useEffect } from 'react'
 import SettingsSection from './SettingsSection'
 import { SettingToggle, SettingSlider, SettingOptionGrid } from './SettingControls'
-import { getCopilotSettings, updateCopilotSettings, openSystemSettings } from '../../components/LauncherPlugin'
+import { getCopilotSettings, updateCopilotSettings, previewCopilotTrigger, openSystemSettings } from '../../components/LauncherPlugin'
 
 const PERSONA_MODE_OPTIONS = [
-  { id: 'AUTO', label: '⚡ AUTO SMART' },
-  { id: 'INTERVIEW', label: '🎯 INTERVIEW' },
-  { id: 'STUDENT', label: '🎓 STUDENT' },
+  { id: 'AUTO', label: 'AUTO SMART' },
+  { id: 'INTERVIEW', label: 'INTERVIEW' },
+  { id: 'STUDENT', label: 'STUDENT' },
 ]
 
 const TIMEOUT_OPTIONS = [
@@ -49,7 +49,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
     personaMode: 'AUTO',
     userBio: '',
     clipboardTrigger: true,
-    autoChatSuggest: true,
+    copilotStyle: 'KEYBOARD_BAR',
     serviceRunning: true,
   })
   const [bioSaved, setBioSaved] = useState(false)
@@ -93,13 +93,43 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
           onChange={(v) => applySetting({ enabled: v })}
         />
 
-        <SettingToggle
-          label="Auto Chat Suggestion Box"
-          sublabel="AUTO_SIDE_REPLIES_IN_OPEN_CHATS"
-          icon="quickreply"
-          value={settings.autoChatSuggest !== false}
-          onChange={(v) => applySetting({ autoChatSuggest: v })}
-        />
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <div className="text-[9px] text-primary-fixed/80 uppercase tracking-widest">Copilot Trigger Style</div>
+            <button
+              type="button"
+              onClick={() => previewCopilotTrigger()}
+              className="px-2 py-0.5 rounded bg-primary-fixed/15 border border-primary-fixed/40 text-primary-fixed text-[8px] font-bold uppercase tracking-wider active:scale-95"
+            >
+              Preview Live
+            </button>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { id: 'KEYBOARD_BAR', label: 'Keyboard Bar', desc: 'Docked strip' },
+              { id: 'MINI_ORB', label: 'Mini Bubble', desc: 'Corner orb' },
+              { id: 'EDGE_HANDLE', label: 'Slim Edge', desc: 'Thin handle' },
+            ].map((opt) => {
+              const current = settings.copilotStyle === 'SIDE_PILL' ? 'EDGE_HANDLE' : (settings.copilotStyle || 'KEYBOARD_BAR')
+              const active = current === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => applySetting({ copilotStyle: opt.id })}
+                  className={`p-2 rounded-lg border text-left transition-all ${
+                    active
+                      ? 'bg-primary-fixed/20 border-primary-fixed text-primary-fixed shadow-[0_0_10px_rgba(var(--primary-rgb),0.2)]'
+                      : 'bg-white/5 border-white/10 text-white/60 hover:text-white'
+                  }`}
+                >
+                  <div className="text-[10px] font-bold">{opt.label}</div>
+                  <div className="text-[8px] opacity-70">{opt.desc}</div>
+                </button>
+              )
+            })}
+          </div>
+        </div>
 
         {!settings.serviceRunning && settings.enabled && (
           <div className="p-2.5 rounded-lg bg-amber-500/15 border border-amber-400/30 flex items-center justify-between gap-2">
@@ -125,7 +155,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
             columns={3}
           />
           <p className="text-[7px] text-on-surface-variant/45">
-            🎯 INTERVIEW docks near top camera with Teleprompter &amp; STAR answers; 🎓 STUDENT enables MCQ Solver, Flashcards &amp; Vision Scan. (Tap the mode badge in the Copilot header to switch live!)
+            INTERVIEW docks near top camera with Teleprompter &amp; STAR answers; STUDENT enables Problem Solver, Flashcards &amp; Vision Scan. Tap the mode badge in the Copilot header to switch live.
           </p>
         </div>
 

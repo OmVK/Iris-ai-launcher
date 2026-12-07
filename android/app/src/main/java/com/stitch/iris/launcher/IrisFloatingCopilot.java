@@ -98,7 +98,7 @@ public class IrisFloatingCopilot {
     public static final String KEY_PERSONA_MODE = "copilot_persona_mode";
     public static final String KEY_USER_BIO = "copilot_user_bio";
     public static final String KEY_CLIPBOARD_TRIGGER = "copilot_clipboard_trigger";
-    public static final String KEY_AUTO_CHAT_SUGGEST = "copilot_auto_chat_suggest";
+    public static final String KEY_COPILOT_STYLE = "copilot_display_style";
     private static final String KEY_BACKEND = "copilot_backend";
     private static final String KEY_API_KEY = "copilot_api_key";
     private static final String KEY_GEMINI_KEY = "copilot_gemini_key";
@@ -144,36 +144,47 @@ public class IrisFloatingCopilot {
     private String userStyle = "NATURAL";
     private String personaMode = "AUTO";
     private String userBio = "";
-    private boolean clipboardTrigger = true;
-    private boolean autoChatSuggest = true;
-    private boolean interviewListenTrigger = false;
+    private static final android.graphics.Typeface TYPEFACE_REGULAR =
+            android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL);
+    private static final android.graphics.Typeface TYPEFACE_MEDIUM =
+            android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);
 
-    // Auto Side Chat Suggestion Box state
-    private LinearLayout autoSuggestView;
-    private LinearLayout autoSuggestExpandedWrap;
-    private LinearLayout autoSuggestList;
-    private LinearLayout autoSuggestActionsRow;
-    private LinearLayout autoSuggestVibeRow;
-    private TextView autoSuggestHeaderLabel;
-    private TextView autoSuggestPeekTab;
-    private TextView autoSuggestTuckBtn;
-    private final Map<String, TextView> autoSuggestVibeBtns = new LinkedHashMap<>();
-    private String autoSuggestVibe = "AUTO"; // AUTO, CHILL, PRO, WITTY
-    private boolean isAutoSuggestCollapsed = false;
-    private GradientDrawable autoSuggestBg;
-    private WindowManager.LayoutParams autoSuggestParams;
-    private boolean isAutoSuggestAttached = false;
-    private boolean isAutoSuggestEvalScheduled = false;
-    private boolean isAutoSuggestInFlight = false;
-    private int autoSuggestNoInputCount = 0;
-    private long lastAutoSuggestEvalMs = 0L;
-    private String lastAutoSuggestKey = "";
-    private String dismissedAutoSuggestKey = "";
-    private final List<String> cachedAutoSuggestReplies = new ArrayList<>();
-    private final java.util.concurrent.atomic.AtomicInteger autoSuggestSeq = new java.util.concurrent.atomic.AtomicInteger(0);
-    private final Runnable autoSuggestCheckRunnable = () -> {
-        isAutoSuggestEvalScheduled = false;
-        evaluateAutoChatSuggestion();
+    private boolean clipboardTrigger = true;
+    private String copilotStyle = "KEYBOARD_BAR"; // KEYBOARD_BAR, MINI_ORB, EDGE_HANDLE
+    private boolean interviewListenTrigger = false;
+    private int lastKnownImeTopPx = 0;
+
+    // Trigger & Keyboard-Docked Obsidian AI Bar state
+    private FrameLayout pillInnerVisual;
+    private android.widget.ImageView pillSparkleIcon;
+    private View pillEdgeCoreBar;
+    private volatile long previewOverrideUntilMs = 0L;
+    private final Runnable endPreviewRunnable = this::endPreview;
+    private LinearLayout kbBarView;
+    private LinearLayout kbBarChipsRow;
+    private TextView kbBarVibeBtn;
+    private WindowManager.LayoutParams kbBarParams;
+    private boolean isKbBarAttached = false;
+    private boolean isKbBarEvalScheduled = false;
+    private boolean isKbBarInFlight = false;
+    private long lastKbBarEvalMs = 0L;
+    private String lastKbBarKey = "";
+    private String kbBarVibe = "AUTO";
+    private long lastUserTypingKeystrokeMs = 0L;
+    private final List<String> cachedKbBarReplies = new ArrayList<>();
+    private final java.util.Map<String, List<String>> kbBarLruCache = new java.util.LinkedHashMap<String, List<String>>(28, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, List<String>> eldest) {
+            return size() > 24;
+        }
+    };
+    private String pendingAuroraUtteranceText = null;
+    private String pendingAuroraUtteranceId = null;
+    private final Runnable idleTtsShutdownRunnable = this::shutdownIdleAuroraTts;
+    private final java.util.concurrent.atomic.AtomicInteger kbBarSeq = new java.util.concurrent.atomic.AtomicInteger(0);
+    private final Runnable kbBarCheckRunnable = () -> {
+        isKbBarEvalScheduled = false;
+        evaluateKeyboardBarContent();
     };
 
     private boolean isPillAttached = false;
@@ -382,14 +393,52 @@ public class IrisFloatingCopilot {
 
         loadSettingsFromPrefs();
         createPillView();
-        createCardView();
-        createAutoSuggestView();
-        createAuroraOverlayView();
-        initAuroraTts();
+        createKeyboardBarView();
+        // Lazy-deferred until first use to save ~20 MB background RAM & avoid binding TTS at boot:
+        // createCardView(), createAuroraOverlayView(), and initAuroraTts() run on demand.
         updateVisualStyles();
         registerClipboardTrigger();
         registerLockStateReceiver();
         updateWristShakeSensorState();
+    }
+
+    private void ensureCardViewCreated() {
+        if (cardView == null) {
+            createCardView();
+            updateVisualStyles();
+        }
+    }
+
+    private void ensureAuroraOverlayCreated() {
+        if (auroraOverlayRoot == null) {
+            createAuroraOverlayView();
+        }
+    }
+
+    private void shutdownIdleAuroraTts() {
+        if (!isAuroraAttached && auroraTts != null) {
+            try {
+                auroraTts.stop();
+                auroraTts.shutdown();
+            } catch (Exception ignored) {}
+            auroraTts = null;
+            isAuroraTtsReady = false;
+        }
+    }
+
+    private void ensureAuroraTtsInitialized() {
+        mainHandler.removeCallbacks(idleTtsShutdownRunnable);
+        if (auroraTts == null) {
+            initAuroraTts();
+        }
+    }
+
+    public boolean hasActiveOverlayOrRecentInput() {
+        if (!isEnabled) return false;
+        if (isPillAttached || isKbBarAttached || isCardAttached || isAuroraAttached) return true;
+        if (!onlyWhenTyping && !"KEYBOARD_BAR".equalsIgnoreCase(copilotStyle)) return true;
+        long now = System.currentTimeMillis();
+        return (now - lastEditableSignalMs < 3500L) || (now - lastImeEventSignalMs < 2000L);
     }
 
     private void registerLockStateReceiver() {
@@ -403,7 +452,8 @@ public class IrisFloatingCopilot {
                         isDeviceLocked = true;
                         mainHandler.post(() -> {
                             hideAuroraScreenOverlay();
-                            hideAutoSuggestBox();
+                            hideInlineNotifBanner();
+                            hideKeyboardBar();
                             hideCard();
                             hidePill();
                             unregisterWristShakeSensor();
@@ -446,43 +496,19 @@ public class IrisFloatingCopilot {
 
     private boolean isBlockedNonCopilotApp(String pkg) {
         if (pkg == null || pkg.isEmpty()) return true;
-        if (pkg.equals(service.getPackageName())) return true;
+        if (pkg.equals(service.getPackageName())) {
+            return System.currentTimeMillis() >= previewOverrideUntilMs;
+        }
         String lower = pkg.toLowerCase();
-        // Launchers & System Utilities
+        // Home Launchers, SystemUI & Pure Non-Text Hardware Utilities
         if (lower.contains("launcher") || lower.contains("miui.home") || lower.contains("systemui")
-                || lower.contains("settings") || lower.contains("vending") || lower.contains("galaxyapps")
-                || lower.contains("camera") || lower.contains("gallery") || lower.contains("photos")
-                || lower.contains("deskclock") || lower.contains(".clock") || lower.contains("calculator")
-                || lower.contains("dialer") || lower.contains("incallui") || lower.contains("contacts")
-                || lower.contains("myfiles") || lower.contains("filemanager") || lower.contains("weather")
-                || lower.contains("authenticator")) {
+                || lower.contains("camera") || lower.contains("deskclock") || lower.contains(".clock")
+                || lower.contains("calculator") || lower.contains("incallui")
+                || lower.contains("authenticator") || lower.contains("bitwarden")
+                || lower.contains("1password") || lower.contains("dashlane") || lower.contains("keepass")) {
             return true;
         }
-        // Video, Music & Media Streaming Apps
-        if (lower.contains("youtube") || lower.contains("spotify") || lower.contains("netflix")
-                || lower.contains("avod") || lower.contains("primevideo") || lower.contains("hotstar")
-                || lower.contains("jiocinema") || lower.contains("jiobeats") || lower.contains("jiosaavn")
-                || lower.contains("gaana") || lower.contains("wynk") || lower.contains("soundcloud")
-                || lower.contains("apple.android.music") || lower.contains("shazam") || lower.contains("vlc")
-                || lower.contains("videoplayer") || lower.contains("mxtech") || lower.contains("plex")
-                || lower.contains("twitch") || lower.contains("tiktok") || lower.contains("musically")) {
-            return true;
-        }
-        // Shopping, E-Commerce, Food Delivery, Ride & Travel Apps
-        if (lower.contains("amazon.mshop") || lower.contains("in.amazon") || lower.contains("windowshop")
-                || lower.contains("flipkart") || lower.contains("myntra") || lower.contains("meesho")
-                || lower.contains("ajio") || lower.contains("nykaa") || lower.contains("tatacliq")
-                || lower.contains("ebay") || lower.contains("alibaba") || lower.contains("aliexpress")
-                || lower.contains("shein") || lower.contains("temu") || lower.contains("swiggy")
-                || lower.contains("zomato") || lower.contains("blinkit") || lower.contains("grofers")
-                || lower.contains("zepto") || lower.contains("bigbasket") || lower.contains("dunzo")
-                || lower.contains("ubercab") || lower.contains("olacabs") || lower.contains("rapido")
-                || lower.contains("makemytrip") || lower.contains("goibibo") || lower.contains("irctc")
-                || lower.contains("booking") || lower.contains("airbnb") || lower.contains("apps.maps")
-                || lower.contains("waze")) {
-            return true;
-        }
-        // Banking, UPI & Payment Apps
+        // Banking, UPI & Payment Apps (strict security boundary)
         if (lower.contains("paisa.user") || lower.contains("phonepe") || lower.contains("paytm")
                 || lower.contains("bharatpe") || lower.contains("cred") || lower.contains("freecharge")
                 || lower.contains("mobikwik") || lower.contains("paypal") || lower.contains("binance")
@@ -541,7 +567,8 @@ public class IrisFloatingCopilot {
         this.personaMode = prefs.getString(KEY_PERSONA_MODE, "AUTO");
         this.userBio = prefs.getString(KEY_USER_BIO, "");
         this.clipboardTrigger = prefs.getBoolean(KEY_CLIPBOARD_TRIGGER, true);
-        this.autoChatSuggest = prefs.getBoolean(KEY_AUTO_CHAT_SUGGEST, true);
+        String rawStyle = prefs.getString(KEY_COPILOT_STYLE, "KEYBOARD_BAR");
+        this.copilotStyle = "SIDE_PILL".equalsIgnoreCase(rawStyle) ? "EDGE_HANDLE" : rawStyle;
         this.activationMode = prefs.getString(KEY_ACTIVATION_MODE, "SYSTEM_ASSIST");
         this.shakeSensitivity = prefs.getString(KEY_SHAKE_SENSITIVITY, "NORMAL");
     }
@@ -635,64 +662,138 @@ public class IrisFloatingCopilot {
             updateVisualStyles();
             if (!isEnabled) {
                 hidePill();
+                hideKeyboardBar();
                 hideCard();
-                hideAutoSuggestBox();
+                hideInlineNotifBanner();
             } else {
-                if (!autoChatSuggest) hideAutoSuggestBox();
+                if ("KEYBOARD_BAR".equalsIgnoreCase(copilotStyle)) hidePill();
+                else hideKeyboardBar();
                 syncKeyboardState(null, false);
             }
         });
     }
 
+    private void endPreview() {
+        previewOverrideUntilMs = 0L;
+        if (service != null && service.getPackageName().equals(this.currentPackage)) {
+            hideKeyboardBar();
+            hidePill();
+        }
+    }
+
+    public void previewSelectedTrigger() {
+        mainHandler.post(() -> {
+            loadSettingsFromPrefs();
+            updateVisualStyles();
+            if (!isEnabled) {
+                Toast.makeText(service, "Enable Floating Copilot first", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (this.currentPackage == null || this.currentPackage.isEmpty()) {
+                this.currentPackage = service.getPackageName();
+            }
+            previewOverrideUntilMs = System.currentTimeMillis() + 6500L;
+            mainHandler.removeCallbacks(endPreviewRunnable);
+            mainHandler.postDelayed(endPreviewRunnable, 6500L);
+
+            DisplayMetrics dm = service.getResources().getDisplayMetrics();
+            int screenH = dm.heightPixels > 0 ? dm.heightPixels : 2340;
+            if ("KEYBOARD_BAR".equalsIgnoreCase(copilotStyle)) {
+                hidePill();
+                if (kbBarParams != null) {
+                    kbBarParams.y = Math.max(dpToPx(120), screenH - dpToPx(340));
+                    if (kbBarView != null && kbBarView.getParent() != null) {
+                        try { windowManager.updateViewLayout(kbBarView, kbBarParams); } catch (Exception ignored) {}
+                    }
+                }
+                if (kbBarChipsRow != null && kbBarChipsRow.getChildCount() == 0) {
+                    renderKbBarReplies(java.util.Arrays.asList("Sounds good", "On my way", "Let me check"));
+                }
+                showKeyboardBar();
+            } else {
+                hideKeyboardBar();
+                if (pillParams != null) {
+                    pillParams.y = Math.max(dpToPx(140), screenH - dpToPx(380));
+                    if (pillView != null && pillView.getParent() != null) {
+                        try { windowManager.updateViewLayout(pillView, pillParams); } catch (Exception ignored) {}
+                    }
+                }
+                showPill();
+            }
+        });
+    }
+
     private int getPillWidthDp() {
-        if ("COMPACT".equalsIgnoreCase(pillSize)) return 46;
-        if ("LARGE".equalsIgnoreCase(pillSize)) return 64;
-        return 54;
+        if ("MINI_ORB".equalsIgnoreCase(copilotStyle)) return 46;
+        return 24; // Slim Edge Handle touch target (visual obsidian+cyan tab inside is 8dp wide)
     }
 
     private int getPillHeightDp() {
-        if ("COMPACT".equalsIgnoreCase(pillSize)) return 64;
-        if ("LARGE".equalsIgnoreCase(pillSize)) return 88;
-        return 76;
+        if ("MINI_ORB".equalsIgnoreCase(copilotStyle)) return 46;
+        if ("COMPACT".equalsIgnoreCase(pillSize)) return 48;
+        if ("LARGE".equalsIgnoreCase(pillSize)) return 70;
+        return 58;
     }
 
     private void applyEdgeTabCornerRadii(boolean isLeft) {
-        if (pillBgDrawable == null) return;
-        pillBgDrawable.setColor(Color.TRANSPARENT);
-        pillBgDrawable.setStroke(0, Color.TRANSPARENT);
+        GradientDrawable fresh = new GradientDrawable();
+        fresh.setShape(GradientDrawable.RECTANGLE);
+        if ("MINI_ORB".equalsIgnoreCase(copilotStyle)) {
+            fresh.setCornerRadius(dpToPx(21));
+            fresh.setColor(Color.parseColor("#F20D1017"));
+            fresh.setStroke(dpToPx(1.5f), Color.parseColor("#8800F2FF"));
+        } else {
+            float r = dpToPx(6);
+            fresh.setCornerRadii(isLeft
+                    ? new float[]{0, 0, r, r, r, r, 0, 0}
+                    : new float[]{r, r, 0, 0, 0, 0, r, r});
+            fresh.setColor(Color.parseColor("#EB0D1017"));
+            fresh.setStroke(dpToPx(1.5f), Color.parseColor("#AA00F2FF"));
+        }
+        pillBgDrawable = fresh;
+        if (pillInnerVisual != null) {
+            pillInnerVisual.setBackground(pillBgDrawable);
+            pillInnerVisual.invalidate();
+        }
     }
 
     private void updateVisualStyles() {
         boolean isLeft = "LEFT".equalsIgnoreCase(edgeSide);
-        if (pillBgDrawable != null) {
-            applyEdgeTabCornerRadii(isLeft);
-        }
-        int cardOpacity = Math.max(60, Math.min(95, pillOpacity + 28));
+        boolean isMiniOrb = "MINI_ORB".equalsIgnoreCase(copilotStyle);
+        applyEdgeTabCornerRadii(isLeft);
+        int cardOpacity = Math.max(88, Math.min(98, pillOpacity + 36));
         int cardAlpha = (int) (cardOpacity / 100.0f * 255);
         if (cardBgDrawable != null) {
-            cardBgDrawable.setColor(Color.argb(cardAlpha, 4, 8, 22));
-            cardBgDrawable.setStroke(dpToPx(0.8f), Color.parseColor("#24FFFFFF"));
+            cardBgDrawable.setColor(Color.argb(cardAlpha, 13, 16, 23));
+            cardBgDrawable.setStroke(dpToPx(1), Color.parseColor("#1FFFFFFF"));
+        }
+
+        if (pillInnerVisual != null) {
+            FrameLayout.LayoutParams vlp = new FrameLayout.LayoutParams(
+                    dpToPx(isMiniOrb ? 40 : 8),
+                    dpToPx(isMiniOrb ? 40 : getPillHeightDp() - 6),
+                    isMiniOrb ? Gravity.CENTER : (Gravity.CENTER_VERTICAL | (isLeft ? Gravity.START : Gravity.END))
+            );
+            pillInnerVisual.setLayoutParams(vlp);
+        }
+        if (pillSparkleIcon != null) {
+            pillSparkleIcon.setVisibility(isMiniOrb ? View.VISIBLE : View.GONE);
+        }
+        if (pillEdgeCoreBar != null) {
+            pillEdgeCoreBar.setVisibility(isMiniOrb ? View.GONE : View.VISIBLE);
         }
 
         if (pillParams != null) {
             pillParams.width = dpToPx(getPillWidthDp());
             pillParams.height = dpToPx(getPillHeightDp());
-            if (isLeft) {
-                pillParams.gravity = Gravity.TOP | Gravity.START;
-                pillParams.x = 0;
-            } else {
-                pillParams.gravity = Gravity.TOP | Gravity.END;
-                pillParams.x = 0;
-            }
-            if (isPillAttached && pillView != null) {
+            pillParams.gravity = Gravity.TOP | (isLeft ? Gravity.START : Gravity.END);
+            pillParams.x = isMiniOrb ? dpToPx(8) : 0;
+            if (pillView != null && pillView.getParent() != null) {
+                isPillAttached = true;
                 try {
                     windowManager.updateViewLayout(pillView, pillParams);
                 } catch (Exception ignored) {}
             }
-        }
-        if (pillIconText != null) {
-            pillIconText.setText(isLeft ? ">" : "<");
-            pillIconText.setTextSize(TypedValue.COMPLEX_UNIT_SP, "COMPACT".equalsIgnoreCase(pillSize) ? 24 : "LARGE".equalsIgnoreCase(pillSize) ? 34 : 28);
         }
     }
 
@@ -725,34 +826,37 @@ public class IrisFloatingCopilot {
     private final Runnable keyboardWatchRunnable = new Runnable() {
         @Override
         public void run() {
-            if (!isPillAttached && !isCardAttached && (System.currentTimeMillis() - lastEditableSignalMs > 2500L)) {
+            boolean anyOverlayUp = isPillAttached || isKbBarAttached || isCardAttached
+                    || (pillView != null && pillView.getParent() != null)
+                    || (kbBarView != null && kbBarView.getParent() != null);
+            if (!anyOverlayUp && (System.currentTimeMillis() - lastEditableSignalMs > 2500L)) {
                 return;
             }
             syncKeyboardState(null, false);
-            if (isPillAttached || (System.currentTimeMillis() - lastEditableSignalMs <= 2500L)) {
-                mainHandler.postDelayed(this, 320L);
+            if (isPillAttached || isKbBarAttached || (System.currentTimeMillis() - lastEditableSignalMs <= 2500L)) {
+                mainHandler.postDelayed(this, 700L);
             }
         }
     };
 
-    private final Runnable followup120Runnable = () -> syncKeyboardState(null, false);
-    private final Runnable followup280Runnable = () -> syncKeyboardState(null, false);
-    private final Runnable followup550Runnable = () -> syncKeyboardState(null, false);
-    private final Runnable followup950Runnable = () -> syncKeyboardState(null, false);
+    private final Runnable followup140Runnable = () -> syncKeyboardState(null, false);
+    private final Runnable followup450Runnable = () -> syncKeyboardState(null, false);
 
     private void scheduleFollowupSync() {
-        mainHandler.removeCallbacks(followup120Runnable);
-        mainHandler.removeCallbacks(followup280Runnable);
-        mainHandler.removeCallbacks(followup550Runnable);
-        mainHandler.removeCallbacks(followup950Runnable);
-        mainHandler.postDelayed(followup120Runnable, 120L);
-        mainHandler.postDelayed(followup280Runnable, 280L);
-        mainHandler.postDelayed(followup550Runnable, 550L);
-        mainHandler.postDelayed(followup950Runnable, 950L);
+        mainHandler.removeCallbacks(followup140Runnable);
+        mainHandler.removeCallbacks(followup450Runnable);
+        mainHandler.postDelayed(followup140Runnable, 140L);
+        mainHandler.postDelayed(followup450Runnable, 450L);
     }
 
     public void onAccessibilitySignal(int eventType, String evtPkg, boolean isEditableSignal) {
         long now = System.currentTimeMillis();
+        if (eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+            lastUserTypingKeystrokeMs = now;
+            if (isKbBarAttached && "KEYBOARD_BAR".equalsIgnoreCase(copilotStyle)) {
+                scheduleKeyboardBarEval();
+            }
+        }
         if (evtPkg != null && !evtPkg.isEmpty()) {
             if (isKeyboardIdentifier(evtPkg)) {
                 lastImeEventSignalMs = now;
@@ -777,11 +881,15 @@ public class IrisFloatingCopilot {
         mainHandler.post(() -> {
             if (!isEnabled || isScreenLocked(service)) {
                 hidePill();
+                hideKeyboardBar();
                 hideCard();
                 return;
             }
 
             long now = System.currentTimeMillis();
+            if (now < previewOverrideUntilMs && service.getPackageName().equals(currentPackage)) {
+                return;
+            }
             if (hasEditableFocusHint) {
                 lastEditableSignalMs = now;
             }
@@ -799,7 +907,6 @@ public class IrisFloatingCopilot {
             String detectedAppPkg = "";
             Rect imeBounds = new Rect();
             Rect primaryAppBounds = new Rect();
-            int appWindowCount = 0;
 
             if (hintPackage != null && !hintPackage.isEmpty()
                     && !isTransientSystemOrKeyboardPackage(hintPackage)
@@ -846,20 +953,18 @@ public class IrisFloatingCopilot {
                                 notificationShadeOpen = true;
                             } else if (type == AccessibilityWindowInfo.TYPE_APPLICATION
                                     && !isTransientSystemOrKeyboardPackage(wPkg)) {
-                                appWindowCount++;
                                 if (!wPkg.equals(service.getPackageName())) {
                                     if (detectedAppPkg.isEmpty() || w.isActive() || w.isFocused()) {
                                         detectedAppPkg = wPkg;
                                     }
-                                    if (primaryAppBounds.isEmpty() || w.isActive()) {
+                                    if (primaryAppBounds.isEmpty() || w.isActive() || w.isFocused()) {
                                         primaryAppBounds.set(wb);
                                     }
                                 } else if (detectedAppPkg.isEmpty() && MainActivity.isIrisHomeResumed && (w.isActive() || w.isFocused())) {
                                     detectedAppPkg = wPkg;
                                 }
                             }
-                        } else if (type == AccessibilityWindowInfo.TYPE_APPLICATION && wb.height() > dpToPx(200)) {
-                            appWindowCount++;
+                        } else if (type == AccessibilityWindowInfo.TYPE_APPLICATION && wb.height() > dpToPx(200) && (w.isActive() || w.isFocused())) {
                             if (primaryAppBounds.isEmpty()) {
                                 primaryAppBounds.set(wb);
                             }
@@ -868,8 +973,8 @@ public class IrisFloatingCopilot {
                 }
             } catch (Exception ignored) {}
 
-            // Sensor 3: Application window bottom compressed by adjustResize keyboard
-            if (!realImeWindowOpen && appWindowCount == 1 && !primaryAppBounds.isEmpty()) {
+            // Sensor 3: Active application window bottom compressed by adjustResize keyboard (works even with Samsung MultiWindow / Edge Panels)
+            if (!realImeWindowOpen && !primaryAppBounds.isEmpty()) {
                 int bottomGap = screenHeight - primaryAppBounds.bottom;
                 if (primaryAppBounds.top < dpToPx(140) && bottomGap > dpToPx(170) && bottomGap < (screenHeight * 2 / 3)) {
                     adjustedAppWindowForIme = true;
@@ -914,7 +1019,7 @@ public class IrisFloatingCopilot {
                             }
                         }
                         int editBottomGap = screenHeight - focusedEditBounds.bottom;
-                        if (focusedEditBounds.bottom > dpToPx(120) && editBottomGap > dpToPx(165)) {
+                        if (focusedEditBounds.bottom > dpToPx(120) && editBottomGap > dpToPx(165) && focusedEditBounds.top > (screenHeight / 3)) {
                             focusedEditableAboveIme = true;
                             if (imeBounds.isEmpty()) {
                                 imeBounds.set(0, focusedEditBounds.bottom + dpToPx(8), dm.widthPixels, screenHeight);
@@ -938,7 +1043,7 @@ public class IrisFloatingCopilot {
                 this.currentPackage = this.lastForegroundAppPackage;
             }
 
-            // Sensor 5: Detect transition when real IME window closes so pill hides immediately
+            // Sensor 5: Detect transition when real IME window closes so bar/pill hides immediately
             if (realImeWindowOpen) {
                 wasRealImeWindowOpen = true;
             } else if (wasRealImeWindowOpen) {
@@ -948,8 +1053,8 @@ public class IrisFloatingCopilot {
             }
 
             boolean recentEditableOrImeSignal =
-                    (hasFocusedEditableNode && (now - lastEditableSignalMs < 2200L))
-                    || (now - lastImeEventSignalMs < 1400L);
+                    (hasFocusedEditableNode && (now - lastEditableSignalMs < 3500L))
+                    || (now - lastImeEventSignalMs < 1600L);
 
             boolean keyboardActive = realImeWindowOpen
                     || adjustedAppWindowForIme
@@ -962,42 +1067,89 @@ public class IrisFloatingCopilot {
 
             if (notificationShadeOpen || currentPackage.isEmpty() || !isCopilotTargetApp(currentPackage)) {
                 hidePill();
-                hideAutoSuggestBox();
+                hideKeyboardBar();
                 if (notificationShadeOpen || currentPackage.equals(service.getPackageName())) {
                     hideCard();
                 }
                 return;
             }
 
-            if (autoChatSuggest && "CHAT".equals(detectScreenMode(currentPackage)) && !isCardAttached && !isAuroraAttached) {
-                scheduleAutoSuggestEvaluation();
-            } else {
-                hideAutoSuggestBox();
-            }
-
             if (keyboardActive) {
-                // Dock pill 1 full inch (160dp) higher above the top edge of the open keyboard
                 int refTop = imeBounds.top > dpToPx(160)
                         ? imeBounds.top
                         : (focusedEditBounds.top > dpToPx(160) ? focusedEditBounds.top : (screenHeight - dpToPx(310)));
-                if (pillParams != null && refTop > dpToPx(160)) {
-                    int targetY = Math.max(dpToPx(96), refTop - dpToPx(218));
-                    if (Math.abs(pillParams.y - targetY) > dpToPx(8)) {
-                        pillParams.y = targetY;
-                        if (isPillAttached && pillView != null) {
-                            try {
-                                windowManager.updateViewLayout(pillView, pillParams);
-                            } catch (Exception ignored) {}
-                        }
+                lastKnownImeTopPx = refTop;
+
+                // Keep open Copilot Sheet anchored cleanly right above the keyboard
+                if (isCardAttached && cardParams != null && !"INTERVIEW".equalsIgnoreCase(personaMode)) {
+                    int bottomOffset = Math.max(dpToPx(12), screenHeight - refTop + dpToPx(8));
+                    if (Math.abs(cardParams.y - bottomOffset) > dpToPx(8)) {
+                        cardParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+                        cardParams.y = bottomOffset;
+                        try { windowManager.updateViewLayout(cardView, cardParams); } catch (Exception ignored) {}
                     }
                 }
-                showPill();
+
+                // Determine whether focusedEditBounds is a bottom chat typing bar right above the keyboard
+                boolean isBottomChatInput = focusedEditBounds.top > dpToPx(200)
+                        && (imeBounds.top <= 0 || (focusedEditBounds.top < imeBounds.top && (imeBounds.top - focusedEditBounds.top) <= dpToPx(130)));
+                int anchorTop = isBottomChatInput
+                        ? focusedEditBounds.top
+                        : (imeBounds.top > dpToPx(160) ? imeBounds.top : (screenHeight - dpToPx(320)));
+
+                if ("KEYBOARD_BAR".equalsIgnoreCase(copilotStyle) && !isCardAttached && !isAuroraAttached) {
+                    hidePill();
+                    int barY = Math.max(dpToPx(72), anchorTop - dpToPx(48));
+                    if (kbBarParams != null && Math.abs(kbBarParams.y - barY) > dpToPx(4)) {
+                        kbBarParams.y = barY;
+                        if (kbBarView != null && kbBarView.getParent() != null) {
+                            try { windowManager.updateViewLayout(kbBarView, kbBarParams); } catch (Exception ignored) {}
+                        }
+                    }
+                    showKeyboardBar();
+                    scheduleKeyboardBarEval();
+                } else {
+                    hideKeyboardBar();
+                    if (!isCardAttached && pillParams != null) {
+                        int offsetDp = "MINI_ORB".equalsIgnoreCase(copilotStyle) ? 54 : 84;
+                        int targetY = Math.max(dpToPx(84), anchorTop - dpToPx(offsetDp));
+                        if (Math.abs(pillParams.y - targetY) > dpToPx(6)) {
+                            pillParams.y = targetY;
+                            if (pillView != null && pillView.getParent() != null) {
+                                try { windowManager.updateViewLayout(pillView, pillParams); } catch (Exception ignored) {}
+                            }
+                        }
+                    }
+                    if (!isCardAttached) showPill();
+                }
                 mainHandler.removeCallbacks(keyboardWatchRunnable);
-                mainHandler.postDelayed(keyboardWatchRunnable, 320L);
+                mainHandler.postDelayed(keyboardWatchRunnable, 700L);
             } else {
-                // Keyboard is closed: hide the pill immediately (keep card open if user already opened card)
+                lastKnownImeTopPx = 0;
                 mainHandler.removeCallbacks(keyboardWatchRunnable);
-                hidePill();
+                hideKeyboardBar();
+                if (!onlyWhenTyping && !"KEYBOARD_BAR".equalsIgnoreCase(copilotStyle) && !isCardAttached && !isAuroraAttached) {
+                    if (pillParams != null) {
+                        int idleY = Math.max(dpToPx(160), (int) (screenHeight * 0.44f));
+                        if (Math.abs(pillParams.y - idleY) > dpToPx(12)) {
+                            pillParams.y = idleY;
+                            if (pillView != null && pillView.getParent() != null) {
+                                try { windowManager.updateViewLayout(pillView, pillParams); } catch (Exception ignored) {}
+                            }
+                        }
+                    }
+                    showPill();
+                } else {
+                    hidePill();
+                }
+                if (isCardAttached && cardParams != null && !"INTERVIEW".equalsIgnoreCase(personaMode)) {
+                    int restingBottom = dpToPx(18);
+                    if (Math.abs(cardParams.y - restingBottom) > dpToPx(8)) {
+                        cardParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+                        cardParams.y = restingBottom;
+                        try { windowManager.updateViewLayout(cardView, cardParams); } catch (Exception ignored) {}
+                    }
+                }
                 if (hasEditableFocusHint) {
                     scheduleFollowupSync();
                 }
@@ -1012,8 +1164,9 @@ public class IrisFloatingCopilot {
                 hideAuroraScreenOverlay();
             }
             hidePill();
+            hideKeyboardBar();
             hideCard();
-            hideAutoSuggestBox();
+            hideInlineNotifBanner();
         });
     }
 
@@ -1106,34 +1259,53 @@ public class IrisFloatingCopilot {
         int wPx = dpToPx(getPillWidthDp());
         int hPx = dpToPx(getPillHeightDp());
         boolean isLeft = "LEFT".equalsIgnoreCase(edgeSide);
+        boolean isMiniOrb = "MINI_ORB".equalsIgnoreCase(copilotStyle);
 
-        pillBgDrawable = new GradientDrawable();
+        pillInnerVisual = new FrameLayout(service);
         applyEdgeTabCornerRadii(isLeft);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            pillInnerVisual.setElevation(dpToPx(10));
+        }
 
+        pillSparkleIcon = CopilotVectorIcons.iconView(
+                service, CopilotVectorIcons.IconType.SPARKLE, 18f, Color.parseColor("#00F2FF"));
+        FrameLayout.LayoutParams iconLp = new FrameLayout.LayoutParams(dpToPx(18), dpToPx(18), Gravity.CENTER);
+        pillSparkleIcon.setVisibility(isMiniOrb ? View.VISIBLE : View.GONE);
+        pillInnerVisual.addView(pillSparkleIcon, iconLp);
+
+        pillEdgeCoreBar = new View(service);
+        GradientDrawable coreBg = new GradientDrawable();
+        coreBg.setCornerRadius(dpToPx(2));
+        coreBg.setColor(Color.parseColor("#00F2FF"));
+        pillEdgeCoreBar.setBackground(coreBg);
+        pillEdgeCoreBar.setVisibility(isMiniOrb ? View.GONE : View.VISIBLE);
+        pillInnerVisual.addView(pillEdgeCoreBar, new FrameLayout.LayoutParams(dpToPx(2.5f), dpToPx(24), Gravity.CENTER));
+
+        // Keep pillIconText bound as an invisible anchor
         pillIconText = new TextView(service);
-        pillIconText.setText(isLeft ? ">" : "<");
-        pillIconText.setTextColor(Color.parseColor("#00F2FF"));
-        pillIconText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        pillIconText.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        pillIconText.setShadowLayer(dpToPx(9), 0, 0, Color.parseColor("#EE00F2FF"));
-        pillIconText.setGravity(Gravity.CENTER);
-        pillIconText.setBackgroundColor(Color.TRANSPARENT);
-        FrameLayout.LayoutParams textParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+        pillIconText.setText("");
+        pillIconText.setVisibility(View.GONE);
+        frame.addView(pillIconText, new FrameLayout.LayoutParams(1, 1));
+
+        FrameLayout.LayoutParams innerLp = new FrameLayout.LayoutParams(
+                dpToPx(isMiniOrb ? 40 : 8),
+                dpToPx(isMiniOrb ? 40 : getPillHeightDp() - 6),
+                isMiniOrb ? Gravity.CENTER : (Gravity.CENTER_VERTICAL | (isLeft ? Gravity.START : Gravity.END))
         );
-        frame.addView(pillIconText, textParams);
+        frame.addView(pillInnerVisual, innerLp);
 
         pillParams = new WindowManager.LayoutParams(
                 wPx, hPx,
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                         ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
                         : WindowManager.LayoutParams.TYPE_PHONE,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
         );
         pillParams.gravity = isLeft ? (Gravity.TOP | Gravity.START) : (Gravity.TOP | Gravity.END);
-        pillParams.x = 0;
+        pillParams.x = isMiniOrb ? dpToPx(8) : 0;
         pillParams.y = dpToPx(180);
 
         frame.setOnTouchListener(new View.OnTouchListener() {
@@ -1172,7 +1344,7 @@ public class IrisFloatingCopilot {
                             toggleCard();
                         } else {
                             if (!"FREE".equalsIgnoreCase(edgeSide)) {
-                                pillParams.x = 0;
+                                pillParams.x = "MINI_ORB".equalsIgnoreCase(copilotStyle) ? dpToPx(8) : 0;
                                 if (isPillAttached) windowManager.updateViewLayout(pillView, pillParams);
                             }
                             scheduleAutoHide();
@@ -1189,56 +1361,89 @@ public class IrisFloatingCopilot {
     private void createCardView() {
         LinearLayout layout = new LinearLayout(service);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(dpToPx(14), dpToPx(8), dpToPx(14), dpToPx(12));
+        layout.setPadding(dpToPx(16), dpToPx(10), dpToPx(16), dpToPx(14));
 
         cardBgDrawable = new GradientDrawable();
         cardBgDrawable.setShape(GradientDrawable.RECTANGLE);
-        cardBgDrawable.setCornerRadius(dpToPx(22));
-        int cardOpacity = Math.max(60, Math.min(95, pillOpacity + 28));
-        cardBgDrawable.setColor(Color.argb((int) (cardOpacity / 100.0f * 255), 4, 8, 22));
-        cardBgDrawable.setStroke(dpToPx(0.8f), Color.parseColor("#24FFFFFF"));
+        cardBgDrawable.setCornerRadius(dpToPx(24));
+        cardBgDrawable.setColor(Color.parseColor("#F50D1017"));
+        cardBgDrawable.setStroke(dpToPx(1), Color.parseColor("#1FFFFFFF"));
         layout.setBackground(cardBgDrawable);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            layout.setElevation(dpToPx(22));
+        }
 
-        // Top Drag Handle Bar
+        // Top Sheet Handle
         LinearLayout dragHandleContainer = new LinearLayout(service);
         dragHandleContainer.setOrientation(LinearLayout.VERTICAL);
         dragHandleContainer.setGravity(Gravity.CENTER_HORIZONTAL);
-        dragHandleContainer.setPadding(0, dpToPx(2), 0, dpToPx(6));
+        dragHandleContainer.setPadding(0, dpToPx(2), 0, dpToPx(8));
 
         View dragPill = new View(service);
         GradientDrawable dragPillBg = new GradientDrawable();
         dragPillBg.setShape(GradientDrawable.RECTANGLE);
-        dragPillBg.setCornerRadius(dpToPx(3));
-        dragPillBg.setColor(Color.parseColor("#5500F2FF"));
+        dragPillBg.setCornerRadius(dpToPx(2.5f));
+        dragPillBg.setColor(Color.parseColor("#33FFFFFF"));
         dragPill.setBackground(dragPillBg);
-        LinearLayout.LayoutParams dragLp = new LinearLayout.LayoutParams(dpToPx(38), dpToPx(4));
-        dragHandleContainer.addView(dragPill, dragLp);
+        dragHandleContainer.addView(dragPill, new LinearLayout.LayoutParams(dpToPx(36), dpToPx(4)));
         layout.addView(dragHandleContainer);
 
-        // Header Row (Draggable)
+        // Clean Executive Header Row: [Sparkle Icon] [IRIS Copilot + Subtitle] [Mode Pill] [Refresh] [Close]
         LinearLayout header = new LinearLayout(service);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
 
-        cardTitle = new TextView(service);
-        cardTitle.setText("◈ IRIS COPILOT");
-        cardTitle.setTextColor(Color.parseColor("#00F2FF"));
-        cardTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        cardTitle.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        header.addView(cardTitle, titleLp);
+        FrameLayout brandBadge = new FrameLayout(service);
+        GradientDrawable brandBg = new GradientDrawable();
+        brandBg.setCornerRadius(dpToPx(10));
+        brandBg.setColor(Color.parseColor("#1A00F2FF"));
+        brandBg.setStroke(dpToPx(1), Color.parseColor("#3800F2FF"));
+        brandBadge.setBackground(brandBg);
+        android.widget.ImageView sparkleIv = CopilotVectorIcons.iconView(
+                service, CopilotVectorIcons.IconType.SPARKLE, 15f, Color.parseColor("#00F2FF"));
+        brandBadge.addView(sparkleIv, new FrameLayout.LayoutParams(dpToPx(15), dpToPx(15), Gravity.CENTER));
+        LinearLayout.LayoutParams brandLp = new LinearLayout.LayoutParams(dpToPx(30), dpToPx(30));
+        brandLp.setMarginEnd(dpToPx(10));
+        header.addView(brandBadge, brandLp);
 
-        // Mode Badge Pill (Tap to cycle AUTO -> INTERVIEW -> STUDENT)
+        LinearLayout titleCol = new LinearLayout(service);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+        cardTitle = new TextView(service);
+        cardTitle.setText("IRIS Copilot");
+        cardTitle.setTextColor(Color.WHITE);
+        cardTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        cardTitle.setTypeface(TYPEFACE_MEDIUM);
+        cardTitle.setSingleLine(true);
+        titleCol.addView(cardTitle);
+
+        cardSubTitle = new TextView(service);
+        cardSubTitle.setText("Ready");
+        cardSubTitle.setTextColor(Color.parseColor("#8E9BAE"));
+        cardSubTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        cardSubTitle.setTypeface(TYPEFACE_REGULAR);
+        cardSubTitle.setSingleLine(true);
+        cardSubTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        cardSubTitle.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            if (contextPreviewView != null) {
+                boolean show = contextPreviewView.getVisibility() != View.VISIBLE;
+                contextPreviewView.setVisibility(show ? View.VISIBLE : View.GONE);
+            }
+        });
+        titleCol.addView(cardSubTitle);
+        header.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        // Clean Mode Pill (Auto / Interview / Study)
         modeBadgeView = new TextView(service);
-        modeBadgeView.setText("⚡ AUTO");
-        modeBadgeView.setTextColor(Color.BLACK);
-        modeBadgeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 7.5f);
-        modeBadgeView.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        modeBadgeView.setPadding(dpToPx(7), dpToPx(2.5f), dpToPx(7), dpToPx(2.5f));
+        modeBadgeView.setText("Auto");
+        modeBadgeView.setTextColor(Color.parseColor("#00F2FF"));
+        modeBadgeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        modeBadgeView.setTypeface(TYPEFACE_MEDIUM);
+        modeBadgeView.setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4));
         GradientDrawable modeBg = new GradientDrawable();
-        modeBg.setShape(GradientDrawable.RECTANGLE);
-        modeBg.setCornerRadius(dpToPx(6));
-        modeBg.setColor(Color.parseColor("#00F2FF"));
+        modeBg.setCornerRadius(dpToPx(12));
+        modeBg.setColor(Color.parseColor("#1600F2FF"));
+        modeBg.setStroke(dpToPx(1), Color.parseColor("#3800F2FF"));
         modeBadgeView.setBackground(modeBg);
         modeBadgeView.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -1246,33 +1451,34 @@ public class IrisFloatingCopilot {
         });
         header.addView(modeBadgeView);
 
-        // Refresh / Rescan button
-        TextView refreshBtn = new TextView(service);
-        refreshBtn.setText("🔄");
-        refreshBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        refreshBtn.setPadding(dpToPx(7), dpToPx(4), dpToPx(5), dpToPx(4));
+        // Vector Refresh Icon Button
+        FrameLayout refreshBtn = createVectorCircleButton(CopilotVectorIcons.IconType.REFRESH, 15f, "#94A3B8");
+        LinearLayout.LayoutParams refLp = new LinearLayout.LayoutParams(dpToPx(30), dpToPx(30));
+        refLp.setMarginStart(dpToPx(6));
         refreshBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             deepScanBuffer.clear();
             refreshContext();
-            Toast.makeText(service, "Screen context resynced", Toast.LENGTH_SHORT).show();
+            runContextualDefaultAction();
         });
-        header.addView(refreshBtn);
+        header.addView(refreshBtn, refLp);
 
-        // Close button
-        TextView closeBtn = new TextView(service);
-        closeBtn.setText("✕");
-        closeBtn.setTextColor(Color.parseColor("#88FFFFFF"));
-        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-        closeBtn.setPadding(dpToPx(5), dpToPx(4), dpToPx(4), dpToPx(4));
+        // Vector Close Icon Button
+        FrameLayout closeBtn = createVectorCircleButton(CopilotVectorIcons.IconType.CLOSE, 14f, "#94A3B8");
+        LinearLayout.LayoutParams clsLp = new LinearLayout.LayoutParams(dpToPx(30), dpToPx(30));
+        clsLp.setMarginStart(dpToPx(4));
         closeBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             hideCard();
         });
-        header.addView(closeBtn);
-        layout.addView(header);
+        header.addView(closeBtn, clsLp);
 
-        // Attach Drag Listener
+        LinearLayout.LayoutParams hdrLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hdrLp.bottomMargin = dpToPx(10);
+        layout.addView(header, hdrLp);
+
+        // Drag support on top handle + header title
         View.OnTouchListener cardDragListener = new View.OnTouchListener() {
             private int initialX, initialY;
             private float initialTouchX, initialTouchY;
@@ -1288,8 +1494,10 @@ public class IrisFloatingCopilot {
                         initialTouchY = event.getRawY();
                         return true;
                     case MotionEvent.ACTION_MOVE:
+                        int dy = (int) (event.getRawY() - initialTouchY);
+                        boolean bottomAnchored = (cardParams.gravity & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.BOTTOM;
                         cardParams.x = initialX + (int) (event.getRawX() - initialTouchX);
-                        cardParams.y = initialY + (int) (event.getRawY() - initialTouchY);
+                        cardParams.y = Math.max(dpToPx(8), bottomAnchored ? (initialY - dy) : (initialY + dy));
                         if (isCardAttached && cardView != null) {
                             windowManager.updateViewLayout(cardView, cardParams);
                         }
@@ -1299,83 +1507,73 @@ public class IrisFloatingCopilot {
             }
         };
         dragHandleContainer.setOnTouchListener(cardDragListener);
-        cardTitle.setOnTouchListener(cardDragListener);
+        titleCol.setOnTouchListener(cardDragListener);
 
-        // Context Subheader
-        cardSubTitle = new TextView(service);
-        cardSubTitle.setText("Analyzing active screen...");
-        cardSubTitle.setTextColor(Color.parseColor("#88FFFFFF"));
-        cardSubTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-        cardSubTitle.setTypeface(android.graphics.Typeface.MONOSPACE);
-        cardSubTitle.setPadding(0, dpToPx(2), 0, dpToPx(6));
-        cardSubTitle.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            if (contextPreviewView != null) {
-                boolean show = contextPreviewView.getVisibility() != View.VISIBLE;
-                contextPreviewView.setVisibility(show ? View.VISIBLE : View.GONE);
-            }
-        });
-        layout.addView(cardSubTitle);
-
-        // Collapsible Live Context Preview Box
+        // Collapsible Live Context Preview Box (Clean Subtle Slate)
         contextPreviewView = new TextView(service);
-        contextPreviewView.setTextColor(Color.parseColor("#BB00F2FF"));
-        contextPreviewView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-        contextPreviewView.setTypeface(android.graphics.Typeface.MONOSPACE);
-        contextPreviewView.setPadding(dpToPx(8), dpToPx(6), dpToPx(8), dpToPx(6));
-        contextPreviewView.setMaxLines(6);
+        contextPreviewView.setTextColor(Color.parseColor("#CBD5E1"));
+        contextPreviewView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        contextPreviewView.setTypeface(TYPEFACE_REGULAR);
+        contextPreviewView.setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8));
+        contextPreviewView.setMaxLines(5);
         GradientDrawable previewBg = new GradientDrawable();
-        previewBg.setShape(GradientDrawable.RECTANGLE);
-        previewBg.setCornerRadius(dpToPx(8));
-        previewBg.setColor(Color.parseColor("#1800F2FF"));
-        previewBg.setStroke(dpToPx(1), Color.parseColor("#3300F2FF"));
+        previewBg.setCornerRadius(dpToPx(12));
+        previewBg.setColor(Color.parseColor("#12FFFFFF"));
+        previewBg.setStroke(dpToPx(1), Color.parseColor("#1FFFFFFF"));
         contextPreviewView.setBackground(previewBg);
         contextPreviewView.setVisibility(View.GONE);
-        LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        prevLp.setMargins(0, 0, 0, dpToPx(6));
+        LinearLayout.LayoutParams prevLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        prevLp.setMargins(0, 0, 0, dpToPx(8));
         layout.addView(contextPreviewView, prevLp);
 
-        // Smart Detected Entities + Clipboard Bar (Shown only when OTP/URL/Clipboard exists)
+        // Detected Smart Entities + Clipboard Strip
         entitiesScroll = new HorizontalScrollView(service);
         entitiesScroll.setHorizontalScrollBarEnabled(false);
         entitiesScroll.setVisibility(View.GONE);
         entitiesBar = new LinearLayout(service);
         entitiesBar.setOrientation(LinearLayout.HORIZONTAL);
-        entitiesBar.setPadding(0, 0, 0, dpToPx(6));
+        entitiesBar.setPadding(0, 0, 0, dpToPx(8));
         entitiesScroll.addView(entitiesBar);
         layout.addView(entitiesScroll);
 
-        // Clean "Rule of 3" Top Action Bar (2 Primary Context Buttons + ➕ MORE ▾)
+        // Segmented Action Switcher Bar
         quickActionsBar = new LinearLayout(service);
         quickActionsBar.setOrientation(LinearLayout.HORIZONTAL);
         quickActionsBar.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable segBg = new GradientDrawable();
+        segBg.setCornerRadius(dpToPx(14));
+        segBg.setColor(Color.parseColor("#10FFFFFF"));
+        segBg.setStroke(dpToPx(1), Color.parseColor("#18FFFFFF"));
+        quickActionsBar.setBackground(segBg);
+        quickActionsBar.setPadding(dpToPx(3), dpToPx(3), dpToPx(3), dpToPx(3));
         layout.addView(quickActionsBar);
 
-        // Expandable "➕ MORE TOOLS" 2-Column Drawer (Hidden until tapped)
+        // Clean Expandable Secondary Tools Grid
         moreToolsGrid = new LinearLayout(service);
         moreToolsGrid.setOrientation(LinearLayout.VERTICAL);
-        moreToolsGrid.setPadding(0, dpToPx(6), 0, dpToPx(2));
+        moreToolsGrid.setPadding(0, dpToPx(8), 0, dpToPx(2));
         moreToolsGrid.setVisibility(View.GONE);
         buildMoreToolsGrid();
         layout.addView(moreToolsGrid);
 
-        // Single-Row Quick Filter Strip (Shown only when results are displayed)
+        // Segmented Tone Filter Strip (Zero emojis — clean executive labels)
         replyFilterScroll = new HorizontalScrollView(service);
         replyFilterScroll.setHorizontalScrollBarEnabled(false);
-        replyFilterScroll.setPadding(0, dpToPx(6), 0, 0);
+        replyFilterScroll.setPadding(0, dpToPx(8), 0, dpToPx(2));
         replyFilterScroll.setVisibility(View.GONE);
 
         replyFilterRow = new LinearLayout(service);
         replyFilterRow.setOrientation(LinearLayout.HORIZONTAL);
         String[][] filters = new String[][]{
-                {"AUTO", "✨ 3-Mix"},
-                {"YES", "👍 Yes"},
-                {"NO", "✋ No"},
-                {"LATER", "⏳ Later"},
-                {"POLITE", "👔 Polite"},
-                {"CASUAL", "😎 Casual"},
-                {"SHORT", "⚡ Short"},
-                {"DETAILED", "📝 Detailed"}
+                {"AUTO", "Natural"},
+                {"POLITE", "Professional"},
+                {"SHORT", "Concise"},
+                {"CASUAL", "Friendly"},
+                {"DETAILED", "Detailed"},
+                {"YES", "Agree"},
+                {"NO", "Decline"},
+                {"LATER", "Defer"}
         };
         replyFilterChipViews.clear();
         for (String[] f : filters) {
@@ -1383,11 +1581,12 @@ public class IrisFloatingCopilot {
             TextView chip = new TextView(service);
             chip.setText(f[1]);
             chip.setTag(fKey);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8f);
-            chip.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-            chip.setPadding(dpToPx(8), dpToPx(3.5f), dpToPx(8), dpToPx(3.5f));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, dpToPx(5), 0);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+            chip.setTypeface(TYPEFACE_MEDIUM);
+            chip.setPadding(dpToPx(12), dpToPx(5), dpToPx(12), dpToPx(5));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, dpToPx(6), 0);
             chip.setLayoutParams(lp);
             chip.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -1402,61 +1601,50 @@ public class IrisFloatingCopilot {
         replyFilterScroll.addView(replyFilterRow);
         layout.addView(replyFilterScroll);
 
-        // Loading Indicator
-        loadingIndicator = new TextView(service);
-        ((TextView) loadingIndicator).setText("◈ Computing neural response...");
-        ((TextView) loadingIndicator).setTextColor(Color.parseColor("#00F2FF"));
-        ((TextView) loadingIndicator).setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-        ((TextView) loadingIndicator).setTypeface(android.graphics.Typeface.MONOSPACE);
-        loadingIndicator.setPadding(0, dpToPx(8), 0, dpToPx(4));
+        // Smooth 3-Bar Shimmer Skeleton Loader (replaces text spinner)
+        loadingIndicator = CopilotVectorIcons.createSkeletonLoader(service);
         loadingIndicator.setVisibility(View.GONE);
         layout.addView(loadingIndicator);
 
-        // Results Container (capped at max 260dp height so card scrolls cleanly without overflowing screen)
+        // Results Scroll Container
         ScrollView resultsScroll = new ScrollView(service) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                int maxHeightPx = dpToPx(260);
+                int maxHeightPx = dpToPx(250);
                 int cappedHeightSpec = MeasureSpec.makeMeasureSpec(maxHeightPx, MeasureSpec.AT_MOST);
                 super.onMeasure(widthMeasureSpec, cappedHeightSpec);
             }
         };
-        resultsScroll.setVerticalScrollBarEnabled(true);
+        resultsScroll.setVerticalScrollBarEnabled(false);
         resultsContainer = new LinearLayout(service);
         resultsContainer.setOrientation(LinearLayout.VERTICAL);
-        resultsContainer.setPadding(0, dpToPx(6), 0, 0);
+        resultsContainer.setPadding(0, dpToPx(8), 0, 0);
         resultsScroll.addView(resultsContainer);
+        layout.addView(resultsScroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        layout.addView(resultsScroll, scrollLp);
-
-        // Unified Bottom Input Bar: [ Write a message or ask anything... ] [🎙️] [📸] [➤]
+        // Sleek Capsule Input Bar with Vector Mic, Vision & Send Icons
         LinearLayout inputBar = new LinearLayout(service);
         inputBar.setOrientation(LinearLayout.HORIZONTAL);
         inputBar.setGravity(Gravity.CENTER_VERTICAL);
-        inputBar.setPadding(dpToPx(8), dpToPx(4), dpToPx(6), dpToPx(4));
+        inputBar.setPadding(dpToPx(12), dpToPx(5), dpToPx(6), dpToPx(5));
         GradientDrawable inputBg = new GradientDrawable();
-        inputBg.setShape(GradientDrawable.RECTANGLE);
-        inputBg.setCornerRadius(dpToPx(14));
-        inputBg.setColor(Color.parseColor("#1AFFFFFF"));
-        inputBg.setStroke(dpToPx(1), Color.parseColor("#3300F2FF"));
+        inputBg.setCornerRadius(dpToPx(18));
+        inputBg.setColor(Color.parseColor("#14FFFFFF"));
+        inputBg.setStroke(dpToPx(1), Color.parseColor("#24FFFFFF"));
         inputBar.setBackground(inputBg);
         LinearLayout.LayoutParams inputBarLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        inputBarLp.setMargins(0, dpToPx(8), 0, 0);
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        inputBarLp.setMargins(0, dpToPx(10), 0, 0);
 
         customQuestionInput = new EditText(service);
-        customQuestionInput.setHint("Write message or ask AI...");
-        customQuestionInput.setHintTextColor(Color.parseColor("#66FFFFFF"));
+        customQuestionInput.setHint("Ask AI or describe what to write...");
+        customQuestionInput.setHintTextColor(Color.parseColor("#78909C"));
         customQuestionInput.setTextColor(Color.WHITE);
-        customQuestionInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+        customQuestionInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        customQuestionInput.setTypeface(TYPEFACE_REGULAR);
         customQuestionInput.setBackgroundColor(Color.TRANSPARENT);
-        customQuestionInput.setPadding(dpToPx(4), dpToPx(5), dpToPx(4), dpToPx(5));
+        customQuestionInput.setPadding(dpToPx(2), dpToPx(6), dpToPx(6), dpToPx(6));
         customQuestionInput.setSingleLine(true);
         customQuestionInput.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_DOWN) {
@@ -1464,14 +1652,14 @@ public class IrisFloatingCopilot {
             }
             return false;
         });
-        LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        inputBar.addView(customQuestionInput, editLp);
+        inputBar.addView(customQuestionInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        // 🎙️ Voice Input Button
+        // Vector Voice Mic Button (uses compound drawable so voiceMicBtn stays a TextView)
         voiceMicBtn = new TextView(service);
-        voiceMicBtn.setText("🎙️");
-        voiceMicBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        voiceMicBtn.setPadding(dpToPx(6), dpToPx(4), dpToPx(6), dpToPx(4));
+        voiceMicBtn.setText("");
+        voiceMicBtn.setGravity(Gravity.CENTER);
+        voiceMicBtn.setPadding(dpToPx(7), dpToPx(6), dpToPx(7), dpToPx(6));
+        setVoiceMicListeningState(false);
         voiceMicBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             interviewListenTrigger = false;
@@ -1479,52 +1667,48 @@ public class IrisFloatingCopilot {
         });
         inputBar.addView(voiceMicBtn);
 
-        // 📸 Vision Screenshot Scan Button
-        TextView visionBtn = new TextView(service);
-        visionBtn.setText("📸");
-        visionBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
-        visionBtn.setPadding(dpToPx(6), dpToPx(4), dpToPx(6), dpToPx(4));
+        // Vector Vision Scan Button
+        FrameLayout visionBtn = createVectorCircleButton(CopilotVectorIcons.IconType.VISION, 16f, "#94A3B8");
+        LinearLayout.LayoutParams visLp = new LinearLayout.LayoutParams(dpToPx(32), dpToPx(32));
+        visLp.setMarginEnd(dpToPx(4));
         visionBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             String effMode = !"AUTO".equalsIgnoreCase(personaMode) ? personaMode.toUpperCase() : currentScreenMode;
             performVisionScan(effMode);
         });
-        inputBar.addView(visionBtn);
+        inputBar.addView(visionBtn, visLp);
 
-        // ➤ Smart Submit Button (Auto-detects Compose vs Ask)
-        TextView sendPromptBtn = new TextView(service);
-        sendPromptBtn.setText("➤");
-        sendPromptBtn.setTextColor(Color.BLACK);
-        sendPromptBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        sendPromptBtn.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        sendPromptBtn.setPadding(dpToPx(10), dpToPx(5), dpToPx(10), dpToPx(5));
+        // Vector Send Action Button
+        FrameLayout sendPromptBtn = new FrameLayout(service);
         GradientDrawable sendBtnBg = new GradientDrawable();
-        sendBtnBg.setShape(GradientDrawable.RECTANGLE);
-        sendBtnBg.setCornerRadius(dpToPx(10));
+        sendBtnBg.setCornerRadius(dpToPx(14));
         sendBtnBg.setColor(Color.parseColor("#00F2FF"));
         sendPromptBtn.setBackground(sendBtnBg);
+        android.widget.ImageView sendIv = CopilotVectorIcons.iconView(
+                service, CopilotVectorIcons.IconType.SEND, 15f, Color.parseColor("#061018"));
+        sendPromptBtn.addView(sendIv, new FrameLayout.LayoutParams(dpToPx(15), dpToPx(15), Gravity.CENTER));
         sendPromptBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             submitUnifiedInput();
         });
-        inputBar.addView(sendPromptBtn);
+        inputBar.addView(sendPromptBtn, new LinearLayout.LayoutParams(dpToPx(32), dpToPx(32)));
 
         layout.addView(inputBar, inputBarLp);
 
         DisplayMetrics dm = service.getResources().getDisplayMetrics();
-        int innerWidth = Math.min(dpToPx(348), dm.widthPixels - dpToPx(36));
+        int innerWidth = Math.min(dpToPx(392), dm.widthPixels - dpToPx(20));
 
         this.cardInnerLayout = layout;
         FrameLayout cardArena = new FrameLayout(service);
         cardArena.setClipChildren(false);
         cardArena.setClipToPadding(false);
         cardArena.setBackgroundColor(Color.TRANSPARENT);
-        cardArena.setPadding(dpToPx(18), dpToPx(24), dpToPx(18), dpToPx(24));
+        cardArena.setPadding(dpToPx(10), dpToPx(10), dpToPx(10), dpToPx(6));
 
         FrameLayout.LayoutParams innerLp = new FrameLayout.LayoutParams(
                 innerWidth,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
         );
         cardArena.addView(layout, innerLp);
 
@@ -1536,14 +1720,14 @@ public class IrisFloatingCopilot {
                         : WindowManager.LayoutParams.TYPE_PHONE,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                         | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT
         );
         cardParams.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN;
-        cardParams.gravity = Gravity.CENTER;
+        cardParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         cardParams.x = 0;
-        cardParams.y = 0;
+        cardParams.y = dpToPx(18);
 
         layout.setClickable(true);
         cardArena.setOnClickListener(v -> hideCard());
@@ -1559,42 +1743,61 @@ public class IrisFloatingCopilot {
         rebuildActionPillsForMode("GENERAL");
     }
 
+    private FrameLayout createVectorCircleButton(CopilotVectorIcons.IconType iconType, float iconDp, String hexColor) {
+        FrameLayout box = new FrameLayout(service);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dpToPx(15));
+        bg.setColor(Color.parseColor("#12FFFFFF"));
+        box.setBackground(bg);
+        android.widget.ImageView iv = CopilotVectorIcons.iconView(service, iconType, iconDp, Color.parseColor(hexColor));
+        box.addView(iv, new FrameLayout.LayoutParams(dpToPx(iconDp), dpToPx(iconDp), Gravity.CENTER));
+        return box;
+    }
+
+    private void setVoiceMicListeningState(boolean listening) {
+        if (voiceMicBtn == null) return;
+        int color = Color.parseColor(listening ? "#FF5252" : "#94A3B8");
+        android.graphics.drawable.Drawable mic = CopilotVectorIcons.create(
+                service, CopilotVectorIcons.IconType.MIC, 16f, color);
+        mic.setBounds(0, 0, dpToPx(16), dpToPx(16));
+        voiceMicBtn.setCompoundDrawables(mic, null, null, null);
+    }
+
     private void buildMoreToolsGrid() {
         if (moreToolsGrid == null) return;
         moreToolsGrid.removeAllViews();
 
         String[][][] rows = new String[][][]{
-                {{"🌐 Translate", "TRANSLATE"}, {"📌 Extract Data", "EXTRACT"}},
-                {{"🔎 Fact Check", "FACT_CHECK"}, {"📜 Deep Scan", "DEEP_SCAN"}},
-                {{"🧠 Solve / MCQ", "STUDENT_SOLVE"}, {"🃏 Flashcards", "STUDENT_FLASHCARDS"}},
-                {{"💡 Simplify (ELI5)", "STUDENT_ELI5"}, {"⭐ STAR Story", "INTERVIEW_STAR"}},
-                {{"💻 Code Solve", "INTERVIEW_CODE"}, {"✨ Polish Draft", "REWRITE"}}
+                {{"Summarize", "SUMMARIZE"}, {"Extract Key Info", "EXTRACT"}},
+                {{"Fact Check", "FACT_CHECK"}, {"Deep Scroll Scan", "DEEP_SCAN"}},
+                {{"Solve Problem", "STUDENT_SOLVE"}, {"Study Flashcards", "STUDENT_FLASHCARDS"}},
+                {{"Explain Simply", "STUDENT_ELI5"}, {"STAR Interview", "INTERVIEW_STAR"}},
+                {{"Technical Code", "INTERVIEW_CODE"}, {"Polish Draft", "REWRITE"}}
         };
 
         for (String[][] rowDef : rows) {
             LinearLayout row = new LinearLayout(service);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setPadding(0, 0, 0, dpToPx(4));
+            row.setPadding(0, 0, 0, dpToPx(5));
             for (String[] item : rowDef) {
                 final String label = item[0];
                 final String act = item[1];
                 TextView btn = new TextView(service);
                 btn.setText(label);
-                btn.setTextColor(Color.parseColor("#DDF2FF"));
-                btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-                btn.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+                btn.setTextColor(Color.parseColor("#E2E8F0"));
+                btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+                btn.setTypeface(TYPEFACE_MEDIUM);
                 btn.setGravity(Gravity.CENTER);
-                btn.setPadding(dpToPx(8), dpToPx(6), dpToPx(8), dpToPx(6));
+                btn.setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8));
 
                 GradientDrawable bg = new GradientDrawable();
-                bg.setShape(GradientDrawable.RECTANGLE);
-                bg.setCornerRadius(dpToPx(10));
-                bg.setColor(Color.parseColor("#16FFFFFF"));
-                bg.setStroke(dpToPx(1), Color.parseColor("#2800F2FF"));
+                bg.setCornerRadius(dpToPx(12));
+                bg.setColor(Color.parseColor("#12FFFFFF"));
+                bg.setStroke(dpToPx(1), Color.parseColor("#1FFFFFFF"));
                 btn.setBackground(bg);
 
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                lp.setMargins(dpToPx(2), 0, dpToPx(2), 0);
+                lp.setMargins(dpToPx(3), 0, dpToPx(3), 0);
                 btn.setLayoutParams(lp);
                 btn.setOnClickListener(v -> {
                     v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -1673,11 +1876,11 @@ public class IrisFloatingCopilot {
             if (isCardAttached && cardView != null) {
                 try { windowManager.updateViewLayout(cardView, cardParams); } catch (Exception ignored) {}
             }
-            Toast.makeText(service, "🎯 INTERVIEW WINGMAN (Camera Teleprompter)", Toast.LENGTH_SHORT).show();
+            Toast.makeText(service, "Interview Teleprompter Mode", Toast.LENGTH_SHORT).show();
         } else if ("STUDENT".equalsIgnoreCase(personaMode)) {
-            Toast.makeText(service, "🎓 STUDENT STUDY & SOLVER MODE", Toast.LENGTH_SHORT).show();
+            Toast.makeText(service, "Study & Problem Solver Mode", Toast.LENGTH_SHORT).show();
         } else {
-            Toast.makeText(service, "⚡ AUTO SMART MODE", Toast.LENGTH_SHORT).show();
+            Toast.makeText(service, "Auto Context Mode", Toast.LENGTH_SHORT).show();
         }
         updateModeBadgeAndActions();
     }
@@ -1686,17 +1889,26 @@ public class IrisFloatingCopilot {
         String effectiveMode = !"AUTO".equalsIgnoreCase(personaMode) ? personaMode.toUpperCase() : currentScreenMode;
         if (modeBadgeView != null) {
             GradientDrawable modeBg = new GradientDrawable();
-            modeBg.setShape(GradientDrawable.RECTANGLE);
-            modeBg.setCornerRadius(dpToPx(6));
+            modeBg.setCornerRadius(dpToPx(12));
             if ("INTERVIEW".equals(effectiveMode)) {
-                modeBadgeView.setText("🎯 INTERVIEW");
-                modeBg.setColor(Color.parseColor("#10B981"));
+                modeBadgeView.setText("Interview");
+                modeBadgeView.setTextColor(Color.parseColor("#34D399"));
+                modeBg.setColor(Color.parseColor("#1810B981"));
+                modeBg.setStroke(dpToPx(1), Color.parseColor("#4410B981"));
             } else if ("STUDENT".equals(effectiveMode)) {
-                modeBadgeView.setText("🎓 STUDENT");
-                modeBg.setColor(Color.parseColor("#F59E0B"));
+                modeBadgeView.setText("Study");
+                modeBadgeView.setTextColor(Color.parseColor("#FBBF24"));
+                modeBg.setColor(Color.parseColor("#18F59E0B"));
+                modeBg.setStroke(dpToPx(1), Color.parseColor("#44F59E0B"));
             } else {
-                modeBadgeView.setText("⚡ " + effectiveMode);
-                modeBg.setColor(Color.parseColor("#00F2FF"));
+                String niceLabel = "CHAT".equals(effectiveMode) ? "Chat"
+                        : "EMAIL".equals(effectiveMode) ? "Mail"
+                        : "BROWSER".equals(effectiveMode) ? "Web"
+                        : "Auto";
+                modeBadgeView.setText(niceLabel);
+                modeBadgeView.setTextColor(Color.parseColor("#00F2FF"));
+                modeBg.setColor(Color.parseColor("#1600F2FF"));
+                modeBg.setStroke(dpToPx(1), Color.parseColor("#3800F2FF"));
             }
             modeBadgeView.setBackground(modeBg);
         }
@@ -1708,26 +1920,25 @@ public class IrisFloatingCopilot {
         quickActionsBar.removeAllViews();
 
         if ("INTERVIEW".equals(mode)) {
-            quickActionsBar.addView(createActionPill("🎙️ LISTEN Q", true, v -> startInterviewVoiceCatcher()));
-            quickActionsBar.addView(createActionPill("🎯 TELEPROMPTER", true, v -> executeAction("INTERVIEW_ANSWER")));
+            quickActionsBar.addView(createActionPill("Listen Q", true, v -> startInterviewVoiceCatcher()));
+            quickActionsBar.addView(createActionPill("Teleprompter", false, v -> executeAction("INTERVIEW_ANSWER")));
+            quickActionsBar.addView(createActionPill("STAR", false, v -> executeAction("INTERVIEW_STAR")));
         } else if ("STUDENT".equals(mode)) {
-            quickActionsBar.addView(createActionPill("🧠 SOLVE / MCQ", true, v -> executeAction("STUDENT_SOLVE")));
-            quickActionsBar.addView(createActionPill("🃏 FLASHCARDS", false, v -> executeAction("STUDENT_FLASHCARDS")));
+            quickActionsBar.addView(createActionPill("Solve", true, v -> executeAction("STUDENT_SOLVE")));
+            quickActionsBar.addView(createActionPill("Explain", false, v -> executeAction("STUDENT_ELI5")));
+            quickActionsBar.addView(createActionPill("Cards", false, v -> executeAction("STUDENT_FLASHCARDS")));
         } else if ("BROWSER".equals(mode)) {
-            quickActionsBar.addView(createActionPill("📝 SUMMARIZE", true, v -> executeAction("SUMMARIZE")));
-            quickActionsBar.addView(createActionPill("🧠 SOLVE / EXPLAIN", false, v -> executeAction("STUDENT_SOLVE")));
+            quickActionsBar.addView(createActionPill("Summarize", true, v -> executeAction("SUMMARIZE")));
+            quickActionsBar.addView(createActionPill("Explain", false, v -> executeAction("EXPLAIN")));
+            quickActionsBar.addView(createActionPill("Translate", false, v -> executeAction("TRANSLATE")));
         } else {
-            // CHAT / EMAIL / GENERAL
-            quickActionsBar.addView(createActionPill("⚡ SMART REPLY", true, v -> executeAction("REPLY")));
-            if (hasActiveDraft) {
-                quickActionsBar.addView(createActionPill("✨ POLISH DRAFT", false, v -> executeAction("REWRITE")));
-            } else {
-                quickActionsBar.addView(createActionPill("🌐 TRANSLATE", false, v -> executeAction("TRANSLATE")));
-            }
+            boolean draftMode = hasActiveDraft;
+            quickActionsBar.addView(createActionPill("Reply", !draftMode, v -> executeAction("REPLY")));
+            quickActionsBar.addView(createActionPill("Rewrite", draftMode, v -> executeAction("REWRITE")));
+            quickActionsBar.addView(createActionPill("Translate", false, v -> executeAction("TRANSLATE")));
         }
 
-        // 3rd Button is always the clean ➕ MORE ▾ toggle
-        quickActionsBar.addView(createActionPill("➕ MORE ▾", false, v -> {
+        quickActionsBar.addView(createActionPill("More", false, v -> {
             if (moreToolsGrid != null) {
                 boolean show = moreToolsGrid.getVisibility() != View.VISIBLE;
                 moreToolsGrid.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -1738,21 +1949,18 @@ public class IrisFloatingCopilot {
     private View createActionPill(String title, boolean primary, View.OnClickListener onClick) {
         TextView tv = new TextView(service);
         tv.setText(title);
-        tv.setTextColor(primary ? Color.BLACK : Color.parseColor("#DDF2FF"));
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
-        tv.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+        tv.setTextColor(primary ? Color.parseColor("#061018") : Color.parseColor("#CBD5E1"));
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        tv.setTypeface(TYPEFACE_MEDIUM);
         tv.setGravity(Gravity.CENTER);
-        tv.setPadding(dpToPx(8), dpToPx(6.5f), dpToPx(8), dpToPx(6.5f));
+        tv.setPadding(dpToPx(8), dpToPx(7), dpToPx(8), dpToPx(7));
 
         GradientDrawable pillBg = new GradientDrawable();
-        pillBg.setShape(GradientDrawable.RECTANGLE);
         pillBg.setCornerRadius(dpToPx(11));
-        pillBg.setColor(Color.parseColor(primary ? "#00F2FF" : "#1800F2FF"));
-        pillBg.setStroke(dpToPx(1), Color.parseColor(primary ? "#00F2FF" : "#4400F2FF"));
+        pillBg.setColor(primary ? Color.parseColor("#00F2FF") : Color.TRANSPARENT);
         tv.setBackground(pillBg);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.setMargins(dpToPx(2), 0, dpToPx(2), 0);
         tv.setLayoutParams(lp);
         tv.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -1765,12 +1973,11 @@ public class IrisFloatingCopilot {
         for (TextView chip : replyFilterChipViews) {
             boolean active = replyFilter.equals(chip.getTag());
             GradientDrawable chipBg = new GradientDrawable();
-            chipBg.setShape(GradientDrawable.RECTANGLE);
-            chipBg.setCornerRadius(dpToPx(8));
-            chipBg.setColor(active ? Color.parseColor("#3300F2FF") : Color.parseColor("#11FFFFFF"));
-            chipBg.setStroke(dpToPx(1), active ? Color.parseColor("#00F2FF") : Color.parseColor("#33FFFFFF"));
+            chipBg.setCornerRadius(dpToPx(14));
+            chipBg.setColor(active ? Color.parseColor("#2400F2FF") : Color.parseColor("#0FFFFFFF"));
+            chipBg.setStroke(dpToPx(1), active ? Color.parseColor("#8800F2FF") : Color.parseColor("#1AFFFFFF"));
             chip.setBackground(chipBg);
-            chip.setTextColor(active ? Color.parseColor("#00F2FF") : Color.parseColor("#99FFFFFF"));
+            chip.setTextColor(active ? Color.parseColor("#00F2FF") : Color.parseColor("#94A3B8"));
         }
     }
 
@@ -1784,7 +1991,7 @@ public class IrisFloatingCopilot {
             if (isVoiceListening && speechRecognizer != null) {
                 speechRecognizer.stopListening();
                 isVoiceListening = false;
-                if (voiceMicBtn != null) voiceMicBtn.setText("🎙️");
+                setVoiceMicListeningState(false);
                 return;
             }
             if (!SpeechRecognizer.isRecognitionAvailable(service)) {
@@ -1800,17 +2007,17 @@ public class IrisFloatingCopilot {
                     @Override public void onBufferReceived(byte[] buffer) {}
                     @Override public void onEndOfSpeech() {
                         isVoiceListening = false;
-                        if (voiceMicBtn != null) voiceMicBtn.setText("🎙️");
+                        setVoiceMicListeningState(false);
                     }
                     @Override public void onError(int error) {
                         isVoiceListening = false;
                         interviewListenTrigger = false;
-                        if (voiceMicBtn != null) voiceMicBtn.setText("🎙️");
+                        setVoiceMicListeningState(false);
                     }
                     @Override
                     public void onResults(Bundle results) {
                         isVoiceListening = false;
-                        if (voiceMicBtn != null) voiceMicBtn.setText("🎙️");
+                        setVoiceMicListeningState(false);
                         ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                         if (matches != null && !matches.isEmpty()) {
                             String spoken = matches.get(0).trim();
@@ -1838,13 +2045,13 @@ public class IrisFloatingCopilot {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
             isVoiceListening = true;
-            if (voiceMicBtn != null) voiceMicBtn.setText("🔴");
-            Toast.makeText(service, interviewListenTrigger ? "🎙️ Listening to Interviewer's Question..." : "🎙️ Speak message to compose or question...", Toast.LENGTH_SHORT).show();
+            setVoiceMicListeningState(true);
+            Toast.makeText(service, interviewListenTrigger ? "Listening to question..." : "Speak now...", Toast.LENGTH_SHORT).show();
             speechRecognizer.startListening(intent);
         } catch (Exception e) {
             isVoiceListening = false;
             interviewListenTrigger = false;
-            if (voiceMicBtn != null) voiceMicBtn.setText("🎙️");
+            setVoiceMicListeningState(false);
             Toast.makeText(service, "Voice input unavailable", Toast.LENGTH_SHORT).show();
         }
     }
@@ -1892,13 +2099,14 @@ public class IrisFloatingCopilot {
             final float startSy, final float targetSy,
             final float initVTx, final float initVSx, final float initVSy
     ) {
-        final View target = pillIconText != null ? pillIconText : pillView;
+        final View target = pillInnerVisual != null ? pillInnerVisual : pillView;
         if (target == null) return;
         stopPillSpring();
 
         final boolean isLeft = "LEFT".equalsIgnoreCase(edgeSide);
-        target.setPivotX(isLeft ? dpToPx(8) : dpToPx(getPillWidthDp() - 8));
-        target.setPivotY(dpToPx(getPillHeightDp()) * 0.5f);
+        boolean isMiniOrb = "MINI_ORB".equalsIgnoreCase(copilotStyle);
+        target.setPivotX(isMiniOrb ? dpToPx(20) : (isLeft ? 0f : dpToPx(8)));
+        target.setPivotY(dpToPx(isMiniOrb ? 20 : (getPillHeightDp() - 6) * 0.5f));
 
         final float[] state = new float[]{
                 startTx, targetTx, initVTx,
@@ -1910,7 +2118,7 @@ public class IrisFloatingCopilot {
         pillSpringCallback = new Choreographer.FrameCallback() {
             @Override
             public void doFrame(long frameTimeNanos) {
-                if (target == null || !isPillAttached) {
+                if (target == null || (!isPillAttached && (pillView == null || pillView.getParent() == null))) {
                     pillSpringCallback = null;
                     return;
                 }
@@ -2093,36 +2301,42 @@ public class IrisFloatingCopilot {
             return;
         }
         cancelAutoHide();
-        if (pillView != null) {
-            pillView.setAlpha(1f);
-            if (isPillAttached && !pillView.isAttachedToWindow()) {
-                isPillAttached = false;
-            }
-        }
-        if (!isPillAttached && pillView != null) {
+        if (pillView == null || pillParams == null) return;
+        pillView.setVisibility(View.VISIBLE);
+        pillView.setAlpha(1f);
+        View target = pillInnerVisual != null ? pillInnerVisual : pillView;
+        target.setVisibility(View.VISIBLE);
+        target.setAlpha(1f);
+
+        if (pillView.getParent() == null) {
             try {
                 boolean isLeft = "LEFT".equalsIgnoreCase(edgeSide);
-                float startTx = isLeft ? -dpToPx(24) : dpToPx(24);
-                View target = pillIconText != null ? pillIconText : pillView;
-                pillView.setAlpha(1f);
+                float startTx = isLeft ? -dpToPx(20) : dpToPx(20);
                 target.setTranslationX(startTx);
-                target.setScaleX(0.35f);
-                target.setScaleY(0.55f);
+                target.setScaleX(0.55f);
+                target.setScaleY(0.70f);
                 windowManager.addView(pillView, pillParams);
                 isPillAttached = true;
-                runPillSpring(startTx, 0f, 0.35f, 1.0f, 0.55f, 1.0f, isLeft ? 580f : -580f, 5.4f, 4.2f);
+                runPillSpring(startTx, 0f, 0.55f, 1.0f, 0.70f, 1.0f, isLeft ? 480f : -480f, 4.4f, 3.6f);
             } catch (Exception e) {
-                if (pillView.isAttachedToWindow()) {
-                    isPillAttached = true;
-                }
+                isPillAttached = pillView.getParent() != null;
+                target.setTranslationX(0f);
+                target.setScaleX(1f);
+                target.setScaleY(1f);
                 Log.e(TAG, "Error adding pill view", e);
             }
-        } else if (isPillAttached && !isCardAttached && pillSpringCallback == null && pillIconText != null) {
-            if (pillIconText.getScaleX() < 0.9f || pillIconText.getScaleY() < 0.9f) {
-                pillIconText.setTranslationX(0f);
-                pillIconText.setScaleX(1f);
-                pillIconText.setScaleY(1f);
+        } else {
+            isPillAttached = true;
+            if (!isCardAttached && pillSpringCallback == null) {
+                if (target.getScaleX() < 0.9f || target.getScaleY() < 0.9f || Math.abs(target.getTranslationX()) > 1f) {
+                    target.setTranslationX(0f);
+                    target.setScaleX(1f);
+                    target.setScaleY(1f);
+                }
             }
+            try {
+                windowManager.updateViewLayout(pillView, pillParams);
+            } catch (Exception ignored) {}
         }
         scheduleAutoHide();
     }
@@ -2130,14 +2344,16 @@ public class IrisFloatingCopilot {
     public void hidePill() {
         cancelAutoHide();
         stopPillSpring();
-        if (isPillAttached && pillView != null) {
+        if (pillView != null && (isPillAttached || pillView.getParent() != null)) {
             try {
-                windowManager.removeView(pillView);
+                windowManager.removeViewImmediate(pillView);
             } catch (Exception e) {
-                Log.e(TAG, "Error removing pill view", e);
+                try { windowManager.removeView(pillView); } catch (Exception ignored) {}
             } finally {
                 isPillAttached = false;
             }
+        } else {
+            isPillAttached = false;
         }
     }
 
@@ -2154,33 +2370,65 @@ public class IrisFloatingCopilot {
         }
     }
 
+    private void runContextualDefaultAction() {
+        String effMode = !"AUTO".equalsIgnoreCase(personaMode) ? personaMode.toUpperCase() : currentScreenMode;
+        if ("INTERVIEW".equals(effMode)) {
+            executeAction("INTERVIEW_ANSWER");
+        } else if ("STUDENT".equals(effMode)) {
+            executeAction("STUDENT_SOLVE");
+        } else if (hasActiveDraft) {
+            executeAction("REWRITE");
+        } else if ("CHAT".equals(effMode) || "EMAIL".equals(effMode)) {
+            executeAction("REPLY");
+        } else if ("BROWSER".equals(effMode)) {
+            executeAction("SUMMARIZE");
+        }
+    }
+
     public void showCard() {
         if (isScreenLocked(service)) {
             hideCard();
             hidePill();
+            hideKeyboardBar();
             return;
         }
         cancelAutoHide();
-        hideAutoSuggestBox();
+        hideKeyboardBar();
+        hideInlineNotifBanner();
+        hidePill();
         stopCardSpring();
-        if (!isCardAttached && cardView != null) {
+        ensureCardViewCreated();
+        if (cardView != null && cardView.getParent() == null) {
             try {
                 refreshContext();
+                DisplayMetrics dm = service.getResources().getDisplayMetrics();
+                int screenH = dm.heightPixels > 0 ? dm.heightPixels : 2200;
+                if (!"INTERVIEW".equalsIgnoreCase(personaMode)) {
+                    cardParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+                    cardParams.x = 0;
+                    cardParams.y = lastKnownImeTopPx > dpToPx(160)
+                            ? Math.max(dpToPx(12), screenH - lastKnownImeTopPx + dpToPx(8))
+                            : dpToPx(18);
+                }
                 cardParams.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
                 View target = cardInnerLayout != null ? cardInnerLayout : cardView;
                 cardView.setScaleX(1f);
                 cardView.setScaleY(1f);
                 cardView.setAlpha(1f);
-                target.setScaleX(0.08f);
-                target.setScaleY(0.14f);
-                target.setAlpha(0.25f);
+                target.setScaleX(0.92f);
+                target.setScaleY(0.92f);
+                target.setAlpha(0.15f);
                 windowManager.addView(cardView, cardParams);
                 isCardAttached = true;
                 runCardConnectedSpring(true, null);
+                // Zero-extra-tap intelligence: immediately run the primary action for this screen
+                runContextualDefaultAction();
             } catch (Exception e) {
+                isCardAttached = cardView.getParent() != null;
                 Log.e(TAG, "Error adding card view", e);
             }
-        } else if (isCardAttached && cardView != null) {
+        } else if (cardView != null) {
+            isCardAttached = true;
             runCardConnectedSpring(true, null);
         }
     }
@@ -2214,10 +2462,8 @@ public class IrisFloatingCopilot {
         stopCardSpring();
         stopTopIslandSpring();
         hideAuroraScreenOverlay();
-        if (isAutoSuggestAttached && autoSuggestView != null) {
-            try { windowManager.removeViewImmediate(autoSuggestView); } catch (Exception ignored) {}
-            isAutoSuggestAttached = false;
-        }
+        hideInlineNotifBanner();
+        hideKeyboardBar();
         if (isCardAttached && cardView != null) {
             try { windowManager.removeViewImmediate(cardView); } catch (Exception ignored) {}
             isCardAttached = false;
@@ -2257,208 +2503,80 @@ public class IrisFloatingCopilot {
         executor.shutdownNow();
     }
 
-    private void createAutoSuggestView() {
-        boolean isLeft = "LEFT".equalsIgnoreCase(edgeSide);
-        autoSuggestView = new LinearLayout(service);
-        autoSuggestView.setOrientation(LinearLayout.VERTICAL);
+    private void createKeyboardBarView() {
+        kbBarView = new LinearLayout(service);
+        kbBarView.setOrientation(LinearLayout.HORIZONTAL);
+        kbBarView.setGravity(Gravity.CENTER_VERTICAL);
+        kbBarView.setPadding(dpToPx(7), dpToPx(5), dpToPx(7), dpToPx(5));
 
-        autoSuggestBg = new GradientDrawable();
-        autoSuggestBg.setShape(GradientDrawable.RECTANGLE);
-        float r = dpToPx(16);
-        autoSuggestBg.setCornerRadii(isLeft
-                ? new float[]{0, 0, r, r, r, r, 0, 0}
-                : new float[]{r, r, 0, 0, 0, 0, r, r});
-        autoSuggestBg.setColor(Color.parseColor("#EB060B18"));
-        autoSuggestBg.setStroke(dpToPx(1), Color.parseColor("#6600F2FF"));
-        autoSuggestView.setBackground(autoSuggestBg);
+        GradientDrawable barBg = new GradientDrawable();
+        barBg.setCornerRadius(dpToPx(20));
+        barBg.setColor(Color.parseColor("#F20D1017"));
+        barBg.setStroke(dpToPx(1), Color.parseColor("#24FFFFFF"));
+        kbBarView.setBackground(barBg);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            autoSuggestView.setElevation(dpToPx(14));
+            kbBarView.setElevation(dpToPx(14));
         }
 
-        // Slim Peek Edge Tab (shown only when tucked via › button)
-        autoSuggestPeekTab = new TextView(service);
-        autoSuggestPeekTab.setText("✨");
-        autoSuggestPeekTab.setGravity(Gravity.CENTER);
-        autoSuggestPeekTab.setTextColor(Color.parseColor("#00F2FF"));
-        autoSuggestPeekTab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        autoSuggestPeekTab.setPadding(dpToPx(6), dpToPx(14), dpToPx(6), dpToPx(14));
-        autoSuggestPeekTab.setVisibility(View.GONE);
-        autoSuggestPeekTab.setOnClickListener(v -> {
+        // Left: Crisp Vector Sparkle Button -> opens full anchored IRIS Copilot Sheet
+        FrameLayout orbBtn = new FrameLayout(service);
+        GradientDrawable orbBg = new GradientDrawable();
+        orbBg.setCornerRadius(dpToPx(15));
+        orbBg.setColor(Color.parseColor("#1C00F2FF"));
+        orbBg.setStroke(dpToPx(1), Color.parseColor("#4D00F2FF"));
+        orbBtn.setBackground(orbBg);
+        android.widget.ImageView orbIcon = CopilotVectorIcons.iconView(
+                service, CopilotVectorIcons.IconType.SPARKLE, 15f, Color.parseColor("#00F2FF"));
+        orbBtn.addView(orbIcon, new FrameLayout.LayoutParams(dpToPx(15), dpToPx(15), Gravity.CENTER));
+        orbBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            setAutoSuggestCollapsed(false);
-        });
-        autoSuggestView.addView(autoSuggestPeekTab);
-
-        // Expanded Container
-        autoSuggestExpandedWrap = new LinearLayout(service);
-        autoSuggestExpandedWrap.setOrientation(LinearLayout.VERTICAL);
-        autoSuggestExpandedWrap.setPadding(dpToPx(9), dpToPx(7), dpToPx(9), dpToPx(8));
-
-        // Header Row (supports vertical drag to reposition anywhere along the edge):
-        // [< Tools] + dynamic status label + [↻] + [›] tuck + [✕]
-        LinearLayout header = new LinearLayout(service);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(0, 0, 0, dpToPx(5));
-
-        final float[] dragState = new float[2]; // [startRawY, startParamY]
-        header.setOnTouchListener((v, event) -> {
-            if (autoSuggestParams == null || !isAutoSuggestAttached) return false;
-            switch (event.getAction()) {
-                case MotionEvent.ACTION_DOWN:
-                    dragState[0] = event.getRawY();
-                    dragState[1] = autoSuggestParams.y;
-                    return false;
-                case MotionEvent.ACTION_MOVE:
-                    float dy = event.getRawY() - dragState[0];
-                    if (Math.abs(dy) > dpToPx(6)) {
-                        DisplayMetrics dmDrag = service.getResources().getDisplayMetrics();
-                        int maxY = Math.max(dpToPx(240), dmDrag.heightPixels - dpToPx(220));
-                        autoSuggestParams.y = Math.max(dpToPx(72), Math.min(maxY, (int) (dragState[1] + dy)));
-                        try {
-                            windowManager.updateViewLayout(autoSuggestView, autoSuggestParams);
-                        } catch (Exception ignored) {}
-                        return true;
-                    }
-                    return false;
-                default:
-                    return false;
-            }
-        });
-
-        TextView backToCopilotBtn = new TextView(service);
-        backToCopilotBtn.setText("< Tools");
-        backToCopilotBtn.setTextColor(Color.parseColor("#041019"));
-        backToCopilotBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-        backToCopilotBtn.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        backToCopilotBtn.setPadding(dpToPx(7), dpToPx(2.5f), dpToPx(7), dpToPx(2.5f));
-        GradientDrawable backBg = new GradientDrawable();
-        backBg.setCornerRadius(dpToPx(9));
-        backBg.setColor(Color.parseColor("#00F2FF"));
-        backToCopilotBtn.setBackground(backBg);
-        backToCopilotBtn.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            hideAutoSuggestBox();
+            hideKeyboardBar();
             showCard();
         });
-        header.addView(backToCopilotBtn);
+        LinearLayout.LayoutParams orbLp = new LinearLayout.LayoutParams(dpToPx(30), dpToPx(30));
+        orbLp.setMarginEnd(dpToPx(7));
+        kbBarView.addView(orbBtn, orbLp);
 
-        autoSuggestHeaderLabel = new TextView(service);
-        autoSuggestHeaderLabel.setText(" ✨ Reply");
-        autoSuggestHeaderLabel.setTextColor(Color.parseColor("#CCFFFFFF"));
-        autoSuggestHeaderLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-        autoSuggestHeaderLabel.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        autoSuggestHeaderLabel.setSingleLine(true);
-        autoSuggestHeaderLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams lblLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lblLp.setMarginStart(dpToPx(4));
-        header.addView(autoSuggestHeaderLabel, lblLp);
+        // Center: Horizontal Scrollable Single-Line Pills (Replies or Draft Rewrite Tools)
+        HorizontalScrollView scroll = new HorizontalScrollView(service);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        kbBarChipsRow = new LinearLayout(service);
+        kbBarChipsRow.setOrientation(LinearLayout.HORIZONTAL);
+        kbBarChipsRow.setGravity(Gravity.CENTER_VERTICAL);
+        scroll.addView(kbBarChipsRow);
+        kbBarView.addView(scroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView refreshBtn = new TextView(service);
-        refreshBtn.setText("↻");
-        refreshBtn.setTextColor(Color.parseColor("#00F2FF"));
-        refreshBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        refreshBtn.setPadding(dpToPx(4), dpToPx(1), dpToPx(4), dpToPx(1));
-        refreshBtn.setOnClickListener(v -> {
+        // Right: Clean Segmented Tone Cycle Pill (Natural -> Pro -> Concise -> Friendly)
+        kbBarVibeBtn = new TextView(service);
+        kbBarVibeBtn.setText("Natural");
+        kbBarVibeBtn.setTextColor(Color.parseColor("#CBD5E1"));
+        kbBarVibeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        kbBarVibeBtn.setTypeface(TYPEFACE_MEDIUM);
+        kbBarVibeBtn.setPadding(dpToPx(10), dpToPx(5), dpToPx(10), dpToPx(5));
+        GradientDrawable vibeBg = new GradientDrawable();
+        vibeBg.setCornerRadius(dpToPx(14));
+        vibeBg.setColor(Color.parseColor("#12FFFFFF"));
+        vibeBg.setStroke(dpToPx(1), Color.parseColor("#22FFFFFF"));
+        kbBarVibeBtn.setBackground(vibeBg);
+        kbBarVibeBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            lastAutoSuggestKey = "";
-            dismissedAutoSuggestKey = "";
-            evaluateAutoChatSuggestion();
+            if ("AUTO".equals(kbBarVibe)) { kbBarVibe = "PRO"; kbBarVibeBtn.setText("Pro"); }
+            else if ("PRO".equals(kbBarVibe)) { kbBarVibe = "SHORT"; kbBarVibeBtn.setText("Concise"); }
+            else if ("SHORT".equals(kbBarVibe)) { kbBarVibe = "CHILL"; kbBarVibeBtn.setText("Friendly"); }
+            else { kbBarVibe = "AUTO"; kbBarVibeBtn.setText("Natural"); }
+            lastKbBarKey = "";
+            evaluateKeyboardBarContent();
         });
-        header.addView(refreshBtn);
-
-        autoSuggestTuckBtn = new TextView(service);
-        autoSuggestTuckBtn.setText(isLeft ? "‹" : "›");
-        autoSuggestTuckBtn.setTextColor(Color.parseColor("#AAFFFFFF"));
-        autoSuggestTuckBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
-        autoSuggestTuckBtn.setPadding(dpToPx(4), 0, dpToPx(4), 0);
-        autoSuggestTuckBtn.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            setAutoSuggestCollapsed(true);
-        });
-        header.addView(autoSuggestTuckBtn);
-
-        TextView closeBtn = new TextView(service);
-        closeBtn.setText("✕");
-        closeBtn.setTextColor(Color.parseColor("#99FFFFFF"));
-        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
-        closeBtn.setPadding(dpToPx(4), dpToPx(1), dpToPx(1), dpToPx(1));
-        closeBtn.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            dismissedAutoSuggestKey = lastAutoSuggestKey;
-            hideAutoSuggestBox();
-        });
-        header.addView(closeBtn);
-        autoSuggestExpandedWrap.addView(header);
-
-        // Built-in 1-Tap Vibe Toggle Row: [Auto] [Chill] [Pro] [Witty]
-        autoSuggestVibeRow = new LinearLayout(service);
-        autoSuggestVibeRow.setOrientation(LinearLayout.HORIZONTAL);
-        autoSuggestVibeRow.setGravity(Gravity.CENTER_VERTICAL);
-        autoSuggestVibeRow.setPadding(0, 0, 0, dpToPx(5));
-        autoSuggestVibeBtns.clear();
-        String[][] vibes = {
-                {"AUTO", "Auto"},
-                {"CHILL", "Chill"},
-                {"PRO", "Pro"},
-                {"WITTY", "Witty"}
-        };
-        for (int i = 0; i < vibes.length; i++) {
-            final String vibeId = vibes[i][0];
-            final String vibeLabel = vibes[i][1];
-            TextView vb = new TextView(service);
-            vb.setText(vibeLabel);
-            vb.setGravity(Gravity.CENTER);
-            vb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-            vb.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-            vb.setPadding(dpToPx(4), dpToPx(2.5f), dpToPx(4), dpToPx(2.5f));
-            LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i < vibes.length - 1) vlp.setMarginEnd(dpToPx(3));
-            vb.setOnClickListener(v -> {
-                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                if (!vibeId.equals(autoSuggestVibe)) {
-                    autoSuggestVibe = vibeId;
-                    updateAutoSuggestVibeStyles();
-                    lastAutoSuggestKey = "";
-                    dismissedAutoSuggestKey = "";
-                    evaluateAutoChatSuggestion();
-                }
-            });
-            autoSuggestVibeBtns.put(vibeId, vb);
-            autoSuggestVibeRow.addView(vb, vlp);
-        }
-        updateAutoSuggestVibeStyles();
-        autoSuggestExpandedWrap.addView(autoSuggestVibeRow);
-
-        // 3 Reply Chips Container
-        autoSuggestList = new LinearLayout(service);
-        autoSuggestList.setOrientation(LinearLayout.VERTICAL);
-        autoSuggestExpandedWrap.addView(autoSuggestList);
-
-        // Contextual Smart Action Chips Row (Remind / Call / Copy # / Maps / Open URL)
-        autoSuggestActionsRow = new LinearLayout(service);
-        autoSuggestActionsRow.setOrientation(LinearLayout.HORIZONTAL);
-        autoSuggestActionsRow.setGravity(Gravity.CENTER_VERTICAL);
-        autoSuggestActionsRow.setPadding(0, dpToPx(2), 0, 0);
-        autoSuggestActionsRow.setVisibility(View.GONE);
-        autoSuggestExpandedWrap.addView(autoSuggestActionsRow);
-
-        // Subtle hint footer
-        TextView hintTxt = new TextView(service);
-        hintTxt.setText("Tap: insert  •  Hold: send");
-        hintTxt.setTextColor(Color.parseColor("#55FFFFFF"));
-        hintTxt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8f);
-        hintTxt.setGravity(Gravity.CENTER_HORIZONTAL);
-        hintTxt.setPadding(0, dpToPx(2), 0, 0);
-        autoSuggestExpandedWrap.addView(hintTxt);
-
-        autoSuggestView.addView(autoSuggestExpandedWrap);
+        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        vlp.setMarginStart(dpToPx(6));
+        kbBarView.addView(kbBarVibeBtn, vlp);
 
         DisplayMetrics dm = service.getResources().getDisplayMetrics();
-        int screenH = dm.heightPixels > 0 ? dm.heightPixels : 2200;
-
-        autoSuggestParams = new WindowManager.LayoutParams(
-                dpToPx(224),
+        int barW = Math.max(dpToPx(280), dm.widthPixels - dpToPx(16));
+        kbBarParams = new WindowManager.LayoutParams(
+                barW,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                         ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
@@ -2468,286 +2586,321 @@ public class IrisFloatingCopilot {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
         );
-        autoSuggestParams.gravity = Gravity.TOP | (isLeft ? Gravity.START : Gravity.END);
-        autoSuggestParams.x = 0;
-        autoSuggestParams.y = Math.max(dpToPx(120), (int) (screenH * 0.32f));
+        kbBarParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        kbBarParams.x = 0;
+        kbBarParams.y = Math.max(dpToPx(120), (int) (dm.heightPixels * 0.52f));
     }
 
-    private void updateAutoSuggestVibeStyles() {
-        for (Map.Entry<String, TextView> entry : autoSuggestVibeBtns.entrySet()) {
-            boolean active = entry.getKey().equals(autoSuggestVibe);
-            TextView btn = entry.getValue();
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dpToPx(7));
-            bg.setColor(active ? Color.parseColor("#3300F2FF") : Color.parseColor("#12FFFFFF"));
-            bg.setStroke(dpToPx(0.7f), active ? Color.parseColor("#CC00F2FF") : Color.parseColor("#24FFFFFF"));
-            btn.setBackground(bg);
-            btn.setTextColor(active ? Color.parseColor("#00F2FF") : Color.parseColor("#99FFFFFF"));
-        }
-    }
-
-    private void setAutoSuggestCollapsed(boolean collapsed) {
-        isAutoSuggestCollapsed = collapsed;
-        if (autoSuggestExpandedWrap != null) {
-            autoSuggestExpandedWrap.setVisibility(collapsed ? View.GONE : View.VISIBLE);
-        }
-        if (autoSuggestPeekTab != null) {
-            autoSuggestPeekTab.setVisibility(collapsed ? View.VISIBLE : View.GONE);
-        }
-        if (autoSuggestParams != null) {
-            autoSuggestParams.width = collapsed ? dpToPx(28) : dpToPx(224);
-            if (isAutoSuggestAttached && autoSuggestView != null) {
-                try {
-                    windowManager.updateViewLayout(autoSuggestView, autoSuggestParams);
-                } catch (Exception ignored) {}
+    private void showKeyboardBar() {
+        if (kbBarView == null || kbBarParams == null || isScreenLocked(service) || isCardAttached || isAuroraAttached) return;
+        kbBarView.setVisibility(View.VISIBLE);
+        if (kbBarChipsRow != null && kbBarChipsRow.getChildCount() == 0) {
+            String[][] quickSeed = {{"Smart Reply", "REPLY"}, {"Proofread", "REWRITE"}, {"Translate", "TRANSLATE"}};
+            for (final String[] qs : quickSeed) {
+                TextView p = makeKbBarPill(qs[0], "REPLY".equals(qs[1]));
+                p.setOnClickListener(v -> {
+                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    hideKeyboardBar();
+                    showCard();
+                    executeAction(qs[1]);
+                });
+                kbBarChipsRow.addView(p);
             }
         }
+        if (kbBarView.getParent() == null) {
+            try {
+                kbBarView.animate().cancel();
+                kbBarView.setAlpha(0f);
+                kbBarView.setTranslationY(dpToPx(6));
+                windowManager.addView(kbBarView, kbBarParams);
+                isKbBarAttached = true;
+                kbBarView.animate().alpha(1f).translationY(0f).setDuration(150L).start();
+            } catch (Exception e) {
+                isKbBarAttached = kbBarView.getParent() != null;
+                kbBarView.setAlpha(1f);
+                kbBarView.setTranslationY(0f);
+                Log.e(TAG, "Failed to attach kbBarView", e);
+            }
+        } else {
+            isKbBarAttached = true;
+            if (kbBarView.getAlpha() < 0.95f) {
+                kbBarView.animate().alpha(1f).translationY(0f).setDuration(110L).start();
+            }
+            try {
+                windowManager.updateViewLayout(kbBarView, kbBarParams);
+            } catch (Exception ignored) {}
+        }
     }
 
-    private void showAutoSuggestBox() {
-        if (autoSuggestView == null || autoSuggestParams == null || isScreenLocked(service) || isCardAttached || isAuroraAttached) {
+    public void hideKeyboardBar() {
+        mainHandler.removeCallbacks(kbBarCheckRunnable);
+        isKbBarEvalScheduled = false;
+        isKbBarInFlight = false;
+        kbBarSeq.incrementAndGet();
+        if (kbBarView != null && (isKbBarAttached || kbBarView.getParent() != null)) {
+            try {
+                kbBarView.animate().cancel();
+                windowManager.removeViewImmediate(kbBarView);
+            } catch (Exception e) {
+                try { windowManager.removeView(kbBarView); } catch (Exception ignored) {}
+            } finally {
+                isKbBarAttached = false;
+            }
+        } else {
+            isKbBarAttached = false;
+        }
+    }
+
+    private void scheduleKeyboardBarEval() {
+        if (!isEnabled || !"KEYBOARD_BAR".equalsIgnoreCase(copilotStyle) || !isKbBarAttached) return;
+        long now = System.currentTimeMillis();
+        long sinceKeystroke = now - lastUserTypingKeystrokeMs;
+        if (sinceKeystroke < 480L) {
+            mainHandler.removeCallbacks(kbBarCheckRunnable);
+            isKbBarEvalScheduled = true;
+            mainHandler.postDelayed(kbBarCheckRunnable, 480L - sinceKeystroke);
             return;
         }
-        boolean isLeft = "LEFT".equalsIgnoreCase(edgeSide);
-        autoSuggestParams.gravity = Gravity.TOP | (isLeft ? Gravity.START : Gravity.END);
-        autoSuggestParams.width = isAutoSuggestCollapsed ? dpToPx(28) : dpToPx(224);
-        if (autoSuggestTuckBtn != null) {
-            autoSuggestTuckBtn.setText(isLeft ? "‹" : "›");
-        }
-        if (autoSuggestBg != null) {
-            float r = dpToPx(16);
-            autoSuggestBg.setCornerRadii(isLeft
-                    ? new float[]{0, 0, r, r, r, r, 0, 0}
-                    : new float[]{r, r, 0, 0, 0, 0, r, r});
-        }
-        if (isAutoSuggestAttached && !autoSuggestView.isAttachedToWindow()) {
-            isAutoSuggestAttached = false;
-        }
-        if (!isAutoSuggestAttached) {
-            try {
-                autoSuggestView.setAlpha(0f);
-                autoSuggestView.setTranslationX(isLeft ? -dpToPx(44) : dpToPx(44));
-                windowManager.addView(autoSuggestView, autoSuggestParams);
-                isAutoSuggestAttached = true;
-                autoSuggestView.animate()
-                        .alpha(1f)
-                        .translationX(0f)
-                        .setDuration(240L)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.05f))
-                        .start();
-            } catch (Exception e) {
-                Log.e(TAG, "Failed to attach autoSuggestView", e);
-            }
+        if (isKbBarEvalScheduled) return;
+        long elapsed = now - lastKbBarEvalMs;
+        long delay = elapsed < 450L ? (450L - elapsed) : 180L;
+        isKbBarEvalScheduled = true;
+        mainHandler.postDelayed(kbBarCheckRunnable, delay);
+    }
+
+    private TextView makeKbBarPill(String label, boolean accent) {
+        TextView chip = new TextView(service);
+        chip.setText(label);
+        chip.setTextColor(accent ? Color.parseColor("#00F2FF") : Color.parseColor("#F1F5F9"));
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        chip.setTypeface(accent ? TYPEFACE_MEDIUM : TYPEFACE_REGULAR);
+        chip.setSingleLine(true);
+        chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        chip.setMaxWidth(dpToPx(220));
+        chip.setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dpToPx(14));
+        bg.setColor(accent ? Color.parseColor("#1A00F2FF") : Color.parseColor("#12FFFFFF"));
+        bg.setStroke(dpToPx(1), accent ? Color.parseColor("#4400F2FF") : Color.parseColor("#1FFFFFFF"));
+        chip.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMarginEnd(dpToPx(6));
+        chip.setLayoutParams(lp);
+        return chip;
+    }
+
+    private void renderKbBarDraftTools(final String draftText) {
+        if (kbBarChipsRow == null) return;
+        kbBarChipsRow.removeAllViews();
+        String[][] tools = {
+                {"Proofread", "Fix spelling and grammar cleanly while keeping my natural voice."},
+                {"Professional", "Rewrite in a clear, polite, professional tone."},
+                {"Concise", "Make it crisp and concise (max 10 words)."},
+                {"Friendly", "Rewrite in a warm, natural, friendly tone."},
+                {"Translate", "Translate naturally into clear English (or into the chat's language if already English)."}
+        };
+        for (final String[] tool : tools) {
+            TextView pill = makeKbBarPill(tool[0], true);
+            pill.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                Toast.makeText(service, tool[0] + "...", Toast.LENGTH_SHORT).show();
+                final int seq = kbBarSeq.incrementAndGet();
+                executor.execute(() -> {
+                    try {
+                        String sys = "You are a 1st-Person Human Ghostwriter rewriting [ME]'s draft text. " + tool[1]
+                                + " Output ONLY the single rewritten text, no quotes, no explanation.";
+                        String out = queryLLMDirect(sys, "Draft: \"" + draftText + "\"");
+                        if (out != null && !out.trim().isEmpty()) {
+                            final String cleaned = out.trim().replaceAll("^[\"']|[\"']$", "");
+                            mainHandler.post(() -> {
+                                if (seq != kbBarSeq.get()) return;
+                                injectText(cleaned);
+                                copyToClipboard(cleaned);
+                            });
+                        }
+                    } catch (Exception ignored) {}
+                });
+            });
+            kbBarChipsRow.addView(pill);
         }
     }
 
-    public void hideAutoSuggestBox() {
-        mainHandler.removeCallbacks(autoSuggestCheckRunnable);
-        isAutoSuggestEvalScheduled = false;
-        isAutoSuggestInFlight = false;
-        autoSuggestNoInputCount = 0;
-        isAutoSuggestCollapsed = false;
-        if (autoSuggestExpandedWrap != null) autoSuggestExpandedWrap.setVisibility(View.VISIBLE);
-        if (autoSuggestPeekTab != null) autoSuggestPeekTab.setVisibility(View.GONE);
-        autoSuggestSeq.incrementAndGet();
-        if (isAutoSuggestAttached && autoSuggestView != null) {
-            try {
-                windowManager.removeView(autoSuggestView);
-            } catch (Exception ignored) {
-            } finally {
-                isAutoSuggestAttached = false;
-            }
-        }
-    }
-
-    private void scheduleAutoSuggestEvaluation() {
-        if (!isEnabled || !autoChatSuggest || isScreenLocked(service) || isCardAttached || isAuroraAttached) return;
-        // Never cancel an already-scheduled evaluation (320ms keyboardWatchRunnable was starving the 650ms timer!)
-        if (isAutoSuggestEvalScheduled) return;
-        long elapsed = System.currentTimeMillis() - lastAutoSuggestEvalMs;
-        long delay = elapsed < 500L ? (500L - elapsed) : 280L;
-        isAutoSuggestEvalScheduled = true;
-        mainHandler.postDelayed(autoSuggestCheckRunnable, delay);
-    }
-
-    private void renderAutoSuggestChips(List<String> replies, String msgKey) {
-        if (autoSuggestList == null) return;
-        autoSuggestList.removeAllViews();
+    private void renderKbBarReplies(List<String> replies) {
+        if (kbBarChipsRow == null) return;
+        kbBarChipsRow.removeAllViews();
         for (final String reply : replies) {
             if (reply == null || reply.trim().isEmpty()) continue;
             final String cleanReply = reply.trim();
-            TextView chip = new TextView(service);
-            chip.setText(cleanReply);
-            chip.setTextColor(Color.WHITE);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-            chip.setMaxLines(3);
-            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            chip.setPadding(dpToPx(9), dpToPx(6), dpToPx(9), dpToPx(6));
-
-            GradientDrawable chipBg = new GradientDrawable();
-            chipBg.setCornerRadius(dpToPx(10));
-            chipBg.setColor(Color.parseColor("#1C00F2FF"));
-            chipBg.setStroke(dpToPx(0.8f), Color.parseColor("#4D00F2FF"));
-            chip.setBackground(chipBg);
-
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            lp.bottomMargin = dpToPx(5);
-            // Tap -> Insert into chat box so user can edit
-            chip.setOnClickListener(v -> {
+            TextView pill = makeKbBarPill(cleanReply, false);
+            pill.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                dismissedAutoSuggestKey = msgKey;
                 boolean inserted = injectText(cleanReply);
                 copyToClipboard(cleanReply);
-                hideAutoSuggestBox();
-                Toast.makeText(service, inserted ? "⚡ Reply inserted!" : "📋 Reply copied!", Toast.LENGTH_SHORT).show();
+                if (!inserted) {
+                    Toast.makeText(service, "Copied to clipboard", Toast.LENGTH_SHORT).show();
+                }
             });
-            // Long-press -> Insert AND auto-tap Send in one motion!
-            chip.setOnLongClickListener(v -> {
+            pill.setOnLongClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                dismissedAutoSuggestKey = msgKey;
                 boolean inserted = injectText(cleanReply);
                 copyToClipboard(cleanReply);
-                hideAutoSuggestBox();
                 if (inserted) {
                     mainHandler.postDelayed(() -> {
-                        boolean sent = false;
                         try {
                             AccessibilityNodeInfo sendBtn = lastSendButtonNode;
-                            if (sendBtn == null) {
-                                ScreenContextData fresh = extractScreenContext();
-                                sendBtn = fresh != null ? fresh.sendNode : null;
-                            }
                             if (sendBtn != null) {
                                 sendBtn.refresh();
-                                sent = sendBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                                sendBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK);
                             }
                         } catch (Exception ignored) {}
-                        Toast.makeText(service, sent ? "🚀 Sent!" : "⚡ Inserted!", Toast.LENGTH_SHORT).show();
-                    }, 150L);
-                } else {
-                    Toast.makeText(service, "📋 Reply copied!", Toast.LENGTH_SHORT).show();
+                    }, 140L);
                 }
                 return true;
             });
-            autoSuggestList.addView(chip, lp);
+            kbBarChipsRow.addView(pill);
         }
     }
 
-    private void renderAutoSuggestActionChips(ScreenContextData data, String latestTurn) {
-        if (autoSuggestActionsRow == null) return;
-        autoSuggestActionsRow.removeAllViews();
-        List<View> actions = new ArrayList<>();
-        String scanText = (latestTurn != null ? latestTurn : "");
+    private void evaluateKeyboardBarContent() {
+        lastKbBarEvalMs = System.currentTimeMillis();
+        if (!isEnabled || !"KEYBOARD_BAR".equalsIgnoreCase(copilotStyle) || !isKbBarAttached) return;
 
-        // 1. Time / Meeting Reminder chip (e.g. "meet at 7pm", "call at 8:30 pm")
-        java.util.regex.Matcher tm = TIME_MENTION_PATTERN.matcher(scanText);
-        if (tm.find()) {
-            try {
-                int hour = Integer.parseInt(tm.group(1));
-                int min = tm.group(2) != null ? Integer.parseInt(tm.group(2)) : 0;
-                String ampm = tm.group(3) != null ? tm.group(3).toLowerCase() : "";
-                if ("pm".equals(ampm) && hour < 12) hour += 12;
-                if ("am".equals(ampm) && hour == 12) hour = 0;
-                final int finalHour = hour;
-                final int finalMin = min;
-                final String timeLabel = tm.group(1) + (tm.group(2) != null ? ":" + tm.group(2) : "") + ampm;
-                final String msgLabel = data.partnerName != null && !data.partnerName.isEmpty()
-                        ? "Chat with " + data.partnerName : "IRIS Chat Reminder";
-                actions.add(createMiniActionChip("⏰ " + timeLabel, "#FFB800", () -> {
-                    try {
-                        Intent intent = new Intent(android.provider.AlarmClock.ACTION_SET_ALARM);
-                        intent.putExtra(android.provider.AlarmClock.EXTRA_HOUR, finalHour);
-                        intent.putExtra(android.provider.AlarmClock.EXTRA_MINUTES, finalMin);
-                        intent.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, msgLabel);
-                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        service.startActivity(intent);
-                        hideAutoSuggestBox();
-                    } catch (Exception e) {
-                        Toast.makeText(service, "⏰ Reminder noted for " + timeLabel, Toast.LENGTH_SHORT).show();
-                    }
-                }));
-            } catch (Exception ignored) {}
-        }
+        final ScreenContextData data = extractScreenContext();
+        if (data == null) return;
+        if (data.sendNode != null) this.lastSendButtonNode = data.sendNode;
 
-        // 2. Phone number Call / Copy chip
-        java.util.regex.Matcher pm = PHONE_PATTERN.matcher(scanText);
-        if (pm.find() && actions.size() < 2) {
-            final String phone = pm.group().trim();
-            if (phone.replaceAll("\\D", "").length() >= 8) {
-                actions.add(createMiniActionChip("📞 Call", "#00E676", () -> {
-                    try {
-                        Intent callIntent = new Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + phone));
-                        callIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        service.startActivity(callIntent);
-                        hideAutoSuggestBox();
-                    } catch (Exception ignored) {}
-                }));
+        final String draftText = data.currentDraft != null ? data.currentDraft.trim() : "";
+        if (draftText.length() >= 3) {
+            String draftKey = "DRAFT|" + draftText;
+            if (!draftKey.equals(lastKbBarKey)) {
+                lastKbBarKey = draftKey;
+                isKbBarInFlight = false;
+                renderKbBarDraftTools(draftText);
             }
-        }
-
-        // 3. URL Open chip
-        java.util.regex.Matcher um = URL_PATTERN.matcher(scanText);
-        if (um.find() && actions.size() < 2) {
-            final String url = um.group().trim();
-            actions.add(createMiniActionChip("🌐 Open", "#38BDF8", () -> {
-                try {
-                    Intent browse = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
-                    browse.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    service.startActivity(browse);
-                    hideAutoSuggestBox();
-                } catch (Exception ignored) {}
-            }));
-        }
-
-        // 4. Location / Maps chip
-        if (actions.size() < 2 && scanText.toLowerCase().matches(".*\\b(location|address|maps|meet at|come to|reach at)\\b.*")) {
-            final String query = scanText.replaceAll("^\\[[^\\]]+\\]:\\s*", "").trim();
-            actions.add(createMiniActionChip("🗺️ Maps", "#A78BFA", () -> {
-                try {
-                    Intent mapIntent = new Intent(Intent.ACTION_VIEW,
-                            android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(query)));
-                    mapIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    service.startActivity(mapIntent);
-                    hideAutoSuggestBox();
-                } catch (Exception ignored) {}
-            }));
-        }
-
-        if (actions.isEmpty()) {
-            autoSuggestActionsRow.setVisibility(View.GONE);
             return;
         }
-        autoSuggestActionsRow.setVisibility(View.VISIBLE);
-        for (int i = 0; i < actions.size(); i++) {
-            LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i < actions.size() - 1) alp.setMarginEnd(dpToPx(4));
-            autoSuggestActionsRow.addView(actions.get(i), alp);
-        }
-    }
 
-    private TextView createMiniActionChip(String label, String hexColor, Runnable onClick) {
-        TextView btn = new TextView(service);
-        btn.setText(label);
-        btn.setGravity(Gravity.CENTER);
-        btn.setTextColor(Color.parseColor(hexColor));
-        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-        btn.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        btn.setSingleLine(true);
-        btn.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        btn.setPadding(dpToPx(6), dpToPx(4), dpToPx(6), dpToPx(4));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dpToPx(8));
-        bg.setColor(Color.parseColor("#18FFFFFF"));
-        bg.setStroke(dpToPx(0.8f), Color.parseColor(hexColor));
-        btn.setBackground(bg);
-        btn.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            onClick.run();
+        if (!"CHAT".equals(data.screenMode)) {
+            String genKey = "GENERAL|" + data.packageName;
+            if (!genKey.equals(lastKbBarKey)) {
+                lastKbBarKey = genKey;
+                if (kbBarChipsRow != null) {
+                    kbBarChipsRow.removeAllViews();
+                    String[][] genTools = {{"Summarize", "SUMMARIZE"}, {"Translate", "TRANSLATE"}, {"Open Copilot", "OPEN"}};
+                    for (final String[] gt : genTools) {
+                        TextView p = makeKbBarPill(gt[0], "OPEN".equals(gt[1]));
+                        p.setOnClickListener(v -> {
+                            hideKeyboardBar();
+                            showCard();
+                            if (!"OPEN".equals(gt[1])) executeAction(gt[1]);
+                        });
+                        kbBarChipsRow.addView(p);
+                    }
+                }
+            }
+            return;
+        }
+
+        String latestTurn = (data.latestActiveTurn != null && !data.latestActiveTurn.trim().isEmpty())
+                ? data.latestActiveTurn.trim() : "";
+        if (latestTurn.isEmpty() && !data.texts.isEmpty()) {
+            int s = Math.max(0, data.texts.size() - 4);
+            latestTurn = android.text.TextUtils.join(" | ", data.texts.subList(s, data.texts.size())).trim();
+        }
+        final String partnerName = data.partnerName != null ? data.partnerName.trim() : "";
+        final String lastRole = data.lastSpeakerRole != null ? data.lastSpeakerRole : "";
+        final String msgKey = "CHAT|" + data.packageName + "|" + partnerName + "|" + lastRole + "|" + kbBarVibe + "|" + latestTurn;
+
+        if (msgKey.equals(lastKbBarKey)) {
+            if (!isKbBarInFlight && !cachedKbBarReplies.isEmpty() && kbBarChipsRow != null && kbBarChipsRow.getChildCount() == 0) {
+                renderKbBarReplies(cachedKbBarReplies);
+            }
+            return;
+        }
+
+        List<String> lruHit = kbBarLruCache.get(msgKey);
+        if (lruHit != null && !lruHit.isEmpty()) {
+            lastKbBarKey = msgKey;
+            isKbBarInFlight = false;
+            cachedKbBarReplies.clear();
+            cachedKbBarReplies.addAll(lruHit);
+            renderKbBarReplies(lruHit);
+            return;
+        }
+
+        lastKbBarKey = msgKey;
+        cachedKbBarReplies.clear();
+        isKbBarInFlight = true;
+        if (kbBarChipsRow != null) {
+            kbBarChipsRow.removeAllViews();
+            TextView thinkingPill = makeKbBarPill("Generating replies...", true);
+            thinkingPill.setAlpha(0.75f);
+            kbBarChipsRow.addView(thinkingPill);
+        }
+
+        final int seq = kbBarSeq.incrementAndGet();
+        final String dossierBlock = loadContactDossierBlock(partnerName);
+        final String styleDir = getPersonalStyleDirective();
+        final String memoryBlock = loadNativeMemoryBlock();
+        final String nowTimeStr = new java.text.SimpleDateFormat("EEEE, h:mm a", java.util.Locale.getDefault()).format(new java.util.Date());
+        final StringBuilder ctxBuilder = new StringBuilder();
+        for (String line : data.activeCurrentTopic) ctxBuilder.append("  ").append(line).append("\n");
+        if (ctxBuilder.length() == 0) ctxBuilder.append("  ").append(latestTurn).append("\n");
+        final String snippet = ctxBuilder.toString().trim();
+        final String finalLatestTurn = latestTurn;
+        final String vibe = kbBarVibe;
+
+        executor.execute(() -> {
+            List<String> parsed = new ArrayList<>();
+            try {
+                String vibeRule = "CHILL".equals(vibe) ? "Friendly, warm, relaxed."
+                        : "PRO".equals(vibe) ? "Polite, clear, professional."
+                        : "SHORT".equals(vibe) ? "Ultra-concise (2 to 6 words)."
+                        : "1) Concise & Natural, 2) Warm & Balanced, 3) Clear & Complete.";
+                String sys = "You are a 1st-Person Human Ghostwriter writing strictly AS [ME] to [PARTNER].\n"
+                        + "CURRENT REAL TIME: " + nowTimeStr + "\n" + dossierBlock
+                        + "If [ME] sent the last message, write natural follow-ups from [ME] (never reply to [ME] as [PARTNER]).\n"
+                        + "Match exact chat language (English/Hinglish/Hindi). Keep each reply crisp (3 to 12 words).\n"
+                        + "Style: " + vibeRule + styleDir
+                        + (memoryBlock.isEmpty() ? "" : "\n" + memoryBlock)
+                        + "\nReturn ONLY a valid JSON array of 3 strings: [\"r1\", \"r2\", \"r3\"].";
+                String usr = "Chat with " + partnerName + " (Last speaker: " + ("ME".equals(lastRole) ? "ME" : "PARTNER") + "):\n"
+                        + snippet + "\nLatest: " + finalLatestTurn + "\n3 replies from [ME]:";
+                String raw = queryLLMDirect(sys, usr);
+                if (raw != null) {
+                    int sIdx = raw.indexOf('[');
+                    int eIdx = raw.lastIndexOf(']');
+                    if (sIdx >= 0 && eIdx > sIdx) {
+                        JSONArray arr = new JSONArray(raw.substring(sIdx, eIdx + 1));
+                        for (int i = 0; i < arr.length() && parsed.size() < 3; i++) {
+                            String item = arr.optString(i, "").replaceAll("^\\[ME\\]:?\\s*", "").trim();
+                            if (item.length() >= 2 && item.length() <= 140) parsed.add(item);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+            if (parsed.isEmpty()) {
+                if ("ME".equals(lastRole)) {
+                    parsed.add("Any update?");
+                    parsed.add("Let me know when free");
+                    parsed.add("No rush");
+                } else {
+                    parsed.add("Sounds good");
+                    parsed.add("Got it, thanks");
+                    parsed.add("Give me a moment");
+                }
+            }
+            mainHandler.post(() -> {
+                if (seq != kbBarSeq.get()) return;
+                isKbBarInFlight = false;
+                kbBarLruCache.put(msgKey, new ArrayList<>(parsed));
+                if (!isKbBarAttached) return;
+                cachedKbBarReplies.clear();
+                cachedKbBarReplies.addAll(parsed);
+                renderKbBarReplies(parsed);
+            });
         });
-        return btn;
     }
 
     private static String readEncryptedPref(SharedPreferences prefs, String key, String fallback) {
@@ -2761,294 +2914,6 @@ public class IrisFloatingCopilot {
         if (value == null || value.isEmpty()) return;
         String enc = IrisKeystorePlugin.encryptNative(value);
         ed.putString(key, (enc != null && !enc.isEmpty()) ? enc : value);
-    }
-
-    private void saveContactTone(String partnerName, String dna) {
-        if (partnerName == null || partnerName.trim().isEmpty() || dna == null || dna.trim().isEmpty()) return;
-        try {
-            SharedPreferences prefs = service.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            org.json.JSONObject map = new org.json.JSONObject(readEncryptedPref(prefs, KEY_CONTACT_TONE_MAP, "{}"));
-            String key = partnerName.trim().toLowerCase();
-            if (map.length() > 40 && !map.has(key)) {
-                java.util.Iterator<String> it = map.keys();
-                if (it.hasNext()) map.remove(it.next());
-            }
-            map.put(key, dna.trim());
-            SharedPreferences.Editor ed = prefs.edit();
-            writeEncryptedPref(ed, KEY_CONTACT_TONE_MAP, map.toString());
-            ed.apply();
-        } catch (Exception ignored) {}
-    }
-
-    private String loadContactTone(String partnerName) {
-        if (partnerName == null || partnerName.trim().isEmpty()) return "";
-        try {
-            SharedPreferences prefs = service.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            org.json.JSONObject map = new org.json.JSONObject(readEncryptedPref(prefs, KEY_CONTACT_TONE_MAP, "{}"));
-            return map.optString(partnerName.trim().toLowerCase(), "");
-        } catch (Exception ignored) {
-            return "";
-        }
-    }
-
-    private void evaluateAutoChatSuggestion() {
-        lastAutoSuggestEvalMs = System.currentTimeMillis();
-        if (!isEnabled || !autoChatSuggest || isScreenLocked(service) || isCardAttached || isAuroraAttached) {
-            hideAutoSuggestBox();
-            return;
-        }
-        if (currentPackage == null || !"CHAT".equals(detectScreenMode(currentPackage))) {
-            hideAutoSuggestBox();
-            return;
-        }
-
-        final ScreenContextData data = extractScreenContext();
-        // Auto-hide when user closes the chat (require 2 consecutive checks while attached to avoid 1-frame Accessibility flicker)
-        if (data == null || !data.hasInput || !"CHAT".equals(data.screenMode)) {
-            if (!isAutoSuggestAttached) {
-                autoSuggestNoInputCount = 0;
-                return;
-            }
-            autoSuggestNoInputCount++;
-            if (autoSuggestNoInputCount >= 2) {
-                hideAutoSuggestBox();
-            } else if (!isAutoSuggestEvalScheduled) {
-                isAutoSuggestEvalScheduled = true;
-                mainHandler.postDelayed(autoSuggestCheckRunnable, 350L);
-            }
-            return;
-        }
-        autoSuggestNoInputCount = 0;
-
-        String latestTurn = (data.latestActiveTurn != null && !data.latestActiveTurn.trim().isEmpty())
-                ? data.latestActiveTurn.trim()
-                : "";
-        if (latestTurn.isEmpty() && data.texts != null && !data.texts.isEmpty()) {
-            int startIdx = Math.max(0, data.texts.size() - 4);
-            latestTurn = android.text.TextUtils.join(" | ", data.texts.subList(startIdx, data.texts.size())).trim();
-        }
-        if (latestTurn.isEmpty()) {
-            latestTurn = "NEW_CHAT_" + (data.partnerName != null ? data.partnerName : "");
-        }
-
-        if (data.sendNode != null) {
-            this.lastSendButtonNode = data.sendNode;
-        }
-        final String lastRole = data.lastSpeakerRole != null ? data.lastSpeakerRole : "";
-        final String draftText = data.currentDraft != null ? data.currentDraft.trim() : "";
-        final String partnerName = data.partnerName != null ? data.partnerName.trim() : "";
-        final String lastSenderName = (data.lastSenderName != null && !data.lastSenderName.trim().isEmpty())
-                ? data.lastSenderName.trim()
-                : partnerName;
-
-        // Per-contact style memory: save learned DNA when available, or restore remembered style for this contact
-        String resolvedWritingDna = data.detectedWritingDna != null ? data.detectedWritingDna.trim() : "";
-        if (!partnerName.isEmpty()) {
-            if (!resolvedWritingDna.isEmpty()) {
-                saveContactTone(partnerName, resolvedWritingDna);
-            } else {
-                resolvedWritingDna = loadContactTone(partnerName);
-            }
-        }
-        final String writingDna = resolvedWritingDna;
-
-        // Update header label so user immediately sees IRIS knows who spoke last
-        if (autoSuggestHeaderLabel != null) {
-            if (!draftText.isEmpty()) {
-                autoSuggestHeaderLabel.setText("✨ Finish");
-            } else if ("ME".equals(lastRole)) {
-                autoSuggestHeaderLabel.setText("✨ Follow-up");
-            } else if (!lastSenderName.isEmpty()) {
-                String shortName = lastSenderName.length() > 8 ? lastSenderName.substring(0, 8) + "…" : lastSenderName;
-                autoSuggestHeaderLabel.setText("✨ " + shortName);
-            } else {
-                autoSuggestHeaderLabel.setText("✨ Reply");
-            }
-        }
-
-        // Update contextual smart action chips (Remind / Call / Open URL / Maps)
-        renderAutoSuggestActionChips(data, latestTurn);
-
-        final String selectedVibe = autoSuggestVibe != null ? autoSuggestVibe : "AUTO";
-        final String draftKey = draftText.length() >= 3 ? draftText : "";
-        final String msgKey = data.packageName + "|" + partnerName + "|" + lastRole + "|" + selectedVibe + "|" + latestTurn + "|" + draftKey;
-        if (msgKey.equals(dismissedAutoSuggestKey)) {
-            return;
-        }
-
-        if (msgKey.equals(lastAutoSuggestKey)) {
-            if (isAutoSuggestInFlight) {
-                if (!isAutoSuggestAttached) showAutoSuggestBox();
-                return;
-            }
-            if (!cachedAutoSuggestReplies.isEmpty()) {
-                if (!isAutoSuggestAttached) {
-                    renderAutoSuggestChips(cachedAutoSuggestReplies, msgKey);
-                    showAutoSuggestBox();
-                }
-                return;
-            }
-        }
-
-        lastAutoSuggestKey = msgKey;
-        cachedAutoSuggestReplies.clear();
-        isAutoSuggestInFlight = true;
-        if (autoSuggestList != null) {
-            autoSuggestList.removeAllViews();
-            TextView loading = new TextView(service);
-            loading.setText(!draftText.isEmpty()
-                    ? "✨ Completing draft..."
-                    : ("ME".equals(lastRole) ? "✨ Thinking follow-ups..." : "✨ Reading chat..."));
-            loading.setTextColor(Color.parseColor("#9900F2FF"));
-            loading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-            loading.setPadding(dpToPx(6), dpToPx(6), dpToPx(6), dpToPx(6));
-            autoSuggestList.addView(loading);
-        }
-        showAutoSuggestBox();
-
-        final int seq = autoSuggestSeq.incrementAndGet();
-
-        // Update & load the exact same Per-Contact Relationship Dossier used by IRIS Copilot
-        if (!partnerName.isEmpty()) {
-            updateContactDossier(partnerName, writingDna, data.activeCurrentTopic);
-        }
-        final String contactDossierBlock = loadContactDossierBlock(partnerName);
-
-        // Build the exact same structured screen context block used by Copilot Smart Reply
-        final StringBuilder ctxBuilder = new StringBuilder();
-        ctxBuilder.append("App: ").append(data.appName).append(" (").append(data.screenMode).append(")\n");
-        if (!partnerName.isEmpty()) {
-            ctxBuilder.append("Chat Partner: ").append(partnerName)
-                    .append(" — [ME] = Phone Owner (you), [PARTNER (").append(partnerName)
-                    .append(")] = The other person talking to [ME].\n");
-        }
-        if (!writingDna.isEmpty()) {
-            ctxBuilder.append(writingDna).append("\n");
-        }
-        if (!draftText.isEmpty()) {
-            ctxBuilder.append("Current Draft in Input Box (typed by [ME]): \"").append(draftText).append("\"\n");
-        }
-        if (!data.olderResolvedTopic.isEmpty()) {
-            ctxBuilder.append("\n[OLDER RESOLVED TOPIC — ENDED EARLIER (BACKGROUND MEMORY ONLY, DO NOT REPLY TO THIS OLD TOPIC)]:\n");
-            int startOld = Math.max(0, data.olderResolvedTopic.size() - 10);
-            for (int i = startOld; i < data.olderResolvedTopic.size(); i++) {
-                ctxBuilder.append("  ").append(data.olderResolvedTopic.get(i)).append("\n");
-            }
-        }
-        ctxBuilder.append("\n[ACTIVE CURRENT TOPIC — NEW/LIVE TOPIC (REPLY STRICTLY TO THIS)]:\n");
-        if (!data.activeCurrentTopic.isEmpty()) {
-            int startAct = Math.max(0, data.activeCurrentTopic.size() - 12);
-            for (int i = startAct; i < data.activeCurrentTopic.size(); i++) {
-                ctxBuilder.append("  ").append(data.activeCurrentTopic.get(i)).append("\n");
-            }
-        } else {
-            ctxBuilder.append("  ").append(latestTurn).append("\n");
-        }
-        ctxBuilder.append("\n>>> LATEST ACTIVE TURN TO RESPOND TO <<<\n  ").append(latestTurn).append("\n");
-        if ("ME".equals(lastRole)) {
-            ctxBuilder.append("Note: [ME] sent the last message above. Generate natural follow-up messages from [ME] to [PARTNER] (do NOT reply as [PARTNER] answering [ME]!).\n");
-        } else {
-            ctxBuilder.append("Note: [PARTNER] sent the last message above. Generate [ME]'s direct 1st-person replies to [PARTNER]'s latest active message.\n");
-        }
-
-        final String structuredContext = ctxBuilder.toString().trim();
-        final String nowTimeStr = new java.text.SimpleDateFormat("EEEE, h:mm a", java.util.Locale.getDefault()).format(new java.util.Date());
-        final String memoryBlock = loadNativeMemoryBlock();
-        final String styleDir = getPersonalStyleDirective();
-        final String bioDir = getUserBioDirective();
-
-        executor.execute(() -> {
-            List<String> parsed = new ArrayList<>();
-            try {
-                String toneInstr;
-                if (!draftText.isEmpty()) {
-                    toneInstr = "The user [ME] is currently typing a draft (\"" + draftText + "\"). "
-                            + "Generate 3 improved, complete 1st-person versions of [ME]'s draft fitting the [ACTIVE CURRENT TOPIC] in this exact order: "
-                            + "1) Short & Casual, 2) Polite & Balanced, 3) Detailed & Complete.";
-                } else if ("CHILL".equals(selectedVibe)) {
-                    toneInstr = "Generate 3 distinct replies all matching this style/stance: super chill, relaxed, casual, friendly, short texting vibe.";
-                } else if ("PRO".equals(selectedVibe)) {
-                    toneInstr = "Generate 3 distinct replies all matching this style/stance: warm, polite, respectful, and professional (no slang).";
-                } else if ("WITTY".equals(selectedVibe)) {
-                    toneInstr = "Generate 3 distinct replies all matching this style/stance: playful, clever, warm, lighthearted wit.";
-                } else {
-                    toneInstr = "Generate 3 distinct replies covering 3 styles in this exact order: "
-                            + "1) Short & Casual (quick natural 1-liner matching [ME]'s texting style), "
-                            + "2) Polite & Balanced (warm, clear, and natural), "
-                            + "3) Detailed & Complete (thoughtful response addressing every point in the active topic).";
-                }
-
-                String sys = "You are a 1st-Person Human Ghostwriter writing the next text message strictly AS [ME] (the phone owner) to [PARTNER].\n"
-                        + "CURRENT REAL TIME: " + nowTimeStr + "\n"
-                        + contactDossierBlock
-                        + "CRITICAL RULES:\n"
-                        + "1. IDENTITY: Write strictly in the first person (\"I\", \"me\", \"my\") as the human user [ME]. NEVER identify as an AI, NEVER mention \"Iris\" or \"Iris Copilot\", and NEVER sound like a customer-service bot.\n"
-                        + "2. SPEAKER DIRECTION: [ME] is the phone owner sending this message. [PARTNER] is the other person. Answer [PARTNER]'s questions/comments (including media tags like [Photo], [Video], [Voice Note], [Missed Call]) from [ME]'s point of view. If [ME] sent the very last message on screen, write a natural follow-up from [ME] (do NOT answer [ME]'s own message as if you were [PARTNER]).\n"
-                        + "3. TOPIC BOUNDARY ISOLATION: Focus 100% on the [ACTIVE CURRENT TOPIC] and the >>> LATEST ACTIVE TURN TO RESPOND TO <<<. Completely ignore any finished discussions inside [OLDER RESOLVED TOPIC — ENDED EARLIER]. Never mix old resolved topics with the new active topic.\n"
-                        + "4. LANGUAGE & TONE MATCH: Match the exact language (English, Hinglish, Hindi, Spanish, etc.), slang, formality, and rhythm used by [ME] in the chat.\n"
-                        + "5. CONTEXT & MEMORY: Use current real time and the User Memory Vault below when relevant.\n"
-                        + toneInstr + styleDir
-                        + (memoryBlock.isEmpty() ? "" : "\n" + memoryBlock)
-                        + "\nReturn ONLY a valid JSON array of 3 strings: [\"reply1\", \"reply2\", \"reply3\"]. No markdown wrapper, no explanation.";
-
-                String usr = bioDir + structuredContext + "\nGhostwrite 3 ready-to-send replies from [ME] for the active current topic now:";
-
-                String raw = queryLLMDirect(sys, usr);
-                if (raw != null && !raw.trim().isEmpty()) {
-                    // Parse JSON array identically to Copilot Smart Reply (with clean newline fallback)
-                    String trimmedRaw = raw.trim();
-                    int arrStart = trimmedRaw.indexOf('[');
-                    int arrEnd = trimmedRaw.lastIndexOf(']');
-                    if (arrStart >= 0 && arrEnd > arrStart) {
-                        try {
-                            JSONArray arr = new JSONArray(trimmedRaw.substring(arrStart, arrEnd + 1));
-                            for (int i = 0; i < arr.length() && parsed.size() < 3; i++) {
-                                String item = arr.optString(i, "")
-                                        .replaceAll("^\\[ME\\]:?\\s*", "")
-                                        .trim();
-                                if (item.length() >= 2 && item.length() <= 240) {
-                                    parsed.add(item);
-                                }
-                            }
-                        } catch (Exception ignored) {}
-                    }
-                    if (parsed.isEmpty()) {
-                        for (String line : trimmedRaw.split("\n")) {
-                            String cleaned = line.replaceAll("^\\s*(?:[-•*]|\\d+[.):])\\s*", "")
-                                    .replaceAll("^\\[ME\\]:?\\s*", "")
-                                    .replaceAll("^[\"']|[\"'],?$", "")
-                                    .trim();
-                            if (cleaned.length() >= 2 && cleaned.length() <= 240
-                                    && !cleaned.equals("[") && !cleaned.equals("]") && !cleaned.startsWith("```")) {
-                                parsed.add(cleaned);
-                                if (parsed.size() >= 3) break;
-                            }
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Auto-suggest LLM query failed, using instant fallback", e);
-            }
-            if (parsed.isEmpty()) {
-                if ("ME".equals(lastRole)) {
-                    parsed.add("Let me know when you're free");
-                    parsed.add("Any update?");
-                    parsed.add("No rush 👍");
-                } else {
-                    parsed.add("Sounds good!");
-                    parsed.add("Okay, got it 👍");
-                    parsed.add("Give me a minute");
-                }
-            }
-            mainHandler.post(() -> {
-                if (seq != autoSuggestSeq.get()) return;
-                isAutoSuggestInFlight = false;
-                if (!isAutoSuggestAttached) return;
-                cachedAutoSuggestReplies.clear();
-                cachedAutoSuggestReplies.addAll(parsed);
-                renderAutoSuggestChips(parsed, msgKey);
-            });
-        });
     }
 
     public static void syncMemoryState(Context context, String memoriesJson, String historyJson) {
@@ -3091,7 +2956,7 @@ public class IrisFloatingCopilot {
     }
 
     private void handleIncomingReplyableNotification(final JSONObject notif) {
-        if (!isEnabled || !autoChatSuggest || isScreenLocked(service) || isCardAttached || isAuroraAttached) return;
+        if (!isEnabled || isScreenLocked(service) || isCardAttached || isAuroraAttached) return;
         final String pkg = notif.optString("packageName", "");
         final String notifKey = notif.optString("key", notif.optString("id", pkg));
         final String sender = notif.optString("title", "").trim();
@@ -3273,6 +3138,13 @@ public class IrisFloatingCopilot {
                         auroraTts.setLanguage(java.util.Locale.US);
                         auroraTts.setSpeechRate(0.98f);
                         isAuroraTtsReady = true;
+                        if (pendingAuroraUtteranceText != null) {
+                            final String queuedText = pendingAuroraUtteranceText;
+                            final String queuedId = pendingAuroraUtteranceId;
+                            pendingAuroraUtteranceText = null;
+                            pendingAuroraUtteranceId = null;
+                            mainHandler.post(() -> speakAuroraText(queuedText, queuedId));
+                        }
                         auroraTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                             @Override
                             public void onStart(String utteranceId) {
@@ -3339,6 +3211,12 @@ public class IrisFloatingCopilot {
                 .replaceAll("[*_~`#>]", "")
                 .trim();
         if (cleanSpoken.isEmpty()) return;
+        if (auroraTts == null) {
+            pendingAuroraUtteranceText = cleanSpoken;
+            pendingAuroraUtteranceId = utteranceId != null ? utteranceId : ("AURORA_TURN_" + System.currentTimeMillis());
+            ensureAuroraTtsInitialized();
+            return;
+        }
         if (auroraTts != null && isAuroraTtsReady) {
             try {
                 auroraModeState = 2;
@@ -3794,7 +3672,10 @@ public class IrisFloatingCopilot {
 
     public void showAuroraScreenOverlay() {
         if (isScreenLocked(service)) return;
-        hideAutoSuggestBox();
+        ensureAuroraOverlayCreated();
+        ensureAuroraTtsInitialized();
+        hideKeyboardBar();
+        hideInlineNotifBanner();
         lastAuroraShownAtMs = System.currentTimeMillis();
         // Snapshot the current screen immediately before showing the Top Bar Island
         lastAuroraScreenContext = extractScreenContext();
@@ -3822,17 +3703,18 @@ public class IrisFloatingCopilot {
             auroraInjectButton.setVisibility(View.GONE);
         }
 
-        if (auroraOverlayRoot != null && isAuroraAttached && !auroraOverlayRoot.isAttachedToWindow()) {
-            isAuroraAttached = false;
-        }
-        if (!isAuroraAttached && auroraOverlayRoot != null) {
+        if (auroraOverlayRoot != null && auroraOverlayRoot.getParent() == null) {
             try {
                 auroraOverlayRoot.setAlpha(1f);
                 windowManager.addView(auroraOverlayRoot, auroraParams);
                 isAuroraAttached = true;
             } catch (Exception e) {
+                isAuroraAttached = auroraOverlayRoot.getParent() != null;
                 Log.e(TAG, "Failed to attach Top Bar Island overlay", e);
             }
+        } else if (auroraOverlayRoot != null) {
+            isAuroraAttached = true;
+            auroraOverlayRoot.setAlpha(1f);
         }
         // Spring open the Top Bar Island right over the status bar / punch-hole camera!
         morphTopIslandToState(true, true);
@@ -3843,14 +3725,19 @@ public class IrisFloatingCopilot {
         stopAuroraVoiceListening();
         stopAuroraTts();
         stopTopIslandSpring();
-        if (isAuroraAttached && auroraOverlayRoot != null) {
+        if (auroraOverlayRoot != null && (isAuroraAttached || auroraOverlayRoot.getParent() != null)) {
             try {
-                windowManager.removeView(auroraOverlayRoot);
-            } catch (Exception ignored) {
+                windowManager.removeViewImmediate(auroraOverlayRoot);
+            } catch (Exception e) {
+                try { windowManager.removeView(auroraOverlayRoot); } catch (Exception ignored) {}
             } finally {
                 isAuroraAttached = false;
             }
+        } else {
+            isAuroraAttached = false;
         }
+        mainHandler.removeCallbacks(idleTtsShutdownRunnable);
+        mainHandler.postDelayed(idleTtsShutdownRunnable, 180_000L);
     }
 
     private void stopAuroraVoiceListening() {
@@ -3988,6 +3875,7 @@ public class IrisFloatingCopilot {
     // SUPERPOWER 6: Context-Chained Clipboard Super-Portal in the Top Bar Island
     public void showClipboardSuperPortal(String copiedText) {
         if (isScreenLocked(service) || isForegroundIrisHome() || copiedText == null || copiedText.trim().isEmpty()) return;
+        ensureAuroraOverlayCreated();
         mainHandler.removeCallbacks(clipboardPortalAutoCloseRunnable);
         lastAuroraScreenContext = extractScreenContext();
         auroraFollowupCount = 0;
@@ -4019,15 +3907,17 @@ public class IrisFloatingCopilot {
             auroraInjectButton.setVisibility(View.GONE);
         }
 
-        if (auroraOverlayRoot != null && isAuroraAttached && !auroraOverlayRoot.isAttachedToWindow()) {
-            isAuroraAttached = false;
-        }
-        if (!isAuroraAttached && auroraOverlayRoot != null) {
+        if (auroraOverlayRoot != null && auroraOverlayRoot.getParent() == null) {
             try {
                 auroraOverlayRoot.setAlpha(1f);
                 windowManager.addView(auroraOverlayRoot, auroraParams);
                 isAuroraAttached = true;
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+                isAuroraAttached = auroraOverlayRoot.getParent() != null;
+            }
+        } else if (auroraOverlayRoot != null) {
+            isAuroraAttached = true;
+            auroraOverlayRoot.setAlpha(1f);
         }
         morphTopIslandToState(true, true);
         mainHandler.postDelayed(clipboardPortalAutoCloseRunnable, 4800L);
@@ -4041,9 +3931,21 @@ public class IrisFloatingCopilot {
         try {
             SharedPreferences prefs = service.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             JSONObject allDossiers = new JSONObject(readEncryptedPref(prefs, KEY_CONTACT_DOSSIERS, "{}"));
-            if (allDossiers.length() > 40 && !allDossiers.has(cleanPartner)) {
+            while (allDossiers.length() >= 35 && !allDossiers.has(cleanPartner)) {
+                String oldestKey = null;
+                long oldestTs = Long.MAX_VALUE;
                 java.util.Iterator<String> it = allDossiers.keys();
-                if (it.hasNext()) allDossiers.remove(it.next());
+                while (it.hasNext()) {
+                    String k = it.next();
+                    JSONObject item = allDossiers.optJSONObject(k);
+                    long ts = item != null ? item.optLong("updatedAt", 0L) : 0L;
+                    if (oldestKey == null || ts < oldestTs) {
+                        oldestTs = ts;
+                        oldestKey = k;
+                    }
+                }
+                if (oldestKey != null) allDossiers.remove(oldestKey);
+                else break;
             }
             JSONObject dossier = allDossiers.optJSONObject(cleanPartner);
             if (dossier == null) dossier = new JSONObject();
@@ -5849,8 +5751,7 @@ public class IrisFloatingCopilot {
         this.hasActiveDraft = data.hasInput && !data.currentDraft.isEmpty();
 
         this.currentScreenMode = data.screenMode;
-        String appLabel = data.appName.toUpperCase();
-        cardTitle.setText("◈ IRIS // " + appLabel);
+        cardTitle.setText("IRIS Copilot");
         updateModeBadgeAndActions();
 
         List<String> combinedTexts = new ArrayList<>();
@@ -5863,13 +5764,16 @@ public class IrisFloatingCopilot {
             combinedTexts.addAll(data.texts);
         }
 
-        int textCount = combinedTexts.size();
-        String sub = (!deepScanBuffer.isEmpty() ? "📜 " + textCount + " stitched nodes" : textCount + " screen nodes");
-        if (hasActiveDraft) {
-            sub += " • Draft (" + data.currentDraft.length() + "c)";
+        String appDisplay = (data.appName != null && !data.appName.isEmpty()) ? data.appName : "Active Screen";
+        StringBuilder subSb = new StringBuilder(appDisplay);
+        if (data.partnerName != null && !data.partnerName.isEmpty()) {
+            subSb.append("  \u00B7  ").append(data.partnerName);
+        } else if (hasActiveDraft) {
+            subSb.append("  \u00B7  Draft ready");
+        } else if (!deepScanBuffer.isEmpty()) {
+            subSb.append("  \u00B7  Multi-page context");
         }
-        sub += " • Inspect ▾";
-        cardSubTitle.setText(sub);
+        cardSubTitle.setText(subSb.toString());
 
         if (entitiesBar != null && entitiesScroll != null) {
             entitiesBar.removeAllViews();
@@ -5974,7 +5878,9 @@ public class IrisFloatingCopilot {
         if (contextPreviewView != null) {
             contextPreviewView.setText(previewSb.toString().trim());
         }
-        resultsContainer.removeAllViews();
+        if (resultsContainer != null) {
+            resultsContainer.removeAllViews();
+        }
     }
 
     private String getPersonalStyleDirective() {
@@ -6057,7 +5963,7 @@ public class IrisFloatingCopilot {
                         mainHandler.post(() -> {
                             if (cardView != null) cardView.setVisibility(View.VISIBLE);
                             if (pillView != null) pillView.setVisibility(View.VISIBLE);
-                            loadingIndicator.setVisibility(View.VISIBLE);
+                            setSkeletonVisible(true);
                             resultsContainer.removeAllViews();
                         });
                         try {
@@ -6089,13 +5995,13 @@ public class IrisFloatingCopilot {
                                 String resp = queryGeminiVision(visionPrompt, base64Jpeg);
                                 lastAiResponse = resp != null ? resp : "";
                                 mainHandler.post(() -> {
-                                    loadingIndicator.setVisibility(View.GONE);
+                                    setSkeletonVisible(false);
                                     displayResults("VISION_SCAN", resp);
                                 });
                             }
                         } catch (Exception e) {
                             mainHandler.post(() -> {
-                                loadingIndicator.setVisibility(View.GONE);
+                                setSkeletonVisible(false);
                                 displayError("Vision Scan failed: " + e.getMessage());
                             });
                         }
@@ -6286,9 +6192,20 @@ public class IrisFloatingCopilot {
         }
     }
 
+    private void setSkeletonVisible(boolean visible) {
+        if (loadingIndicator == null) return;
+        loadingIndicator.setVisibility(visible ? View.VISIBLE : View.GONE);
+        Object tag = loadingIndicator.getTag();
+        if (tag instanceof android.animation.ValueAnimator) {
+            android.animation.ValueAnimator anim = (android.animation.ValueAnimator) tag;
+            if (visible && !anim.isStarted()) anim.start();
+            else if (!visible && anim.isRunning()) anim.cancel();
+        }
+    }
+
     private void executeAction(String action) {
         if (moreToolsGrid != null) moreToolsGrid.setVisibility(View.GONE);
-        loadingIndicator.setVisibility(View.VISIBLE);
+        setSkeletonVisible(true);
         resultsContainer.removeAllViews();
 
         boolean showFilterRow = "REPLY".equals(action) || "REWRITE".equals(action) || action.startsWith("COMPOSE:");
@@ -6425,13 +6342,13 @@ public class IrisFloatingCopilot {
                 String response = queryLLMDirect(systemPrompt, userPrompt);
                 lastAiResponse = response != null ? response : "";
                 mainHandler.post(() -> {
-                    loadingIndicator.setVisibility(View.GONE);
+                    setSkeletonVisible(false);
                     displayResults(action, response);
                 });
             } catch (Exception e) {
                 Log.e(TAG, "Error executing Copilot AI action", e);
                 mainHandler.post(() -> {
-                    loadingIndicator.setVisibility(View.GONE);
+                    setSkeletonVisible(false);
                     displayError(e.getMessage());
                 });
             }
@@ -6477,16 +6394,16 @@ public class IrisFloatingCopilot {
         }
 
         if (!items.isEmpty()) {
-            String[] autoBadges = new String[]{"⚡ SHORT & CASUAL", "👔 POLITE & BALANCED", "📝 DETAILED & COMPLETE"};
+            String[] autoBadges = new String[]{"CONCISE", "BALANCED", "COMPLETE"};
             for (int i = 0; i < items.size(); i++) {
                 String badgeLabel;
                 if (("REPLY".equals(action) || "REWRITE".equals(action) || action.startsWith("COMPOSE:"))
                         && "AUTO".equals(replyFilter) && i < autoBadges.length) {
                     badgeLabel = autoBadges[i];
                 } else if ("REPLY".equals(action)) {
-                    badgeLabel = "STYLE: " + replyFilter;
+                    badgeLabel = replyFilter;
                 } else {
-                    badgeLabel = "OPTION #" + (i + 1);
+                    badgeLabel = "OPTION " + (i + 1);
                 }
                 addSuggestionCard(items.get(i), badgeLabel);
             }
@@ -6501,90 +6418,99 @@ public class IrisFloatingCopilot {
             JSONArray arr = new JSONArray(prefs.getString(key, "[]"));
             arr.put(content);
             prefs.edit().putString(key, arr.toString()).apply();
-            Toast.makeText(service, "✓ Saved to IRIS " + label, Toast.LENGTH_SHORT).show();
+            Toast.makeText(service, "Saved to " + label, Toast.LENGTH_SHORT).show();
         } catch (Exception ignored) {}
     }
 
-    private void addSuggestionCard(String suggestion, String styleBadge) {
+    private void addSuggestionCard(final String suggestion, String styleBadge) {
         LinearLayout card = new LinearLayout(service);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8));
+        card.setPadding(dpToPx(13), dpToPx(10), dpToPx(12), dpToPx(10));
 
         GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setCornerRadius(dpToPx(10));
-        bg.setColor(Color.parseColor("#1C00F2FF"));
-        bg.setStroke(dpToPx(1), Color.parseColor("#3300F2FF"));
+        bg.setCornerRadius(dpToPx(14));
+        bg.setColor(Color.parseColor("#14FFFFFF"));
+        bg.setStroke(dpToPx(1), Color.parseColor("#22FFFFFF"));
         card.setBackground(bg);
 
-        // Header Row inside card: Style Badge on Left + Primary Actions (⋯, INSERT ↵, SEND ➤) on Right
+        // Top Row: Subtle Category Label + More (•••) + [Insert] + [Send ↗]
         LinearLayout topRow = new LinearLayout(service);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
-        topRow.setPadding(0, 0, 0, dpToPx(4));
+        topRow.setPadding(0, 0, 0, dpToPx(5));
 
         TextView badgeTv = new TextView(service);
         badgeTv.setText(styleBadge != null ? styleBadge : "SUGGESTION");
-        badgeTv.setTextColor(Color.parseColor("#8800F2FF"));
-        badgeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 7.5f);
-        badgeTv.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        topRow.addView(badgeTv, badgeLp);
+        badgeTv.setTextColor(Color.parseColor("#7DD3FC"));
+        badgeTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        badgeTv.setTypeface(TYPEFACE_MEDIUM);
+        badgeTv.setLetterSpacing(0.06f);
+        topRow.addView(badgeTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        // Secondary Drawer (Hidden until ⋯ is tapped)
         final LinearLayout extraRow = new LinearLayout(service);
         extraRow.setOrientation(LinearLayout.HORIZONTAL);
         extraRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        extraRow.setPadding(0, dpToPx(6), 0, 0);
+        extraRow.setPadding(0, dpToPx(8), 0, 0);
         extraRow.setVisibility(View.GONE);
 
-        // ⋯ More Toggle
         TextView moreBtn = new TextView(service);
-        moreBtn.setText("⋯");
-        moreBtn.setTextColor(Color.parseColor("#99FFFFFF"));
-        moreBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-        moreBtn.setPadding(dpToPx(8), dpToPx(2), dpToPx(8), dpToPx(2));
+        moreBtn.setText("\u2022\u2022\u2022");
+        moreBtn.setTextColor(Color.parseColor("#94A3B8"));
+        moreBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        moreBtn.setPadding(dpToPx(8), dpToPx(3), dpToPx(8), dpToPx(3));
         moreBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             extraRow.setVisibility(extraRow.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
         });
         topRow.addView(moreBtn);
 
-        // INSERT ↵
+        // Insert Pill
         TextView injectBtn = new TextView(service);
-        injectBtn.setText("INSERT ↵");
-        injectBtn.setTextColor(Color.BLACK);
-        injectBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-        injectBtn.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        injectBtn.setPadding(dpToPx(9), dpToPx(3.5f), dpToPx(9), dpToPx(3.5f));
+        injectBtn.setText("Insert");
+        injectBtn.setTextColor(Color.parseColor("#00F2FF"));
+        injectBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        injectBtn.setTypeface(TYPEFACE_MEDIUM);
+        injectBtn.setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4));
         GradientDrawable btnBg = new GradientDrawable();
-        btnBg.setShape(GradientDrawable.RECTANGLE);
-        btnBg.setCornerRadius(dpToPx(6));
-        btnBg.setColor(Color.parseColor("#00F2FF"));
+        btnBg.setCornerRadius(dpToPx(10));
+        btnBg.setColor(Color.parseColor("#1C00F2FF"));
+        btnBg.setStroke(dpToPx(1), Color.parseColor("#4D00F2FF"));
         injectBtn.setBackground(btnBg);
         injectBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             boolean success = injectText(suggestion);
-            Toast.makeText(service, success ? "✓ Inserted into " + (currentAppLabel.isEmpty() ? "app" : currentAppLabel) : "Copied to clipboard (Tap & hold to paste)", Toast.LENGTH_SHORT).show();
+            if (!success) {
+                Toast.makeText(service, "Copied to clipboard", Toast.LENGTH_SHORT).show();
+            }
             hideCard();
         });
         topRow.addView(injectBtn);
 
-        // SEND ➤ (Shown when Send button is detected on screen)
+        // Crisp Vector Send Button (when Send node is available)
         if (lastSendButtonNode != null) {
-            TextView sendNowBtn = new TextView(service);
-            sendNowBtn.setText("SEND ➤");
-            sendNowBtn.setTextColor(Color.BLACK);
-            sendNowBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-            sendNowBtn.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-            sendNowBtn.setPadding(dpToPx(8), dpToPx(3.5f), dpToPx(8), dpToPx(3.5f));
+            LinearLayout sendNowBtn = new LinearLayout(service);
+            sendNowBtn.setOrientation(LinearLayout.HORIZONTAL);
+            sendNowBtn.setGravity(Gravity.CENTER);
+            sendNowBtn.setPadding(dpToPx(9), dpToPx(4), dpToPx(9), dpToPx(4));
             GradientDrawable sendBg = new GradientDrawable();
-            sendBg.setShape(GradientDrawable.RECTANGLE);
-            sendBg.setCornerRadius(dpToPx(6));
-            sendBg.setColor(Color.parseColor("#10B981"));
+            sendBg.setCornerRadius(dpToPx(10));
+            sendBg.setColor(Color.parseColor("#00F2FF"));
             sendNowBtn.setBackground(sendBg);
-            LinearLayout.LayoutParams sendLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            sendLp.setMargins(dpToPx(4), 0, 0, 0);
+
+            TextView sendLbl = new TextView(service);
+            sendLbl.setText("Send ");
+            sendLbl.setTextColor(Color.parseColor("#061018"));
+            sendLbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+            sendLbl.setTypeface(TYPEFACE_MEDIUM);
+            sendNowBtn.addView(sendLbl);
+
+            android.widget.ImageView arrowIv = CopilotVectorIcons.iconView(
+                    service, CopilotVectorIcons.IconType.SEND, 12f, Color.parseColor("#061018"));
+            sendNowBtn.addView(arrowIv);
+
+            LinearLayout.LayoutParams sendLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sendLp.setMargins(dpToPx(6), 0, 0, 0);
             sendNowBtn.setLayoutParams(sendLp);
             sendNowBtn.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -6604,37 +6530,46 @@ public class IrisFloatingCopilot {
 
         card.addView(topRow);
 
-        // Suggestion Text (Tap text directly to copy)
+        // Clean Readable Body Text — 1-tap inserts directly into the app!
         TextView tv = new TextView(service);
         tv.setText(suggestion);
-        tv.setTextColor(Color.WHITE);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tv.setTextColor(Color.parseColor("#F8FAFC"));
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        tv.setTypeface(TYPEFACE_REGULAR);
+        tv.setLineSpacing(0, 1.26f);
         tv.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            copyToClipboard(suggestion);
-            Toast.makeText(service, "Copied to clipboard", Toast.LENGTH_SHORT).show();
+            boolean success = injectText(suggestion);
+            if (!success) {
+                Toast.makeText(service, "Copied to clipboard", Toast.LENGTH_SHORT).show();
+            }
+            hideCard();
         });
         card.addView(tv);
 
-        // Populate Secondary Drawer (✂️ Shorter, ➕ Longer, ➕ Task, 📝 Note)
-        extraRow.addView(createSecondaryCardAction("✂️ SHORTER", v -> executeAction("REFINE_SHORT:" + suggestion)));
-        extraRow.addView(createSecondaryCardAction("➕ LONGER", v -> executeAction("REFINE_DETAIL:" + suggestion)));
-        extraRow.addView(createSecondaryCardAction("➕ TASK", v -> saveToIrisItemQueue("copilot_saved_tasks", suggestion, "Tasks")));
-        extraRow.addView(createSecondaryCardAction("📝 NOTE", v -> saveToIrisItemQueue("copilot_saved_notes", suggestion, "Notes")));
+        // Clean Secondary Actions Row
+        extraRow.addView(createSecondaryCardAction("Shorter", v -> executeAction("REFINE_SHORT:" + suggestion)));
+        extraRow.addView(createSecondaryCardAction("Expand", v -> executeAction("REFINE_DETAIL:" + suggestion)));
+        extraRow.addView(createSecondaryCardAction("Copy", v -> {
+            copyToClipboard(suggestion);
+            Toast.makeText(service, "Copied", Toast.LENGTH_SHORT).show();
+        }));
+        extraRow.addView(createSecondaryCardAction("Save Note", v -> saveToIrisItemQueue("copilot_saved_notes", suggestion, "Notes")));
         card.addView(extraRow);
 
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, dpToPx(6));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, 0, dpToPx(7));
         resultsContainer.addView(card, lp);
     }
 
     private View createSecondaryCardAction(String label, View.OnClickListener onClick) {
         TextView tv = new TextView(service);
         tv.setText(label);
-        tv.setTextColor(Color.parseColor("#BBFFFFFF"));
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 7.5f);
-        tv.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        tv.setPadding(dpToPx(6), dpToPx(3), dpToPx(6), dpToPx(3));
+        tv.setTextColor(Color.parseColor("#94A3B8"));
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        tv.setTypeface(TYPEFACE_MEDIUM);
+        tv.setPadding(dpToPx(8), dpToPx(4), dpToPx(8), dpToPx(4));
         tv.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             onClick.onClick(v);
@@ -6645,55 +6580,59 @@ public class IrisFloatingCopilot {
     private void addTextCard(String content) {
         LinearLayout card = new LinearLayout(service);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8));
+        card.setPadding(dpToPx(13), dpToPx(11), dpToPx(13), dpToPx(10));
 
         GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setCornerRadius(dpToPx(10));
-        bg.setColor(Color.parseColor("#15FFFFFF"));
+        bg.setCornerRadius(dpToPx(14));
+        bg.setColor(Color.parseColor("#14FFFFFF"));
+        bg.setStroke(dpToPx(1), Color.parseColor("#1FFFFFFF"));
         card.setBackground(bg);
 
         TextView tv = new TextView(service);
         tv.setText(content);
-        tv.setTextColor(Color.parseColor("#EEEEEE"));
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
-        tv.setLineSpacing(0, 1.2f);
+        tv.setTextColor(Color.parseColor("#F1F5F9"));
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        tv.setTypeface(TYPEFACE_REGULAR);
+        tv.setLineSpacing(0, 1.32f);
         tv.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             copyToClipboard(content);
-            Toast.makeText(service, "Copied to clipboard", Toast.LENGTH_SHORT).show();
+            Toast.makeText(service, "Copied", Toast.LENGTH_SHORT).show();
         });
         card.addView(tv);
 
         LinearLayout btnRow = new LinearLayout(service);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
         btnRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        btnRow.setPadding(0, dpToPx(6), 0, 0);
+        btnRow.setPadding(0, dpToPx(8), 0, 0);
 
-        btnRow.addView(createSecondaryCardAction("➕ TASK", v -> saveToIrisItemQueue("copilot_saved_tasks", content, "Tasks")));
-        btnRow.addView(createSecondaryCardAction("📝 NOTE", v -> saveToIrisItemQueue("copilot_saved_notes", content, "Notes")));
-        btnRow.addView(createSecondaryCardAction("COPY", v -> {
+        btnRow.addView(createSecondaryCardAction("Save Task", v -> saveToIrisItemQueue("copilot_saved_tasks", content, "Tasks")));
+        btnRow.addView(createSecondaryCardAction("Save Note", v -> saveToIrisItemQueue("copilot_saved_notes", content, "Notes")));
+        btnRow.addView(createSecondaryCardAction("Copy", v -> {
             copyToClipboard(content);
-            Toast.makeText(service, "Copied to clipboard", Toast.LENGTH_SHORT).show();
+            Toast.makeText(service, "Copied", Toast.LENGTH_SHORT).show();
         }));
 
         TextView insertBtn = new TextView(service);
-        insertBtn.setText("INSERT ↵");
+        insertBtn.setText("Insert");
         insertBtn.setTextColor(Color.parseColor("#00F2FF"));
-        insertBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-        insertBtn.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
-        insertBtn.setPadding(dpToPx(6), dpToPx(3), dpToPx(6), dpToPx(3));
+        insertBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        insertBtn.setTypeface(TYPEFACE_MEDIUM);
+        insertBtn.setPadding(dpToPx(10), dpToPx(4), dpToPx(10), dpToPx(4));
         insertBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             boolean success = injectText(content);
-            Toast.makeText(service, success ? "✓ Inserted into " + (currentAppLabel.isEmpty() ? "app" : currentAppLabel) : "Copied to clipboard (Tap & hold to paste)", Toast.LENGTH_SHORT).show();
+            if (!success) {
+                Toast.makeText(service, "Copied to clipboard", Toast.LENGTH_SHORT).show();
+            }
             hideCard();
         });
         btnRow.addView(insertBtn);
 
         card.addView(btnRow);
 
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         resultsContainer.addView(card, lp);
     }
 

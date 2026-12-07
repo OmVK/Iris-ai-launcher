@@ -102,14 +102,14 @@ public class IrisAccessibilityService extends AccessibilityService {
                 }
             } catch (Exception ignored) {}
         } else if (eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-            long now = System.currentTimeMillis();
-            if (now - lastContentSyncMs >= 180L) {
-                lastContentSyncMs = now;
-                try {
-                    if (copilot != null) {
+            if (copilot != null && copilot.hasActiveOverlayOrRecentInput()) {
+                long now = System.currentTimeMillis();
+                if (now - lastContentSyncMs >= 400L) {
+                    lastContentSyncMs = now;
+                    try {
                         copilot.onAccessibilitySignal(eventType, pkgStr, false);
-                    }
-                } catch (Exception ignored) {}
+                    } catch (Exception ignored) {}
+                }
             }
         }
     }

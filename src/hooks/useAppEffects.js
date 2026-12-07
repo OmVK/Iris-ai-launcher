@@ -186,17 +186,19 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
             done: false,
             time: '',
           }))
-          localStorage.setItem('iris_day_tasks', JSON.stringify([...newTasks, ...existingTasks]))
+          const mergedTasks = [...newTasks, ...existingTasks].slice(0, 100)
+          localStorage.setItem('iris_day_tasks', JSON.stringify(mergedTasks))
           window.dispatchEvent(new CustomEvent('TASKS_SYNCED_GLOBALLY'))
         }
         if (Array.isArray(saved?.notes) && saved.notes.length > 0) {
           const existingNotes = JSON.parse(localStorage.getItem('iris_voice_notes') || '[]')
           const nowStr = new Date().toLocaleString()
           const newNotes = saved.notes.map((txt) => ({
-            text: String(txt),
+            text: String(txt).slice(0, 1000),
             time: nowStr,
           }))
-          localStorage.setItem('iris_voice_notes', JSON.stringify([...newNotes, ...existingNotes]))
+          const mergedNotes = [...newNotes, ...existingNotes].slice(0, 100)
+          localStorage.setItem('iris_voice_notes', JSON.stringify(mergedNotes))
         }
       } catch {}
     }
