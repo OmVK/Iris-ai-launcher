@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react'
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { SettingToggle } from './SettingControls'
 import SettingsSection from './SettingsSection'
 import {
+  isNative,
   isAccessibilityServiceEnabled,
   isUsageStatsEnabled,
   isNotificationAccessGranted,
+  isOverlayPermissionGranted,
   openPermissionSettings,
   authenticateBiometric,
   setDeveloperDebugMode,
@@ -26,21 +29,26 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
     hapticsEnabled: true,
   })
 
+  const [exportStatus, setExportStatus] = useState('')
+
   useEffect(() => {
-    const savedOverlay = localStorage.getItem('iris_overlay_enabled') === 'true'
     const savedHaptics = HapticFeedback.isEnabled()
-    setSettings(s => ({ ...s, overlayEnabled: savedOverlay, hapticsEnabled: savedHaptics }))
+    setSettings(s => ({ ...s, hapticsEnabled: savedHaptics }))
 
     const checkPerms = async () => {
-      const a11y = await isAccessibilityServiceEnabled()
-      const usage = await isUsageStatsEnabled()
-      const notif = await isNotificationAccessGranted()
-      const dbg = await getDeveloperDebugStatus()
+      const [a11y, usage, notif, overlay, dbg] = await Promise.all([
+        isAccessibilityServiceEnabled(),
+        isUsageStatsEnabled(),
+        isNotificationAccessGranted(),
+        isOverlayPermissionGranted(),
+        getDeveloperDebugStatus()
+      ])
       setSettings(s => ({
         ...s,
         accessibilityEnabled: a11y,
         usageStatsEnabled: usage,
         notificationAccessEnabled: notif,
+        overlayEnabled: overlay,
         debugMode: Boolean(dbg?.active),
         debugRemainingMin: Math.ceil((dbg?.remainingSec || 0) / 60),
       }))
@@ -71,9 +79,10 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
       }
       return
     }
-    setSettings(s => ({ ...s, [key]: value }))
-    if (key === 'overlayEnabled') localStorage.setItem('iris_overlay_enabled', value ? 'true' : 'false')
-    if (key === 'hapticsEnabled') HapticFeedback.setEnabled(value)
+    if (key === 'hapticsEnabled') {
+      setSettings(s => ({ ...s, hapticsEnabled: value }))
+      HapticFeedback.setEnabled(value)
+    }
   }
 
   return (
@@ -139,12 +148,9 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
         <SettingToggle
           icon="picture_in_picture"
           label="Overlay Permission"
-          sublabel="Floating recents panel"
+          sublabel="Floating recents & Copilot overlay"
           value={settings.overlayEnabled}
-          onChange={(v) => {
-            handleToggle('overlayEnabled', v)
-            openPermissionSettings('SYSTEM_ALERT_WINDOW')
-          }}
+          onChange={() => openPermissionSettings('SYSTEM_ALERT_WINDOW')}
         />
 
         <SettingToggle
@@ -160,20 +166,48 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
         <div>
           <p className="text-[10px] text-white/30 font-mono-data mb-2">LOG EXPORT</p>
           <button
-            onClick={() => {
+            onClick={async () => {
               const logs = localStorage.getItem('iris_system_notifications') || '[]'
+              const fileName = `iris-debug-log-${Date.now()}.json`
+              if (isNative) {
+                try {
+                  await Filesystem.writeFile({
+                    path: fileName,
+                    data: logs,
+                    directory: Directory.Documents,
+                    encoding: Encoding.UTF8,
+                  })
+                  setExportStatus(`Saved to Documents/${fileName}`)
+                  return
+                } catch {
+                  try {
+                    await Filesystem.writeFile({
+                      path: fileName,
+                      data: logs,
+                      directory: Directory.Data,
+                      encoding: Encoding.UTF8,
+                    })
+                    setExportStatus(`Saved to App Data/${fileName}`)
+                    return
+                  } catch {}
+                }
+              }
               const blob = new Blob([logs], { type: 'application/json' })
               const url = URL.createObjectURL(blob)
               const a = document.createElement('a')
               a.href = url
-              a.download = `iris-debug-log-${Date.now()}.json`
+              a.download = fileName
               a.click()
               URL.revokeObjectURL(url)
+              setExportStatus(`Exported ${fileName}`)
             }}
-            className="w-full py-2 rounded-xl bg-white/5 text-white/40 text-[10px] font-mono-data hover:bg-white/10 transition-all"
+            className="w-full py-2 rounded-xl bg-white/5 text-white/60 text-[10px] font-mono-data hover:bg-white/10 transition-all"
           >
             EXPORT DEBUG LOG
           </button>
+          {exportStatus && (
+            <p className="text-[9.5px] text-primary-fixed font-mono-data mt-1.5">{exportStatus}</p>
+          )}
         </div>
       </div>
     </SettingsSection>

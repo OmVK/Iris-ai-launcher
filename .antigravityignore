@@ -1,0 +1,52 @@
+# Antigravity context/index ignore (same syntax as .gitignore).
+# Keeps heavy artifacts, lockfiles, and stale plans out of AI context.
+
+# Dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+release/
+android/app/build/
+android/.gradle/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+.gradle/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Lockfiles and logs
+package-lock.json
+*.log
+temp_*/
+
+# Binary assets and screenshots
+/screenshot*.png
+/screen*.png
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.mp4
+*.mov
+*.zip
+*.tar
+*.onnx
+*.wasm
+
+# Secrets and local env
+.env
+.env.*
+*.local
+
+# VCS and tooling caches
+.git/
+.idea/
+.vscode/
+.eslintcache
+
+# Historical plans/specs and audit snapshots (reduce context noise)
+.superpowers/
+docs/superpowers/
+AUDIT.md

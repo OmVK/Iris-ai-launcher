@@ -1,5 +1,3 @@
-import { recordAppLaunch } from './predictiveRanker'
-
 export function routeAppClick(app, { onNavigate, launchApp, onTriggerChronoLock, lockedApps = [], isVaultUnlocked = false }, rect = null) {
   if (!app) return false
   if (app.path) {
@@ -9,7 +7,6 @@ export function routeAppClick(app, { onNavigate, launchApp, onTriggerChronoLock,
     if (isLocked && !isVaultUnlocked && onTriggerChronoLock) {
       onTriggerChronoLock(app)
     } else {
-      recordAppLaunch(app.packageId)
       launchApp(app.packageId, app.label, rect || app._clickRect || null)
     }
   }

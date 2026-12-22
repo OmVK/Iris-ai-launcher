@@ -2,10 +2,9 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { fetchZeroScreenFeed } from '../utils/zeroScreenData'
 import { useNotificationStore } from '../stores/notificationStore'
-import { useAppsStore } from '../stores/appsStore'
-import { getPredictedApps } from '../utils/predictiveRanker'
 import { launchApp } from './LauncherPlugin'
 import HapticFeedback from '../utils/HapticFeedback'
+import UnreadChatDigest from './UnreadChatDigest'
 
 function loadPendingTasks() {
   try {
@@ -27,9 +26,7 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
   const [dayTasks, setDayTasks] = useState(() => loadPendingTasks())
 
   const { history, clearHistory, deleteHistoryItem } = useNotificationStore(useShallow(s => ({ history: s.history, clearHistory: s.clearHistory, deleteHistoryItem: s.deleteHistoryItem })))
-  const installedApps = useAppsStore(s => s.installedApps)
 
-  const predictedApps = useMemo(() => getPredictedApps(installedApps, 4), [installedApps, isAppActive])
   const pendingTasks = useMemo(() => dayTasks.filter(t => t && !t.done && !t.completed).slice(0, 4), [dayTasks])
   const priorityNotifs = useMemo(() => history.slice(0, 3), [history])
 
@@ -187,22 +184,7 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
                 </div>
               )}
 
-              {predictedApps.length > 0 && (
-                <div className="pt-1 border-t border-white/10">
-                  <div className="text-[9px] font-mono-data uppercase tracking-wider text-white/45 mb-1.5">Predicted For Now</div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {predictedApps.map(app => (
-                      <button
-                        key={app.packageId}
-                        onClick={() => { HapticFeedback.light(); launchApp(app.packageId, app.label) }}
-                        className="px-2.5 py-1 rounded-full text-[10px] font-mono-data bg-[#00f2ff]/12 border border-[#00f2ff]/30 text-[#00f2ff] hover:bg-[#00f2ff]/20 transition-colors"
-                      >
-                        {app.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <UnreadChatDigest history={history} />
             </div>
 
             {/* AI Daily Briefing + Hot News Topics */}

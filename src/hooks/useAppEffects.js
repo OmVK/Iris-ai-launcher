@@ -5,6 +5,7 @@ import { useAppStore } from '../stores/appStore'
 import { useAppsStore, prewarmAppIcons } from '../stores/appsStore'
 import useBadgeStore from '../stores/badgeStore'
 import { useNotificationStore } from '../stores/notificationStore'
+import { normalizeCopilotSavedTask } from '../utils/copilotTaskSync'
 
 export default function useAppEffects({ isAppActive, setIsAppActive, setShowChronoLock, setShowVaultExplorer, setIsVaultUnlocked, setShowLiveConfigModal, setActivePage, loadNativeApps, lockedApps, fullscreenActive, isVaultUnlocked, powerSaveMode }) {
   useEffect(() => { setVaultPackages(lockedApps) }, [lockedApps])
@@ -180,12 +181,9 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
         if (Array.isArray(saved?.tasks) && saved.tasks.length > 0) {
           const existingTasks = JSON.parse(localStorage.getItem('iris_day_tasks') || '[]')
           const now = Date.now()
-          const newTasks = saved.tasks.map((txt, idx) => ({
-            id: `copilot_${now}_${idx}`,
-            text: String(txt).slice(0, 140),
-            done: false,
-            time: '',
-          }))
+          const newTasks = saved.tasks
+            .map((entry, idx) => normalizeCopilotSavedTask(entry, now, idx))
+            .filter(t => t.text.length > 0)
           const mergedTasks = [...newTasks, ...existingTasks].slice(0, 100)
           localStorage.setItem('iris_day_tasks', JSON.stringify(mergedTasks))
           window.dispatchEvent(new CustomEvent('TASKS_SYNCED_GLOBALLY'))

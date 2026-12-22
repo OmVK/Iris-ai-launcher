@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { getInstalledApps, isNative } from '../components/LauncherPlugin'
 import { BUILTIN_APPS as DEFAULT_APPS } from '../utils/constants'
+import { mergeInstalledAppsList, buildResetAppsState } from '../utils/appsMergeUtils'
 
 const IRIS_PACKAGE_IDS = new Set([
   'com.iris.settings', 'com.iris.optics',
@@ -64,38 +65,6 @@ try {
     }
   }
 } catch {}
-
-function autoPinDefaults(apps) {
-  const isEssential = (app) => {
-    const pkg = (app.packageId || '').toLowerCase()
-    const lbl = (app.label || '').toLowerCase()
-    const cat = (app.cat || '').toUpperCase()
-    if (pkg.includes('dialer') || pkg.includes('phone') || lbl === 'phone' || cat === 'COMMUNICATION') return 1
-    if (pkg.includes('messaging') || pkg.includes('message') || pkg.includes('.mms') || lbl.includes('message')) return 2
-    if (pkg.includes('chrome') || pkg.includes('browser') || pkg.includes('firefox') || lbl.includes('browser') || lbl.includes('chrome')) return 3
-    if (pkg.includes('camera') || lbl.includes('camera')) return 4
-    if (pkg.includes('gallery') || pkg.includes('photos') || lbl.includes('photos') || lbl.includes('gallery')) return 5
-    if (pkg.includes('settings') || lbl === 'settings') return 6
-    return 0
-  }
-
-  const matches = apps
-    .map(app => ({ app, score: isEssential(app) }))
-    .filter(x => x.score > 0)
-    .sort((a, b) => a.score - b.score)
-
-  const pinned = new Set()
-  matches.slice(0, 6).forEach(m => pinned.add(m.app.packageId))
-
-  if (pinned.size < 4 && apps.length > 0) {
-    apps.slice(0, 4).forEach(a => pinned.add(a.packageId))
-  }
-
-  return apps.map(app => ({
-    ...app,
-    isHome: pinned.has(app.packageId)
-  }))
-}
 
 let persistAppsTimer = null
 function persistInstalledAppsDeferred(apps) {
@@ -181,65 +150,25 @@ export const useAppsStore = create((set, get) => ({
   getAppFrequency: (packageId) => get().appFrequency[packageId] || 0,
 
   mergeNativeApps: (nativeApps) => set((s) => {
-    if (!nativeApps || nativeApps.length === 0) return s
-    const filtered = nativeApps.filter(app => !IRIS_PACKAGE_IDS.has(app.packageId))
     const currentApps = s.installedApps || []
-    const existingMap = new Map(currentApps.map(a => [a.packageId, a]))
-    const hasAnyHome = currentApps.some(a => a.isHome)
-
-    let updated = filtered.map(app => {
-      const existing = existingMap.get(app.packageId)
-      if (existing) {
-        const nextIcon = existing.customIcon || app.icon || existing.icon
-        return {
-          ...app,
-          isHome: existing.isHome ?? false,
-          customIcon: existing.customIcon,
-          customLabel: existing.customLabel,
-          icon: nextIcon
-        }
-      }
-      return app
-    })
-
-    if (!hasAnyHome && existingMap.size === 0 && updated.length > 0) {
-      updated = autoPinDefaults(updated)
+    const { changed, apps: finalApps } = mergeInstalledAppsList(currentApps, nativeApps, IRIS_PACKAGE_IDS)
+    if (!changed) {
+      prewarmAppIcons(currentApps)
+      return s
     }
-
-    const nonNativeApps = currentApps.filter(a => a.path && !a.packageId)
-    const finalApps = [...nonNativeApps, ...updated]
-
-    if (finalApps.length === currentApps.length) {
-      let identical = true
-      for (let i = 0; i < finalApps.length; i++) {
-        const a = finalApps[i]
-        const b = currentApps[i]
-        if (
-          a.packageId !== b.packageId ||
-          a.label !== b.label ||
-          a.isHome !== b.isHome ||
-          a.customLabel !== b.customLabel ||
-          a.customIcon !== b.customIcon ||
-          a.icon !== b.icon
-        ) {
-          identical = false
-          break
-        }
-      }
-      if (identical) {
-        prewarmAppIcons(currentApps)
-        return s
-      }
-    }
-
     persistInstalledAppsDeferred(finalApps)
     prewarmAppIcons(finalApps)
     return { installedApps: finalApps }
   }),
 
   resetToDefaults: () => {
-    localStorage.setItem('installed_apps', JSON.stringify(DEFAULT_APPS))
-    set({ installedApps: DEFAULT_APPS })
+    const resetApps = buildResetAppsState(get().installedApps || DEFAULT_APPS, isNative)
+    try {
+      localStorage.setItem(HIDDEN_APPS_KEY, JSON.stringify([]))
+      localStorage.setItem('installed_apps', JSON.stringify(resetApps))
+    } catch {}
+    set({ installedApps: resetApps, hiddenApps: [] })
+    get().loadNativeApps()
   },
 
   loadNativeApps: async () => {

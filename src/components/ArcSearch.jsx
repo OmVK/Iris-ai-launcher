@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchViewModel } from '../utils/SearchViewModel'
 import { safeEvaluate } from '../utils/safeMath'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppsStore } from '../stores/appsStore'
 import { getIconContainerStyle } from '../utils/IconShapeMask'
-import { getPredictedApps } from '../utils/predictiveRanker'
+import SkillMacrosBar from './SkillMacrosBar'
 
 function ArcAppIcon({ icon, label, size = 36, iconTheme = 'DEFAULT' }) {
   const isImage = icon && typeof icon === 'string' && (icon.startsWith('data:') || icon.startsWith('http') || icon.startsWith('/'))
@@ -456,12 +457,17 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
         </div>
         </div>
 
-      {/* App Picker Modal */}
-      {isPickerOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/75 backdrop-blur-md animate-in fade-in duration-150" onClick={() => setIsPickerOpen(false)} />
-          <div className="relative glass-surface border border-primary-fixed/40 rounded-2xl p-4 w-full max-w-md max-h-[75vh] flex flex-col gap-3 z-10 bg-black/90 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+      {isPickerOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          data-arc-modal="true"
+          onTouchStart={e => e.stopPropagation()}
+          onTouchMove={e => e.stopPropagation()}
+          onTouchEnd={e => e.stopPropagation()}
+          className="fixed inset-0 z-[10050] flex items-center justify-center px-4 py-10"
+        >
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-md animate-in fade-in duration-150" onClick={() => setIsPickerOpen(false)} />
+          <div className="relative glass-surface border border-primary-fixed/40 rounded-2xl p-4 w-full max-w-md max-h-[82dvh] flex flex-col gap-3 z-10 bg-[#070b14]/95 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2.5 shrink-0">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary-fixed text-base">apps</span>
                 <span className="text-xs font-mono-data font-bold text-white uppercase tracking-wider">SELECT FAVORITE APPS</span>
@@ -471,8 +477,7 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
               </button>
             </div>
 
-            {/* Search Filter in Picker */}
-            <div className="flex items-center gap-2 bg-black/50 border border-white/10 rounded-xl px-3 py-1.5">
+            <div className="flex items-center gap-2 bg-black/50 border border-white/10 rounded-xl px-3 py-1.5 shrink-0">
               <span className="material-symbols-outlined text-white/40 text-sm">search</span>
               <input
                 type="text"
@@ -488,8 +493,7 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
               )}
             </div>
 
-            {/* Apps List */}
-            <div className="flex-1 overflow-y-auto space-y-1 pr-1 max-h-[45vh] scroll-container">
+            <div className="flex-1 min-h-0 overflow-y-auto py-1 space-y-1 pr-1 scroll-container">
               {filteredInstalledApps.map(app => {
                 const appId = app.packageId || app.id
                 const isSelected = favoriteAppIds.includes(appId)
@@ -527,8 +531,7 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
               })}
             </div>
 
-            {/* Picker Footer */}
-            <div className="pt-2 border-t border-white/10 flex justify-end">
+            <div className="pt-2 border-t border-white/10 flex justify-end shrink-0">
               <button
                 onClick={() => setIsPickerOpen(false)}
                 className="px-4 py-2 rounded-xl bg-primary-fixed text-black font-mono-data text-xs font-bold hover:bg-primary-fixed/90 transition-all active:scale-95"
@@ -537,7 +540,8 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )
@@ -818,34 +822,14 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
           </div>
         </div>
 
-        {!query.trim() && (() => {
-          const predicted = getPredictedApps(effectiveInstalledApps, 5)
-          if (predicted.length === 0) return null
-          return (
-            <div className="glass-surface border border-primary-fixed/20 rounded-2xl p-2.5 shadow-lg">
-              <div className="flex items-center justify-between px-1 mb-2">
-                <span className="text-[9px] font-mono-data uppercase tracking-widest text-primary-fixed/75">
-                  NOW DOCK · PREDICTED
-                </span>
-                <span className="text-[8px] font-mono-data text-on-surface-variant/50">ADAPTIVE</span>
-              </div>
-              <div className="grid grid-cols-5 gap-1.5">
-                {predicted.map(app => (
-                  <button
-                    key={app.packageId}
-                    onClick={() => { launchApp(app); onClose() }}
-                    className="flex flex-col items-center gap-1 p-1 rounded-xl hover:bg-primary-fixed/10 active:scale-95 transition-transform"
-                  >
-                    <ArcAppIcon icon={app.icon} label={app.label} size={36} iconTheme={globalIconTheme} />
-                    <span className="text-[9px] text-on-surface/85 truncate w-full text-center">{app.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )
-        })()}
+        {!query.trim() && (
+          <SkillMacrosBar
+            installedApps={effectiveInstalledApps}
+            onLaunchApp={launchApp}
+            onClose={onClose}
+          />
+        )}
 
-        {/* Favorite Apps Quick Access Folder (Below Quick Action Chips) - Only shown when search query is empty */}
         {!query.trim() && (
           <ArcFavoriteFolder
             installedApps={effectiveInstalledApps}

@@ -1,6 +1,17 @@
 import { searchRAG } from '../components/RagEngine'
-import { replyToNotification } from '../components/LauncherPlugin'
+import {
+  replyToNotification,
+  setDoNotDisturb,
+  setVolumeLevel,
+  setBrightness,
+  setFlashlight,
+  revokeVaultSession,
+  launchApp
+} from '../components/LauncherPlugin'
 import { saveLongTermMemoryFact } from './memoryVault'
+import { executeSkillMacro } from './skillMacros'
+import { useAppStore } from '../stores/appStore'
+import { useAppsStore } from '../stores/appsStore'
 
 export const IRIS_TOOL_SCHEMAS = [
   {
@@ -58,9 +69,20 @@ export const IRIS_TOOL_SCHEMAS = [
       required: ['fact'],
     },
   },
+  {
+    name: 'run_skill_macro',
+    description: 'Run a user Skill Macro / multi-step routine by name (e.g. Focus, Drive, Cinema, Night, or any custom routine).',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Name of the Skill Macro or routine to execute (e.g. "Focus", "Drive", "Night")' },
+      },
+      required: ['name'],
+    },
+  },
 ]
 
-const AGENT_TRIGGER_RE = /\b(otp|notification|notifications|messages?|find|check|search|remind|note|notes|task|tasks|whatsapp|youtube|spotify|maps|reply|send|open|launch|turn on|turn off|flashlight|volume|brightness|remember|alarm|timer|call)\b/i
+const AGENT_TRIGGER_RE = /\b(otp|notification|notifications|messages?|find|check|search|remind|note|notes|task|tasks|whatsapp|youtube|spotify|maps|reply|send|open|launch|turn on|turn off|flashlight|volume|brightness|remember|alarm|timer|call|macro|macros|routine|routines|focus mode|drive mode|cinema mode|night mode)\b/i
 
 export function shouldUseToolAgent(prompt) {
   if (!prompt || typeof prompt !== 'string') return false
@@ -145,6 +167,23 @@ async function runToolCall(name, args = {}, executeDeviceIntentFn) {
     if (!fact) return { saved: false }
     saveLongTermMemoryFact(fact)
     return { saved: true, fact }
+  }
+
+  if (name === 'run_skill_macro') {
+    const res = await executeSkillMacro(args.name || '', {
+      setDoNotDisturb,
+      setVolumeLevel,
+      setBrightness,
+      setFlashlight,
+      installedApps: useAppsStore.getState().installedApps || [],
+      lockVault: async () => {
+        await revokeVaultSession()
+        useAppStore.getState().setIsVaultUnlocked(false)
+        useAppStore.getState().setShowVaultExplorer(false)
+      },
+      launchApp
+    })
+    return res
   }
 
   return { error: `Unknown tool: ${name}` }

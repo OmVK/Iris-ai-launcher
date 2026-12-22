@@ -3,6 +3,7 @@ import { expandNotificationPanel, performAccessibilityAction, openSystemSettings
 import HapticFeedback from '../utils/HapticFeedback'
 import { useAppStore } from '../stores/appStore'
 import { animateSpring, SPRING_PRESETS } from '../utils/springPhysics'
+import { classifyHomeGesture } from '../utils/gestureClassifier'
 
 let contextMenuOpen = false
 let doubleTapTimerRef = null
@@ -56,6 +57,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
   const touchEndY = useRef(null)
   const touchStartTime = useRef(null)
   const touchCountRef = useRef(1)
+  const maxTouchCountRef = useRef(1)
   const initialPinchDistRef = useRef(0)
   const currentPinchDistRef = useRef(0)
   const rafRef = useRef(null)
@@ -139,60 +141,52 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
     }
   }, [setActivePage, setShowArcSearch, launchApp])
 
-  const detectGesture = useCallback((deltaX, deltaY, _startX, startY, duration, touchCount, pinchRatio) => {
-    if (touchCount === 2) {
-      if (pinchRatio > 0 && pinchRatio < 0.75) return 'pinch_in'
-      if (Math.abs(deltaY) > 60) return deltaY < 0 ? 'two_finger_swipe_up' : 'two_finger_swipe_down'
-    }
-
-    const absDeltaX = Math.abs(deltaX)
-    const absDeltaY = Math.abs(deltaY)
-    const isFlick = duration > 0 && duration < 320
-    const dynamicMinSwipe = isFlick ? 40 : 55
-
-    if (absDeltaX < 10 && absDeltaY < 10) {
-      if (duration > 500) return 'long_press_empty'
-      return null
-    }
-
-    if (absDeltaX < dynamicMinSwipe && absDeltaY < dynamicMinSwipe) return null
-
-    // System navigation exclusion: if a vertical swipe up started within the bottom 64px of the screen,
-    // it belongs to Android system navigation (Recent Apps / Home bar), NOT launcher gestures!
+  const detectGesture = useCallback((deltaX, deltaY, _startX, startY, duration, maxTouchCount, pinchRatio) => {
     const vh = typeof window !== 'undefined' ? window.innerHeight : 800
-    if (deltaY < 0 && startY !== null && startY !== undefined && startY > vh - 64) {
-      return null
-    }
-
-    if (absDeltaX > absDeltaY) {
-      const dir = deltaX > 0 ? 'right' : 'left'
-      return `swipe_${dir}`
-    } else {
-      const dir = deltaY > 0 ? 'down' : 'up'
-      return `swipe_${dir}`
-    }
+    return classifyHomeGesture({
+      deltaX,
+      deltaY,
+      startY,
+      viewportHeight: vh,
+      duration,
+      maxTouchCount,
+      pinchRatio
+    })
   }, [])
 
   const handleTouchStart = useCallback((e) => {
     if (isOverlayActive()) return
 
     touchCountRef.current = e.touches.length
-    touchStartX.current = e.touches[0].clientX
-    touchStartY.current = e.touches[0].clientY
-    touchStartTime.current = Date.now()
-    lastSampleYRef.current = e.touches[0].clientY
-    lastSampleTimeRef.current = performance.now()
-    releaseVelocityYRef.current = 0
+    if (e.touches.length === 1) {
+      maxTouchCountRef.current = 1
+      touchStartX.current = e.touches[0].clientX
+      touchStartY.current = e.touches[0].clientY
+      touchStartTime.current = Date.now()
+      lastSampleYRef.current = e.touches[0].clientY
+      lastSampleTimeRef.current = performance.now()
+      releaseVelocityYRef.current = 0
+      initialPinchDistRef.current = 0
+      currentPinchDistRef.current = 0
+    } else {
+      maxTouchCountRef.current = Math.max(maxTouchCountRef.current, e.touches.length)
+      if (longPressTimerRef) { clearTimeout(longPressTimerRef); longPressTimerRef = null }
+      if (doubleTapTimerRef) { clearTimeout(doubleTapTimerRef); doubleTapTimerRef = null }
+      tapCountRef = 0
+    }
 
-    if (e.touches.length === 2) {
+    if (e.touches.length >= 2) {
       const dx = e.touches[0].clientX - e.touches[1].clientX
       const dy = e.touches[0].clientY - e.touches[1].clientY
-      initialPinchDistRef.current = Math.hypot(dx, dy)
-      currentPinchDistRef.current = initialPinchDistRef.current
+      const dist = Math.hypot(dx, dy)
+      if (initialPinchDistRef.current <= 0) {
+        initialPinchDistRef.current = dist
+      }
+      currentPinchDistRef.current = dist
     }
 
     // Only run tap / long-press timers on the Home screen to avoid interfering with scrolling in sub-pages
-    if (activePage === 'home') {
+    if (activePage === 'home' && e.touches.length === 1 && maxTouchCountRef.current === 1) {
       const vh = typeof window !== 'undefined' ? window.innerHeight : 800
       // Ignore taps / holds in the bottom 64px system navigation gesture area
       if (e.touches[0].clientY <= vh - 64) {
@@ -224,6 +218,21 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
   const handleTouchMove = useCallback((e) => {
     if (isOverlayActive()) return
 
+    touchCountRef.current = e.touches.length
+    if (e.touches.length > maxTouchCountRef.current) {
+      maxTouchCountRef.current = e.touches.length
+    }
+    if (maxTouchCountRef.current >= 2 && swipeUpActiveRef.current) {
+      swipeUpActiveRef.current = false
+      if (drawerSheetRef?.current && activePage === 'home') {
+        drawerSheetRef.current.style.transition = 'none'
+        drawerSheetRef.current.style.transform = 'translate3d(0, 100%, 0)'
+      }
+      if (mainRef?.current && activePage === 'home') {
+        mainRef.current.style.transform = ''
+        mainRef.current.style.opacity = '1'
+      }
+    }
     touchEndX.current = e.touches[0].clientX
     touchEndY.current = e.touches[0].clientY
     const nowPerf = performance.now()
@@ -249,7 +258,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
       // Exclude touches originating from the bottom 64px system navigation zone (Recent Apps swipe)
       const vh = window.innerHeight || 800
       const isFromBottomSystemNav = touchStartY.current !== null && touchStartY.current > vh - 64
-      if (activePage === 'home' && touchCountRef.current === 1 && drawerSheetRef?.current && !isFromBottomSystemNav) {
+      if (activePage === 'home' && maxTouchCountRef.current === 1 && drawerSheetRef?.current && !isFromBottomSystemNav) {
         if (!swipeUpActiveRef.current) {
           const swipeUpGesture = getGestureAction('swipe_up')
           swipeUpActiveRef.current = swipeUpGesture?.action === 'open_drawer'
@@ -278,14 +287,19 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
       }
     }
 
-    if (e.touches.length === 2) {
+    if (e.touches.length >= 2) {
       const dx = e.touches[0].clientX - e.touches[1].clientX
       const dy = e.touches[0].clientY - e.touches[1].clientY
-      currentPinchDistRef.current = Math.hypot(dx, dy)
+      const dist = Math.hypot(dx, dy)
+      if (initialPinchDistRef.current <= 0) {
+        initialPinchDistRef.current = dist
+      }
+      currentPinchDistRef.current = dist
     }
   }, [activePage, drawerSheetRef, mainRef])
 
-  const handleTouchEnd = useCallback(() => {
+  const handleTouchEnd = useCallback((e) => {
+    if (e?.touches && e.touches.length > 0) return
     if (longPressTimerRef) { clearTimeout(longPressTimerRef); longPressTimerRef = null }
     if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null }
     swipeUpActiveRef.current = false
@@ -304,7 +318,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
     const absDeltaX = Math.abs(deltaX)
 
     // Interactive release on Home: snap open or closed with spring physics (only if 1-finger swipe_up is assigned to open_drawer)
-    if (activePage === 'home' && touchCountRef.current === 1 && drawerSheetRef?.current && touchStartY.current !== null && touchEndY.current !== null) {
+    if (activePage === 'home' && maxTouchCountRef.current === 1 && drawerSheetRef?.current && touchStartY.current !== null && touchEndY.current !== null) {
       const vh = window.innerHeight || 800
       const isFromBottomSystemNav = touchStartY.current > vh - 64
 
@@ -418,7 +432,9 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
 
     // Home Screen Gestures
     const pinchRatio = initialPinchDistRef.current > 0 ? currentPinchDistRef.current / initialPinchDistRef.current : 0
-    const gestureName = detectGesture(deltaX, deltaY, startX, touchStartY.current, duration, touchCountRef.current, pinchRatio)
+    const peakTouches = maxTouchCountRef.current
+    maxTouchCountRef.current = 1
+    const gestureName = detectGesture(deltaX, deltaY, startX, touchStartY.current, duration, peakTouches, pinchRatio)
     
     if (gestureName) {
       const gesture = getGestureAction(gestureName)

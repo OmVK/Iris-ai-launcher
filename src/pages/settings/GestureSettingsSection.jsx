@@ -197,8 +197,8 @@ export default function GestureSettingsSection({ expandedSections, toggleSection
                             onClick={() => handleSelectCustomApp(slot.id, app)}
                             className="w-full text-left px-2 py-1 rounded flex items-center gap-2 hover:bg-white/10 text-white/80 text-[10px] font-mono-data"
                           >
-                            {app.icon && typeof app.icon === 'string' && app.icon.startsWith('data:') && (
-                              <img src={app.icon} className="w-4 h-4 rounded object-contain" alt="" />
+                            {app.icon && typeof app.icon === 'string' && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/')) && (
+                              <img src={app.icon} className="w-4 h-4 rounded object-contain shrink-0" alt="" loading="lazy" />
                             )}
                             <span className="truncate">{app.label}</span>
                           </button>

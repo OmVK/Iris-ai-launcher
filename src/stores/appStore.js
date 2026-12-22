@@ -1,10 +1,27 @@
 import { create } from 'zustand'
 import { getLS } from '../utils/storage'
 import { setVaultPackages } from '../components/LauncherPlugin'
+import { sanitizeRestoredPage } from '../utils/wallpaperBlobUrl'
+
+const loadInitialActivePage = () => {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      return sanitizeRestoredPage(sessionStorage.getItem('iris_active_page'))
+    }
+  } catch {}
+  return 'home'
+}
 
 export const useAppStore = create((set) => ({
-  activePage: 'home',
-  setActivePage: (page) => set({ activePage: page }),
+  activePage: loadInitialActivePage(),
+  setActivePage: (page) => {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('iris_active_page', sanitizeRestoredPage(page))
+      }
+    } catch {}
+    set({ activePage: page })
+  },
 
   isAppActive: true,
   setIsAppActive: (v) => set({ isAppActive: v }),

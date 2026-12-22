@@ -113,6 +113,8 @@ public class IrisFloatingCopilot {
     public static final String KEY_SAVED_NOTES = "copilot_saved_notes_v1";
     public static final String KEY_ACTIVATION_MODE = "copilot_activation_mode";
     public static final String KEY_SHAKE_SENSITIVITY = "copilot_shake_sensitivity";
+    private static final String KEY_FREE_DRAG_X = "copilot_free_drag_x";
+    private static final String KEY_FREE_DRAG_Y = "copilot_free_drag_y";
 
     private static final Pattern TIME_MENTION_PATTERN = Pattern.compile("(?i)\\b(?:at\\s+)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)\\b");
 
@@ -139,6 +141,11 @@ public class IrisFloatingCopilot {
     private boolean showOnHome = false;
     private String pillSize = "NORMAL";
     private String edgeSide = "RIGHT";
+    private int freeDragX = -1;
+    private int freeDragY = -1;
+    private GradientDrawable kbBarBgDrawable;
+    private CopilotTextAnalyzer.ChatProfile lastChatProfile = new CopilotTextAnalyzer.ChatProfile("", "English", "LATIN", "");
+    private CopilotTextAnalyzer.ReminderCandidate cachedKbBarReminder = null;
     private boolean autoKeyboard = true;
     private boolean onlyWhenTyping = false;
     private String userStyle = "NATURAL";
@@ -497,6 +504,7 @@ public class IrisFloatingCopilot {
     private boolean isBlockedNonCopilotApp(String pkg) {
         if (pkg == null || pkg.isEmpty()) return true;
         if (pkg.equals(service.getPackageName())) {
+            if (showOnHome) return false;
             return System.currentTimeMillis() >= previewOverrideUntilMs;
         }
         String lower = pkg.toLowerCase();
@@ -558,9 +566,11 @@ public class IrisFloatingCopilot {
         this.isEnabled = prefs.getBoolean(KEY_ENABLED, true);
         this.pillOpacity = Math.max(15, Math.min(95, prefs.getInt(KEY_OPACITY, 55)));
         this.timeoutSec = Math.max(0, prefs.getInt(KEY_TIMEOUT_SEC, 3));
-        this.showOnHome = false;
+        this.showOnHome = prefs.getBoolean(KEY_SHOW_ON_HOME, false);
         this.pillSize = prefs.getString(KEY_PILL_SIZE, "NORMAL");
         this.edgeSide = prefs.getString(KEY_EDGE_SIDE, "RIGHT");
+        this.freeDragX = prefs.getInt(KEY_FREE_DRAG_X, -1);
+        this.freeDragY = prefs.getInt(KEY_FREE_DRAG_Y, -1);
         this.autoKeyboard = prefs.getBoolean(KEY_AUTO_KEYBOARD, true);
         this.onlyWhenTyping = prefs.getBoolean(KEY_ONLY_TYPING, false);
         this.userStyle = prefs.getString(KEY_USER_STYLE, "NATURAL");
@@ -707,7 +717,7 @@ public class IrisFloatingCopilot {
                     }
                 }
                 if (kbBarChipsRow != null && kbBarChipsRow.getChildCount() == 0) {
-                    renderKbBarReplies(java.util.Arrays.asList("Sounds good", "On my way", "Let me check"));
+                    renderKbBarReplies(java.util.Arrays.asList("Sounds good", "On my way", "Let me check"), null);
                 }
                 showKeyboardBar();
             } else {
@@ -723,31 +733,39 @@ public class IrisFloatingCopilot {
         });
     }
 
+    private int getMiniOrbVisualDp() {
+        if ("COMPACT".equalsIgnoreCase(pillSize)) return 34;
+        if ("LARGE".equalsIgnoreCase(pillSize)) return 48;
+        return 40;
+    }
+
     private int getPillWidthDp() {
-        if ("MINI_ORB".equalsIgnoreCase(copilotStyle)) return 46;
-        return 24; // Slim Edge Handle touch target (visual obsidian+cyan tab inside is 8dp wide)
+        if ("MINI_ORB".equalsIgnoreCase(copilotStyle)) return getMiniOrbVisualDp() + 6;
+        return 24;
     }
 
     private int getPillHeightDp() {
-        if ("MINI_ORB".equalsIgnoreCase(copilotStyle)) return 46;
+        if ("MINI_ORB".equalsIgnoreCase(copilotStyle)) return getMiniOrbVisualDp() + 6;
         if ("COMPACT".equalsIgnoreCase(pillSize)) return 48;
         if ("LARGE".equalsIgnoreCase(pillSize)) return 70;
         return 58;
     }
 
     private void applyEdgeTabCornerRadii(boolean isLeft) {
+        int triggerAlpha = Math.max(38, Math.min(245, Math.round(pillOpacity / 100.0f * 255f)));
         GradientDrawable fresh = new GradientDrawable();
         fresh.setShape(GradientDrawable.RECTANGLE);
         if ("MINI_ORB".equalsIgnoreCase(copilotStyle)) {
-            fresh.setCornerRadius(dpToPx(21));
-            fresh.setColor(Color.parseColor("#F20D1017"));
+            float orbRadius = dpToPx((getMiniOrbVisualDp() / 2f) + 1f);
+            fresh.setCornerRadius(orbRadius);
+            fresh.setColor(Color.argb(triggerAlpha, 13, 16, 23));
             fresh.setStroke(dpToPx(1.5f), Color.parseColor("#8800F2FF"));
         } else {
             float r = dpToPx(6);
             fresh.setCornerRadii(isLeft
                     ? new float[]{0, 0, r, r, r, r, 0, 0}
                     : new float[]{r, r, 0, 0, 0, 0, r, r});
-            fresh.setColor(Color.parseColor("#EB0D1017"));
+            fresh.setColor(Color.argb(triggerAlpha, 13, 16, 23));
             fresh.setStroke(dpToPx(1.5f), Color.parseColor("#AA00F2FF"));
         }
         pillBgDrawable = fresh;
@@ -758,9 +776,14 @@ public class IrisFloatingCopilot {
     }
 
     private void updateVisualStyles() {
+        boolean isFree = "FREE".equalsIgnoreCase(edgeSide);
         boolean isLeft = "LEFT".equalsIgnoreCase(edgeSide);
         boolean isMiniOrb = "MINI_ORB".equalsIgnoreCase(copilotStyle);
         applyEdgeTabCornerRadii(isLeft);
+        int triggerAlpha = Math.max(38, Math.min(245, Math.round(pillOpacity / 100.0f * 255f)));
+        if (kbBarBgDrawable != null) {
+            kbBarBgDrawable.setColor(Color.argb(Math.max(110, triggerAlpha), 13, 16, 23));
+        }
         int cardOpacity = Math.max(88, Math.min(98, pillOpacity + 36));
         int cardAlpha = (int) (cardOpacity / 100.0f * 255);
         if (cardBgDrawable != null) {
@@ -768,10 +791,11 @@ public class IrisFloatingCopilot {
             cardBgDrawable.setStroke(dpToPx(1), Color.parseColor("#1FFFFFFF"));
         }
 
+        int orbVisualDp = getMiniOrbVisualDp();
         if (pillInnerVisual != null) {
             FrameLayout.LayoutParams vlp = new FrameLayout.LayoutParams(
-                    dpToPx(isMiniOrb ? 40 : 8),
-                    dpToPx(isMiniOrb ? 40 : getPillHeightDp() - 6),
+                    dpToPx(isMiniOrb ? orbVisualDp : 8),
+                    dpToPx(isMiniOrb ? orbVisualDp : getPillHeightDp() - 6),
                     isMiniOrb ? Gravity.CENTER : (Gravity.CENTER_VERTICAL | (isLeft ? Gravity.START : Gravity.END))
             );
             pillInnerVisual.setLayoutParams(vlp);
@@ -786,8 +810,14 @@ public class IrisFloatingCopilot {
         if (pillParams != null) {
             pillParams.width = dpToPx(getPillWidthDp());
             pillParams.height = dpToPx(getPillHeightDp());
-            pillParams.gravity = Gravity.TOP | (isLeft ? Gravity.START : Gravity.END);
-            pillParams.x = isMiniOrb ? dpToPx(8) : 0;
+            if (isFree) {
+                pillParams.gravity = Gravity.TOP | Gravity.START;
+                if (freeDragX >= 0) pillParams.x = freeDragX;
+                if (freeDragY >= 0) pillParams.y = freeDragY;
+            } else {
+                pillParams.gravity = Gravity.TOP | (isLeft ? Gravity.START : Gravity.END);
+                pillParams.x = isMiniOrb ? dpToPx(8) : 0;
+            }
             if (pillView != null && pillView.getParent() != null) {
                 isPillAttached = true;
                 try {
@@ -799,6 +829,9 @@ public class IrisFloatingCopilot {
 
     private void scheduleAutoHide() {
         mainHandler.removeCallbacks(autoHideRunnable);
+        if (timeoutSec > 0 && !isCardAttached && !"KEYBOARD_BAR".equalsIgnoreCase(copilotStyle)) {
+            mainHandler.postDelayed(autoHideRunnable, timeoutSec * 1000L);
+        }
     }
 
     private void cancelAutoHide() {
@@ -1110,7 +1143,7 @@ public class IrisFloatingCopilot {
                     scheduleKeyboardBarEval();
                 } else {
                     hideKeyboardBar();
-                    if (!isCardAttached && pillParams != null) {
+                    if (!isCardAttached && pillParams != null && !("FREE".equalsIgnoreCase(edgeSide) && freeDragY >= 0)) {
                         int offsetDp = "MINI_ORB".equalsIgnoreCase(copilotStyle) ? 54 : 84;
                         int targetY = Math.max(dpToPx(84), anchorTop - dpToPx(offsetDp));
                         if (Math.abs(pillParams.y - targetY) > dpToPx(6)) {
@@ -1129,7 +1162,7 @@ public class IrisFloatingCopilot {
                 mainHandler.removeCallbacks(keyboardWatchRunnable);
                 hideKeyboardBar();
                 if (!onlyWhenTyping && !"KEYBOARD_BAR".equalsIgnoreCase(copilotStyle) && !isCardAttached && !isAuroraAttached) {
-                    if (pillParams != null) {
+                    if (pillParams != null && !("FREE".equalsIgnoreCase(edgeSide) && freeDragY >= 0)) {
                         int idleY = Math.max(dpToPx(160), (int) (screenHeight * 0.44f));
                         if (Math.abs(pillParams.y - idleY) > dpToPx(12)) {
                             pillParams.y = idleY;
@@ -1163,7 +1196,11 @@ public class IrisFloatingCopilot {
             if (System.currentTimeMillis() - lastAuroraShownAtMs > 800L) {
                 hideAuroraScreenOverlay();
             }
-            hidePill();
+            if (!showOnHome || onlyWhenTyping || "KEYBOARD_BAR".equalsIgnoreCase(copilotStyle)) {
+                hidePill();
+            } else {
+                syncKeyboardState(service.getPackageName(), false);
+            }
             hideKeyboardBar();
             hideCard();
             hideInlineNotifBanner();
@@ -1343,7 +1380,12 @@ public class IrisFloatingCopilot {
                             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                             toggleCard();
                         } else {
-                            if (!"FREE".equalsIgnoreCase(edgeSide)) {
+                            if ("FREE".equalsIgnoreCase(edgeSide)) {
+                                freeDragX = pillParams.x;
+                                freeDragY = pillParams.y;
+                                SharedPreferences prefs = service.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                                prefs.edit().putInt(KEY_FREE_DRAG_X, freeDragX).putInt(KEY_FREE_DRAG_Y, freeDragY).apply();
+                            } else {
                                 pillParams.x = "MINI_ORB".equalsIgnoreCase(copilotStyle) ? dpToPx(8) : 0;
                                 if (isPillAttached) windowManager.updateViewLayout(pillView, pillParams);
                             }
@@ -1567,6 +1609,7 @@ public class IrisFloatingCopilot {
         replyFilterRow.setOrientation(LinearLayout.HORIZONTAL);
         String[][] filters = new String[][]{
                 {"AUTO", "Natural"},
+                {"WITTY", "Witty"},
                 {"POLITE", "Professional"},
                 {"SHORT", "Concise"},
                 {"CASUAL", "Friendly"},
@@ -1769,10 +1812,11 @@ public class IrisFloatingCopilot {
 
         String[][][] rows = new String[][][]{
                 {{"Summarize", "SUMMARIZE"}, {"Extract Key Info", "EXTRACT"}},
-                {{"Fact Check", "FACT_CHECK"}, {"Deep Scroll Scan", "DEEP_SCAN"}},
+                {{"Fact Check", "FACT_CHECK"}, {"Scam & Link Check", "SCAM_CHECK"}},
+                {{"Deep Scroll Scan", "DEEP_SCAN"}, {"Polish Draft", "REWRITE"}},
                 {{"Solve Problem", "STUDENT_SOLVE"}, {"Study Flashcards", "STUDENT_FLASHCARDS"}},
                 {{"Explain Simply", "STUDENT_ELI5"}, {"STAR Interview", "INTERVIEW_STAR"}},
-                {{"Technical Code", "INTERVIEW_CODE"}, {"Polish Draft", "REWRITE"}}
+                {{"Technical Code", "INTERVIEW_CODE"}, {"Translate", "TRANSLATE"}}
         };
 
         for (String[][] rowDef : rows) {
@@ -2300,7 +2344,6 @@ public class IrisFloatingCopilot {
             hidePill();
             return;
         }
-        cancelAutoHide();
         if (pillView == null || pillParams == null) return;
         pillView.setVisibility(View.VISIBLE);
         pillView.setAlpha(1f);
@@ -2308,7 +2351,9 @@ public class IrisFloatingCopilot {
         target.setVisibility(View.VISIBLE);
         target.setAlpha(1f);
 
+        boolean freshlyAttached = false;
         if (pillView.getParent() == null) {
+            cancelAutoHide();
             try {
                 boolean isLeft = "LEFT".equalsIgnoreCase(edgeSide);
                 float startTx = isLeft ? -dpToPx(20) : dpToPx(20);
@@ -2317,6 +2362,7 @@ public class IrisFloatingCopilot {
                 target.setScaleY(0.70f);
                 windowManager.addView(pillView, pillParams);
                 isPillAttached = true;
+                freshlyAttached = true;
                 runPillSpring(startTx, 0f, 0.55f, 1.0f, 0.70f, 1.0f, isLeft ? 480f : -480f, 4.4f, 3.6f);
             } catch (Exception e) {
                 isPillAttached = pillView.getParent() != null;
@@ -2338,7 +2384,9 @@ public class IrisFloatingCopilot {
                 windowManager.updateViewLayout(pillView, pillParams);
             } catch (Exception ignored) {}
         }
-        scheduleAutoHide();
+        if (freshlyAttached) {
+            scheduleAutoHide();
+        }
     }
 
     public void hidePill() {
@@ -2509,11 +2557,12 @@ public class IrisFloatingCopilot {
         kbBarView.setGravity(Gravity.CENTER_VERTICAL);
         kbBarView.setPadding(dpToPx(7), dpToPx(5), dpToPx(7), dpToPx(5));
 
-        GradientDrawable barBg = new GradientDrawable();
-        barBg.setCornerRadius(dpToPx(20));
-        barBg.setColor(Color.parseColor("#F20D1017"));
-        barBg.setStroke(dpToPx(1), Color.parseColor("#24FFFFFF"));
-        kbBarView.setBackground(barBg);
+        int kbAlpha = Math.max(110, Math.min(245, Math.round(pillOpacity / 100.0f * 255f)));
+        kbBarBgDrawable = new GradientDrawable();
+        kbBarBgDrawable.setCornerRadius(dpToPx(20));
+        kbBarBgDrawable.setColor(Color.argb(kbAlpha, 13, 16, 23));
+        kbBarBgDrawable.setStroke(dpToPx(1), Color.parseColor("#24FFFFFF"));
+        kbBarView.setBackground(kbBarBgDrawable);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             kbBarView.setElevation(dpToPx(14));
         }
@@ -2561,7 +2610,8 @@ public class IrisFloatingCopilot {
         kbBarVibeBtn.setBackground(vibeBg);
         kbBarVibeBtn.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            if ("AUTO".equals(kbBarVibe)) { kbBarVibe = "PRO"; kbBarVibeBtn.setText("Pro"); }
+            if ("AUTO".equals(kbBarVibe)) { kbBarVibe = "WITTY"; kbBarVibeBtn.setText("Witty"); }
+            else if ("WITTY".equals(kbBarVibe)) { kbBarVibe = "PRO"; kbBarVibeBtn.setText("Pro"); }
             else if ("PRO".equals(kbBarVibe)) { kbBarVibe = "SHORT"; kbBarVibeBtn.setText("Concise"); }
             else if ("SHORT".equals(kbBarVibe)) { kbBarVibe = "CHILL"; kbBarVibeBtn.setText("Friendly"); }
             else { kbBarVibe = "AUTO"; kbBarVibeBtn.setText("Natural"); }
@@ -2690,15 +2740,20 @@ public class IrisFloatingCopilot {
         return chip;
     }
 
-    private void renderKbBarDraftTools(final String draftText) {
+    private void renderKbBarDraftTools(final String draftText, final CopilotTextAnalyzer.ChatProfile chatProfile) {
         if (kbBarChipsRow == null) return;
         kbBarChipsRow.removeAllViews();
+        final String targetLang = (chatProfile != null && !chatProfile.detectedLanguageLabel.isEmpty())
+                ? chatProfile.detectedLanguageLabel
+                : "clear English";
         String[][] tools = {
-                {"Proofread", "Fix spelling and grammar cleanly while keeping my natural voice."},
-                {"Professional", "Rewrite in a clear, polite, professional tone."},
-                {"Concise", "Make it crisp and concise (max 10 words)."},
-                {"Friendly", "Rewrite in a warm, natural, friendly tone."},
-                {"Translate", "Translate naturally into clear English (or into the chat's language if already English)."}
+                {"Proofread", "Fix spelling and grammar cleanly while keeping [ME]'s exact draft language and natural voice.", "800"},
+                {"Witty", "Rewrite with clever, playful, sharp wit and natural charm while keeping [ME]'s exact draft language.", "850"},
+                {"Professional", "Rewrite in a clear, polite, professional tone while keeping [ME]'s exact draft language.", "850"},
+                {"Concise", "Make it crisp and concise (max 10 words) in [ME]'s exact draft language.", "600"},
+                {"Friendly", "Rewrite in a warm, natural, friendly tone in [ME]'s exact draft language.", "800"},
+                {"Detailed", "Expand into a thorough, articulate 4 to 6 sentence (~55-90 words) response in [ME]'s exact draft language.", "1400"},
+                {"Translate", "Translate [ME]'s draft naturally into the chat partner's latest language (" + targetLang + "), or into clear English if both are already the same.", "900"}
         };
         for (final String[] tool : tools) {
             TextView pill = makeKbBarPill(tool[0], true);
@@ -2706,11 +2761,12 @@ public class IrisFloatingCopilot {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 Toast.makeText(service, tool[0] + "...", Toast.LENGTH_SHORT).show();
                 final int seq = kbBarSeq.incrementAndGet();
+                final int maxTok = Integer.parseInt(tool[2]);
                 executor.execute(() -> {
                     try {
                         String sys = "You are a 1st-Person Human Ghostwriter rewriting [ME]'s draft text. " + tool[1]
-                                + " Output ONLY the single rewritten text, no quotes, no explanation.";
-                        String out = queryLLMDirect(sys, "Draft: \"" + draftText + "\"");
+                                + " Output ONLY the single final text ready to send, no quotes, no explanation.";
+                        String out = queryLLMDirect(sys, "Draft: \"" + draftText + "\"", null, maxTok);
                         if (out != null && !out.trim().isEmpty()) {
                             final String cleaned = out.trim().replaceAll("^[\"']|[\"']$", "");
                             mainHandler.post(() -> {
@@ -2726,7 +2782,7 @@ public class IrisFloatingCopilot {
         }
     }
 
-    private void renderKbBarReplies(List<String> replies) {
+    private void renderKbBarReplies(List<String> replies, final CopilotTextAnalyzer.ReminderCandidate reminder) {
         if (kbBarChipsRow == null) return;
         kbBarChipsRow.removeAllViews();
         for (final String reply : replies) {
@@ -2760,6 +2816,14 @@ public class IrisFloatingCopilot {
             });
             kbBarChipsRow.addView(pill);
         }
+        if (reminder != null) {
+            TextView remPill = makeKbBarPill(reminder.chipLabel, true);
+            remPill.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                saveToIrisItemQueue("copilot_saved_tasks", reminder.toJsonString(), "IRIS Tasks");
+            });
+            kbBarChipsRow.addView(remPill);
+        }
     }
 
     private void evaluateKeyboardBarContent() {
@@ -2770,13 +2834,20 @@ public class IrisFloatingCopilot {
         if (data == null) return;
         if (data.sendNode != null) this.lastSendButtonNode = data.sendNode;
 
+        final List<String> allTurns = new ArrayList<>();
+        allTurns.addAll(data.olderResolvedTopic);
+        allTurns.addAll(data.activeCurrentTopic);
+        if (allTurns.isEmpty()) allTurns.addAll(data.texts);
         final String draftText = data.currentDraft != null ? data.currentDraft.trim() : "";
+        final CopilotTextAnalyzer.ChatProfile chatProfile = CopilotTextAnalyzer.analyzeChat(allTurns, draftText);
+        this.lastChatProfile = chatProfile;
+
         if (draftText.length() >= 3) {
-            String draftKey = "DRAFT|" + draftText;
+            String draftKey = "DRAFT|" + draftText + "|" + chatProfile.detectedLanguageLabel;
             if (!draftKey.equals(lastKbBarKey)) {
                 lastKbBarKey = draftKey;
                 isKbBarInFlight = false;
-                renderKbBarDraftTools(draftText);
+                renderKbBarDraftTools(draftText, chatProfile);
             }
             return;
         }
@@ -2810,11 +2881,15 @@ public class IrisFloatingCopilot {
         }
         final String partnerName = data.partnerName != null ? data.partnerName.trim() : "";
         final String lastRole = data.lastSpeakerRole != null ? data.lastSpeakerRole : "";
+        final CopilotTextAnalyzer.ReminderCandidate reminder =
+                !"ME".equals(lastRole)
+                        ? CopilotTextAnalyzer.detectChatReminder(chatProfile.latestPartnerTurn, partnerName, System.currentTimeMillis())
+                        : null;
         final String msgKey = "CHAT|" + data.packageName + "|" + partnerName + "|" + lastRole + "|" + kbBarVibe + "|" + latestTurn;
 
         if (msgKey.equals(lastKbBarKey)) {
             if (!isKbBarInFlight && !cachedKbBarReplies.isEmpty() && kbBarChipsRow != null && kbBarChipsRow.getChildCount() == 0) {
-                renderKbBarReplies(cachedKbBarReplies);
+                renderKbBarReplies(cachedKbBarReplies, cachedKbBarReminder);
             }
             return;
         }
@@ -2825,12 +2900,14 @@ public class IrisFloatingCopilot {
             isKbBarInFlight = false;
             cachedKbBarReplies.clear();
             cachedKbBarReplies.addAll(lruHit);
-            renderKbBarReplies(lruHit);
+            cachedKbBarReminder = reminder;
+            renderKbBarReplies(lruHit, reminder);
             return;
         }
 
         lastKbBarKey = msgKey;
         cachedKbBarReplies.clear();
+        cachedKbBarReminder = reminder;
         isKbBarInFlight = true;
         if (kbBarChipsRow != null) {
             kbBarChipsRow.removeAllViews();
@@ -2850,18 +2927,22 @@ public class IrisFloatingCopilot {
         final String snippet = ctxBuilder.toString().trim();
         final String finalLatestTurn = latestTurn;
         final String vibe = kbBarVibe;
+        final String langLockRule = CopilotTextAnalyzer.buildLanguageLockRule("REPLY", false, chatProfile);
 
         executor.execute(() -> {
             List<String> parsed = new ArrayList<>();
             try {
-                String vibeRule = "CHILL".equals(vibe) ? "Friendly, warm, relaxed."
+                String vibeRule = "WITTY".equals(vibe) ? "Clever, playful, sharp wit with natural human charm—light banter without sounding corny."
+                        : "CHILL".equals(vibe) ? "Friendly, warm, relaxed."
                         : "PRO".equals(vibe) ? "Polite, clear, professional."
                         : "SHORT".equals(vibe) ? "Ultra-concise (2 to 6 words)."
                         : "1) Concise & Natural, 2) Warm & Balanced, 3) Clear & Complete.";
                 String sys = "You are a 1st-Person Human Ghostwriter writing strictly AS [ME] to [PARTNER].\n"
                         + "CURRENT REAL TIME: " + nowTimeStr + "\n" + dossierBlock
+                        + (chatProfile.meStyleFingerprint.isEmpty() ? "" : chatProfile.meStyleFingerprint + "\n")
                         + "If [ME] sent the last message, write natural follow-ups from [ME] (never reply to [ME] as [PARTNER]).\n"
-                        + "Match exact chat language (English/Hinglish/Hindi). Keep each reply crisp (3 to 12 words).\n"
+                        + langLockRule + "\n"
+                        + "Keep each reply crisp (3 to 12 words).\n"
                         + "Style: " + vibeRule + styleDir
                         + (memoryBlock.isEmpty() ? "" : "\n" + memoryBlock)
                         + "\nReturn ONLY a valid JSON array of 3 strings: [\"r1\", \"r2\", \"r3\"].";
@@ -2898,7 +2979,8 @@ public class IrisFloatingCopilot {
                 if (!isKbBarAttached) return;
                 cachedKbBarReplies.clear();
                 cachedKbBarReplies.addAll(parsed);
-                renderKbBarReplies(parsed);
+                cachedKbBarReminder = reminder;
+                renderKbBarReplies(parsed, reminder);
             });
         });
     }
@@ -5540,46 +5622,58 @@ public class IrisFloatingCopilot {
         deepScanBuffer.addAll(firstPass.texts);
 
         if (firstPass.scrollableNode != null) {
-            Toast.makeText(service, "📜 Deep scanning multi-screen content...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(service, "Deep scanning multi-screen content...", Toast.LENGTH_SHORT).show();
             firstPass.scrollableNode.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
             mainHandler.postDelayed(() -> {
                 ScreenContextData secondPass = extractScreenContext();
                 deepScanBuffer.addAll(secondPass.texts);
                 refreshContext();
-                Toast.makeText(service, "📜 Stitched " + deepScanBuffer.size() + " screen nodes!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(service, "Stitched " + deepScanBuffer.size() + " screen nodes", Toast.LENGTH_SHORT).show();
+                executeAction("SUMMARIZE");
             }, 550);
         } else {
             refreshContext();
-            Toast.makeText(service, "📜 Buffered " + deepScanBuffer.size() + " screen nodes", Toast.LENGTH_SHORT).show();
+            Toast.makeText(service, "Buffered " + deepScanBuffer.size() + " screen nodes", Toast.LENGTH_SHORT).show();
+            executeAction("SUMMARIZE");
         }
     }
 
     private void extractEntities(String corpus, Map<String, String> out) {
+        if (corpus != null && !corpus.isEmpty()) {
+            List<String> foundUrls = new ArrayList<>();
+            Matcher preUrlM = URL_PATTERN.matcher(corpus);
+            while (preUrlM.find() && foundUrls.size() < 8) {
+                foundUrls.add(preUrlM.group());
+            }
+            if (CopilotTextAnalyzer.detectScamSignals(corpus, foundUrls)) {
+                out.put("Scam & Link Check", "__SCAM_CHECK__");
+            }
+        }
         if (clipboardTrigger && !latestExternalClipboard.isEmpty()) {
             String preview = latestExternalClipboard.length() > 22
                     ? latestExternalClipboard.substring(0, 22) + "…"
                     : latestExternalClipboard;
-            out.put("📋 CLIP: " + preview, "__CLIPBOARD__:" + latestExternalClipboard);
+            out.put("CLIP: " + preview, "__CLIPBOARD__:" + latestExternalClipboard);
         }
         if (corpus == null || corpus.isEmpty()) return;
 
         Matcher otpM = OTP_PATTERN.matcher(corpus);
         if (otpM.find()) {
             String code = otpM.group(1) != null ? otpM.group(1) : otpM.group(2);
-            if (code != null) out.put("🔑 OTP: " + code, code);
+            if (code != null) out.put("OTP: " + code, code);
         }
 
         Matcher urlM = URL_PATTERN.matcher(corpus);
-        while (urlM.find() && out.size() < 5) {
+        while (urlM.find() && out.size() < 6) {
             String url = urlM.group();
             String shortUrl = url.length() > 22 ? url.substring(0, 22) + "…" : url;
-            out.put("🔗 " + shortUrl, url);
+            out.put("URL: " + shortUrl, url);
         }
 
         Matcher emailM = EMAIL_PATTERN.matcher(corpus);
-        while (emailM.find() && out.size() < 5) {
+        while (emailM.find() && out.size() < 6) {
             String email = emailM.group();
-            out.put("📧 " + email, email);
+            out.put("MAIL: " + email, email);
         }
     }
 
@@ -5751,6 +5845,12 @@ public class IrisFloatingCopilot {
         this.hasActiveDraft = data.hasInput && !data.currentDraft.isEmpty();
 
         this.currentScreenMode = data.screenMode;
+        List<String> chatTurnsForProfile = new ArrayList<>();
+        chatTurnsForProfile.addAll(data.olderResolvedTopic);
+        chatTurnsForProfile.addAll(data.activeCurrentTopic);
+        if (chatTurnsForProfile.isEmpty()) chatTurnsForProfile.addAll(data.texts);
+        this.lastChatProfile = CopilotTextAnalyzer.analyzeChat(chatTurnsForProfile, data.currentDraft);
+
         cardTitle.setText("IRIS Copilot");
         updateModeBadgeAndActions();
 
@@ -5783,22 +5883,25 @@ public class IrisFloatingCopilot {
                     chip.setText(entry.getKey());
                     final String val = entry.getValue();
                     boolean isClip = val.startsWith("__CLIPBOARD__:");
-                    chip.setTextColor(Color.parseColor(isClip ? "#7DD3FC" : "#A7F3D0"));
-                    chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8f);
+                    boolean isScamGuard = "__SCAM_CHECK__".equals(val);
+                    chip.setTextColor(Color.parseColor(isScamGuard ? "#FCA5A5" : (isClip ? "#7DD3FC" : "#A7F3D0")));
+                    chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
                     chip.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
                     chip.setPadding(dpToPx(8), dpToPx(3), dpToPx(8), dpToPx(3));
                     GradientDrawable eb = new GradientDrawable();
                     eb.setShape(GradientDrawable.RECTANGLE);
                     eb.setCornerRadius(dpToPx(8));
-                    eb.setColor(Color.parseColor(isClip ? "#220284C7" : "#2210B981"));
-                    eb.setStroke(dpToPx(1), Color.parseColor(isClip ? "#6638BDF8" : "#6610B981"));
+                    eb.setColor(Color.parseColor(isScamGuard ? "#28EF4444" : (isClip ? "#220284C7" : "#2210B981")));
+                    eb.setStroke(dpToPx(1), Color.parseColor(isScamGuard ? "#88EF4444" : (isClip ? "#6638BDF8" : "#6610B981")));
                     chip.setBackground(eb);
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     lp.setMargins(0, 0, dpToPx(5), 0);
                     chip.setLayoutParams(lp);
                     chip.setOnClickListener(v -> {
                         v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                        if (isClip) {
+                        if (isScamGuard) {
+                            executeAction("SCAM_CHECK");
+                        } else if (isClip) {
                             String clipContent = val.substring("__CLIPBOARD__:".length());
                             executeAction("CLIPBOARD_AI:" + clipContent);
                         } else {
@@ -5824,8 +5927,11 @@ public class IrisFloatingCopilot {
               .append(data.partnerName.isEmpty() ? "[PARTNER]" : "[PARTNER (" + data.partnerName + ")]")
               .append(" = The other person talking to [ME].\n");
         }
-        if (!data.detectedWritingDna.isEmpty()) {
+        if (!data.detectedWritingDna.isEmpty() && !"DETAILED".equalsIgnoreCase(replyFilter)) {
             sb.append(data.detectedWritingDna).append("\n");
+        }
+        if (lastChatProfile != null && !lastChatProfile.meStyleFingerprint.isEmpty() && !"DETAILED".equalsIgnoreCase(replyFilter)) {
+            sb.append(lastChatProfile.meStyleFingerprint).append("\n");
         }
         if (!data.selectedText.isEmpty()) {
             sb.append("User Highlighted/Selected Text: \"").append(data.selectedText).append("\"\n");
@@ -6218,9 +6324,15 @@ public class IrisFloatingCopilot {
 
         executor.execute(() -> {
             try {
-                String styleDir = getPersonalStyleDirective();
+                CopilotTextAnalyzer.ToneSpec toneSpec = CopilotTextAnalyzer.buildToneAndLengthDirective(action, replyFilter);
+                String styleDir = toneSpec.overrideShortHabit ? "" : getPersonalStyleDirective();
                 String lenDir = getFilterDirective();
                 String bioDir = getUserBioDirective();
+                String langLockRule = CopilotTextAnalyzer.buildLanguageLockRule(action, hasActiveDraft, lastChatProfile);
+                String liveFingerprintLine = (!toneSpec.overrideShortHabit && lastChatProfile != null && !lastChatProfile.meStyleFingerprint.isEmpty())
+                        ? ("\n" + lastChatProfile.meStyleFingerprint + "\n")
+                        : "";
+                int requestedMaxTokens = toneSpec.recommendedMaxTokens;
                 String systemPrompt = "Analyze the active Android app screen context. Respond directly, concisely, and naturally without self-introductions or filler words." + styleDir + lenDir;
                 String userPrompt = "";
 
@@ -6270,32 +6382,28 @@ public class IrisFloatingCopilot {
                             + "🃏 Q3: [Question]\n✅ A3: [Concise Answer]";
                     userPrompt = lastExtractedContext + "\nCreate 3 study flashcards from this screen:";
                 } else if ("REPLY".equals(action)) {
-                    String toneInstr;
-                    if ("AUTO".equals(replyFilter)) {
-                        toneInstr = "Generate 3 distinct replies covering 3 styles in this exact order: "
-                                + "1) Short & Casual (quick natural 1-liner matching [ME]'s texting style), "
-                                + "2) Polite & Balanced (warm, clear, and natural), "
-                                + "3) Detailed & Complete (thoughtful response addressing every point in the active topic).";
-                    } else {
-                        String tDesc = "POLITE".equals(replyFilter) ? "warm, polite, and courteous"
-                                : "CASUAL".equals(replyFilter) ? "casual, friendly, and relaxed"
-                                : "SHORT".equals(replyFilter) ? "ultra-short and direct (1 quick sentence)"
-                                : "DETAILED".equals(replyFilter) ? "detailed, thorough, and well-explained (2-3 sentences)"
-                                : "YES".equals(replyFilter) ? "agreeing / saying YES positively"
-                                : "NO".equals(replyFilter) ? "politely declining / saying NO"
-                                : "LATER".equals(replyFilter) ? "saying I am busy right now and will follow up later"
-                                : "natural and context-appropriate";
-                        toneInstr = "Generate 3 distinct replies all matching this style/stance: " + tDesc + ".";
-                    }
+                    String effectiveContext = toneSpec.overrideShortHabit
+                            ? lastExtractedContext.replaceAll("(?m)^(?:Detected \\[ME\\] Writing DNA|\\[LIVE ME TEXTING FINGERPRINT\\]).*$\\n?", "")
+                            : lastExtractedContext;
                     systemPrompt = "You are a 1st-Person Human Ghostwriter writing the next text message strictly AS [ME] (the phone owner) to [PARTNER].\n"
                             + "CRITICAL RULES:\n"
                             + "1. IDENTITY: Write strictly in the first person (\"I\", \"me\", \"my\") as the human user [ME]. NEVER identify as an AI, NEVER mention \"Iris\" or \"Iris Copilot\", and NEVER sound like a customer-service bot.\n"
                             + "2. SPEAKER DIRECTION: [ME] is the phone owner sending this message. [PARTNER] is the other person. Answer [PARTNER]'s questions/comments from [ME]'s point of view. If [ME] sent the very last message on screen, write a natural follow-up from [ME] (do NOT answer [ME]'s own message as if you were [PARTNER]).\n"
                             + "3. TOPIC BOUNDARY ISOLATION: Focus 100% on the [ACTIVE CURRENT TOPIC] and the >>> LATEST ACTIVE TURN TO RESPOND TO <<<. Completely ignore any finished discussions inside [OLDER RESOLVED TOPIC — ENDED EARLIER]. Never mix old resolved topics with the new active topic.\n"
-                            + "4. LANGUAGE & TONE MATCH: Match the exact language (English, Hinglish, Spanish, etc.), slang, formality, and rhythm used by [ME] in the chat.\n"
-                            + toneInstr + styleDir
+                            + "4. " + langLockRule + "\n"
+                            + "5. TONE & LENGTH: " + toneSpec.promptDirective + styleDir + liveFingerprintLine
                             + "\nReturn ONLY a valid JSON array of 3 strings: [\"reply1\", \"reply2\", \"reply3\"]. No markdown wrapper, no explanation.";
-                    userPrompt = lastExtractedContext + "\nGhostwrite 3 ready-to-send replies from [ME] for the active current topic now:";
+                    userPrompt = effectiveContext + "\nGhostwrite 3 ready-to-send replies from [ME] for the active current topic now:";
+                } else if ("SCAM_CHECK".equals(action)) {
+                    requestedMaxTokens = 950;
+                    systemPrompt = "You are an elite Cybersecurity & Anti-Phishing Analyst protecting the phone user. Analyze the messages, sender cues, pressure tactics, payment/OTP requests, and URLs visible on this screen.\n"
+                            + "Format strictly as:\n"
+                            + "VERDICT: [SAFE | CAUTION | HIGH-RISK SCAM]\n\n"
+                            + "RED FLAGS SPOTTED:\n"
+                            + "- (List exact domain, urgency, impersonation, KYC/payment, or link anomalies—or state none found)\n\n"
+                            + "RECOMMENDED ACTION:\n"
+                            + "- (1 clear, practical step for the user right now)";
+                    userPrompt = lastExtractedContext + "\nAudit this screen for scams, phishing, and suspicious links:";
                 } else if ("SUMMARIZE".equals(action)) {
                     systemPrompt = "Summarize the key information on screen into 3 crisp, high-signal bullet points (- ), clearly separating any resolved earlier topic from the active current topic." + lenDir;
                     userPrompt = lastExtractedContext + "\nSummarize this screen:";
@@ -6311,19 +6419,28 @@ public class IrisFloatingCopilot {
                     systemPrompt = "The user [ME] copied this text to their clipboard. Provide: 1) A quick summary/explanation or translation if foreign, and 2) 2 smart 1st-person replies or improved rewrites written AS [ME] (never as an AI). Return a JSON array of 3 strings: [\"Insight / Translation: ...\", \"Reply/Rewrite 1\", \"Reply/Rewrite 2\"].";
                     userPrompt = "Copied Clipboard Text: \"" + clipText + "\"\nScreen Context:\n" + lastExtractedContext;
                 } else if ("TRANSLATE".equals(action)) {
-                    systemPrompt = "1) Translate the visible foreign messages/text in the [ACTIVE CURRENT TOPIC] into clear English. 2) If it's a chat, also provide 2 natural 1st-person replies written AS [ME] in [PARTNER]'s language (with English translation in parentheses).";
-                    userPrompt = lastExtractedContext + "\nTranslate the screen content and suggest translated replies from [ME]:";
+                    systemPrompt = langLockRule;
+                    userPrompt = lastExtractedContext + (hasActiveDraft
+                            ? "\nTranslate [ME]'s Current Draft into 3 ready-to-send options now:"
+                            : "\nTranslate the screen content and suggest translated replies from [ME]:");
                 } else if ("REWRITE".equals(action)) {
-                    systemPrompt = "You are ghostwriting strictly AS the human user [ME]. Take [ME]'s Current Draft in Input Box (or [ME]'s latest message if no draft) and generate 3 improved 1st-person alternatives that fit the [ACTIVE CURRENT TOPIC]: 1. Short & Casual, 2. Polite & Professional, 3. Detailed & Articulate. NEVER mention Iris Copilot or sound like an AI. Return ONLY a JSON array of 3 strings: [\"version1\", \"version2\", \"version3\"].";
-                    userPrompt = lastExtractedContext + "\nRewrite [ME]'s draft:";
+                    String effectiveContext = toneSpec.overrideShortHabit
+                            ? lastExtractedContext.replaceAll("(?m)^(?:Detected \\[ME\\] Writing DNA|\\[LIVE ME TEXTING FINGERPRINT\\]).*$\\n?", "")
+                            : lastExtractedContext;
+                    systemPrompt = "You are ghostwriting strictly AS the human user [ME]. Take [ME]'s Current Draft in Input Box (or [ME]'s latest message if no draft) and generate 3 improved 1st-person alternatives that fit the [ACTIVE CURRENT TOPIC].\n"
+                            + "1. " + langLockRule + "\n"
+                            + "2. TONE & LENGTH: " + toneSpec.promptDirective + styleDir + liveFingerprintLine
+                            + "\nNEVER mention Iris Copilot or sound like an AI. Return ONLY a JSON array of 3 strings: [\"version1\", \"version2\", \"version3\"].";
+                    userPrompt = effectiveContext + "\nRewrite [ME]'s draft:";
                 } else if (action.startsWith("REFINE_SHORT:")) {
                     String orig = action.substring("REFINE_SHORT:".length());
-                    systemPrompt = "Rewrite the user's 1st-person message in 2 shorter, punchier human variations without losing its meaning. Return ONLY a JSON array of 2 strings: [\"short1\", \"short2\"].";
+                    systemPrompt = "Rewrite the user's 1st-person message in 2 shorter, punchier human variations in the exact same language without losing its meaning. Return ONLY a JSON array of 2 strings: [\"short1\", \"short2\"].";
                     userPrompt = "Original message: \"" + orig + "\"\nMake it shorter and punchier:";
                 } else if (action.startsWith("REFINE_DETAIL:")) {
+                    requestedMaxTokens = 1400;
                     String orig = action.substring("REFINE_DETAIL:".length());
-                    systemPrompt = "Expand the user's 1st-person message into 2 more detailed, polite, and complete human variations. Return ONLY a JSON array of 2 strings: [\"detailed1\", \"detailed2\"].";
-                    userPrompt = "Original message: \"" + orig + "\"\nMake it more detailed and complete:";
+                    systemPrompt = "Expand the user's 1st-person message into 2 thorough, detailed, articulate human variations (4 to 6 sentences each) in the exact same language. Return ONLY a JSON array of 2 strings: [\"detailed1\", \"detailed2\"].";
+                    userPrompt = "Original message: \"" + orig + "\"\nMake it detailed and comprehensive:";
                 } else if ("EXPLAIN".equals(action)) {
                     systemPrompt = "Explain the core concept, error, message, or content visible on this screen in clear terms." + lenDir;
                     userPrompt = lastExtractedContext + "\nExplain what is on this screen:";
@@ -6331,15 +6448,21 @@ public class IrisFloatingCopilot {
                     String rest = action.substring("COMPOSE:".length());
                     int colonIdx = rest.indexOf(':');
                     String instruction = colonIdx > 0 ? rest.substring(colonIdx + 1) : rest;
-                    systemPrompt = "You are a 1st-Person Human Ghostwriter composing a message strictly AS [ME] (the phone owner) to [PARTNER]. Based on [ME]'s instruction and the [ACTIVE CURRENT TOPIC], generate 3 ready-to-send 1st-person message drafts: 1) Short & Casual, 2) Polite & Balanced, 3) Detailed & Complete. NEVER speak as an AI or mention Iris Copilot." + styleDir + lenDir + " Return ONLY a JSON array of 3 strings: [\"draft1\", \"draft2\", \"draft3\"]. No markdown wrapper, no filler.";
-                    userPrompt = lastExtractedContext + "\nGhostwrite 3 messages from [ME] for this instruction: " + instruction;
+                    String effectiveContext = toneSpec.overrideShortHabit
+                            ? lastExtractedContext.replaceAll("(?m)^(?:Detected \\[ME\\] Writing DNA|\\[LIVE ME TEXTING FINGERPRINT\\]).*$\\n?", "")
+                            : lastExtractedContext;
+                    systemPrompt = "You are a 1st-Person Human Ghostwriter composing a message strictly AS [ME] (the phone owner) to [PARTNER]. Based on [ME]'s instruction and the [ACTIVE CURRENT TOPIC]:\n"
+                            + "1. " + langLockRule + "\n"
+                            + "2. TONE & LENGTH: " + toneSpec.promptDirective + styleDir + liveFingerprintLine
+                            + "\nNEVER speak as an AI or mention Iris Copilot. Return ONLY a JSON array of 3 strings: [\"draft1\", \"draft2\", \"draft3\"]. No markdown wrapper, no filler.";
+                    userPrompt = effectiveContext + "\nGhostwrite 3 messages from [ME] for this instruction: " + instruction;
                 } else if (action.startsWith("ASK:")) {
                     String question = action.substring("ASK:".length());
                     String prevContext = !lastAiResponse.isEmpty() ? "\nPrevious Copilot Response:\n" + lastAiResponse + "\n" : "";
                     userPrompt = lastExtractedContext + prevContext + "\nUser Question: " + question;
                 }
 
-                String response = queryLLMDirect(systemPrompt, userPrompt);
+                String response = queryLLMDirect(systemPrompt, userPrompt, null, requestedMaxTokens);
                 lastAiResponse = response != null ? response : "";
                 mainHandler.post(() -> {
                     setSkeletonVisible(false);
@@ -6378,8 +6501,10 @@ public class IrisFloatingCopilot {
             }
         } catch (Exception ignored) {}
 
-        boolean expectsSuggestions = "REPLY".equals(action) || "REWRITE".equals(action)
-                || action.startsWith("COMPOSE:") || action.startsWith("REFINE_")
+        boolean isToneFilteredAction = "REPLY".equals(action) || "REWRITE".equals(action) || action.startsWith("COMPOSE:");
+        boolean expectsSuggestions = isToneFilteredAction
+                || ("TRANSLATE".equals(action) && hasActiveDraft)
+                || action.startsWith("REFINE_")
                 || action.startsWith("CLIPBOARD_AI:");
         if (items.isEmpty() && (expectsSuggestions || raw.contains("\n1."))) {
             String[] lines = raw.split("\n");
@@ -6395,13 +6520,16 @@ public class IrisFloatingCopilot {
 
         if (!items.isEmpty()) {
             String[] autoBadges = new String[]{"CONCISE", "BALANCED", "COMPLETE"};
+            String[] translateBadges = new String[]{"NATURAL", "POLITE", "CONCISE"};
+            CopilotTextAnalyzer.ToneSpec activeTone = CopilotTextAnalyzer.buildToneAndLengthDirective(action, replyFilter);
             for (int i = 0; i < items.size(); i++) {
                 String badgeLabel;
-                if (("REPLY".equals(action) || "REWRITE".equals(action) || action.startsWith("COMPOSE:"))
-                        && "AUTO".equals(replyFilter) && i < autoBadges.length) {
+                if (isToneFilteredAction && "AUTO".equals(replyFilter) && i < autoBadges.length) {
                     badgeLabel = autoBadges[i];
-                } else if ("REPLY".equals(action)) {
-                    badgeLabel = replyFilter;
+                } else if (isToneFilteredAction) {
+                    badgeLabel = activeTone.badgeLabel;
+                } else if ("TRANSLATE".equals(action) && hasActiveDraft && i < translateBadges.length) {
+                    badgeLabel = "TRANSLATED · " + translateBadges[i];
                 } else {
                     badgeLabel = "OPTION " + (i + 1);
                 }
@@ -6818,10 +6946,15 @@ public class IrisFloatingCopilot {
     }
 
     private String queryLLMDirect(String systemPrompt, String userPrompt) throws Exception {
-        return queryLLMDirect(systemPrompt, userPrompt, null);
+        return queryLLMDirect(systemPrompt, userPrompt, null, 850);
     }
 
     private String queryLLMDirect(String systemPrompt, String userPrompt, String cleanUserTurnForHistory) throws Exception {
+        return queryLLMDirect(systemPrompt, userPrompt, cleanUserTurnForHistory, 850);
+    }
+
+    private String queryLLMDirect(String systemPrompt, String userPrompt, String cleanUserTurnForHistory, int maxTokens) throws Exception {
+        final int effectiveMaxTokens = Math.max(256, Math.min(2048, maxTokens));
         String memoryBlock = loadNativeMemoryBlock();
         String enrichedSystemPrompt = systemPrompt + (memoryBlock.isEmpty() ? "" : ("\n" + memoryBlock));
         SharedPreferences prefs = service.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -6880,7 +7013,7 @@ public class IrisFloatingCopilot {
         if ("GROQ".equalsIgnoreCase(effectiveBackend)) {
             String groqModel = prefs.getString(KEY_GROQ_MODEL, "llama-3.3-70b-versatile");
             try {
-                rawResult = callGroqDirect(effectiveKey.trim(), groqModel, enrichedSystemPrompt, userPrompt);
+                rawResult = callGroqDirect(effectiveKey.trim(), groqModel, enrichedSystemPrompt, userPrompt, effectiveMaxTokens);
             } catch (Exception firstErr) {
                 if (isNonRetryableAuthOrQuotaError(firstErr.getMessage())) {
                     throw firstErr;
@@ -6888,7 +7021,7 @@ public class IrisFloatingCopilot {
                 String fallback = discoverActiveGroqModel(effectiveKey.trim(), groqModel);
                 if (fallback != null && !fallback.equals(groqModel)) {
                     prefs.edit().putString(KEY_GROQ_MODEL, fallback).apply();
-                    rawResult = callGroqDirect(effectiveKey.trim(), fallback, enrichedSystemPrompt, userPrompt);
+                    rawResult = callGroqDirect(effectiveKey.trim(), fallback, enrichedSystemPrompt, userPrompt, effectiveMaxTokens);
                 } else {
                     throw firstErr;
                 }
@@ -6899,7 +7032,7 @@ public class IrisFloatingCopilot {
                 prefs.edit().putString(KEY_MODEL, cleanModel).apply();
             }
             try {
-                rawResult = callGeminiDirect(effectiveKey.trim(), cleanModel, enrichedSystemPrompt, userPrompt);
+                rawResult = callGeminiDirect(effectiveKey.trim(), cleanModel, enrichedSystemPrompt, userPrompt, effectiveMaxTokens);
             } catch (Exception firstErr) {
                 if (isNonRetryableAuthOrQuotaError(firstErr.getMessage())) {
                     throw firstErr;
@@ -6918,7 +7051,7 @@ public class IrisFloatingCopilot {
                 String recovered = null;
                 for (String fbModel : fallbackCandidates) {
                     try {
-                        recovered = callGeminiDirect(effectiveKey.trim(), fbModel, enrichedSystemPrompt, userPrompt);
+                        recovered = callGeminiDirect(effectiveKey.trim(), fbModel, enrichedSystemPrompt, userPrompt, effectiveMaxTokens);
                         prefs.edit().putString(KEY_MODEL, fbModel).apply();
                         break;
                     } catch (Exception fbErr) {
@@ -6939,7 +7072,7 @@ public class IrisFloatingCopilot {
         return rawResult;
     }
 
-    private String callGroqDirect(String apiKey, String modelId, String systemPrompt, String userPrompt) throws Exception {
+    private String callGroqDirect(String apiKey, String modelId, String systemPrompt, String userPrompt, int maxTokens) throws Exception {
         HttpURLConnection conn = null;
         try {
             URL url = new URL("https://api.groq.com/openai/v1/chat/completions");
@@ -6969,7 +7102,7 @@ public class IrisFloatingCopilot {
             }
             messages.put(new JSONObject().put("role", "user").put("content", userPrompt));
             body.put("messages", messages);
-            body.put("max_tokens", 800);
+            body.put("max_tokens", maxTokens);
 
             try (OutputStream os = conn.getOutputStream()) {
                 os.write(body.toString().getBytes("UTF-8"));
@@ -6990,7 +7123,7 @@ public class IrisFloatingCopilot {
         }
     }
 
-    private String callGeminiDirect(String apiKey, String modelId, String systemPrompt, String userPrompt) throws Exception {
+    private String callGeminiDirect(String apiKey, String modelId, String systemPrompt, String userPrompt, int maxTokens) throws Exception {
         HttpURLConnection conn = null;
         try {
             URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/" + modelId + ":generateContent");
@@ -7035,6 +7168,8 @@ public class IrisFloatingCopilot {
                 body.put("contents", contents);
                 body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", systemPrompt))));
             }
+
+            body.put("generationConfig", new JSONObject().put("maxOutputTokens", maxTokens));
 
             try (OutputStream os = conn.getOutputStream()) {
                 os.write(body.toString().getBytes("UTF-8"));

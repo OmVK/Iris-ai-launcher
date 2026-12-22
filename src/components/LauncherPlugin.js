@@ -63,10 +63,13 @@ export async function getInstalledApps() {
       if (result && result.apps) {
         const selfPkg = 'com.stitch.iris.launcher'
         const nativeMapped = await Promise.all(result.apps
-          .filter(app => app.packageId !== selfPkg)
+          .filter(app => (app.rawPackageId || app.packageId) !== selfPkg)
           .map(async (app) => ({
             id: app.packageId,
             packageId: app.packageId,
+            rawPackageId: app.rawPackageId || app.packageId,
+            userSerial: app.userSerial ?? 0,
+            isClone: Boolean(app.isClone),
             label: app.label,
             icon: await downsampleIcon(app.icon || 'rocket_launch'),
             cat: app.category || 'COMMUNICATION',
@@ -670,6 +673,18 @@ export async function isUsageStatsEnabled() {
       const result = await NativeLauncher.isUsageStatsEnabled()
       return result?.enabled || false
     } catch (e) {
+      return false
+    }
+  }
+  return false
+}
+
+export async function isOverlayPermissionGranted() {
+  if (isNative) {
+    try {
+      const result = await NativeLauncher.isOverlayPermissionGranted()
+      return Boolean(result?.granted ?? result?.enabled)
+    } catch {
       return false
     }
   }

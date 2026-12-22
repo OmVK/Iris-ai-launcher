@@ -62,14 +62,68 @@ public class LauncherPlugin extends Plugin {
     private Runnable developerDebugAutoOffRunnable = null;
     private static volatile long developerDebugUntilMs = 0L;
     private volatile boolean callMonitorRegistered = false;
-    private static final java.util.concurrent.ConcurrentHashMap<String, byte[]> iconMemoryCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private android.content.pm.LauncherApps.Callback launcherAppsCallback = null;
+    private static final int MAX_ICON_MEMORY_CACHE_ENTRIES = 60;
+    private static final java.util.Map<String, byte[]> iconMemoryCache = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<String, byte[]>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, byte[]> eldest) {
+                    return size() > MAX_ICON_MEMORY_CACHE_ENTRIES;
+                }
+            }
+    );
+
+    public static long getPrimaryUserSerial(Context context) {
+        if (context == null) return 0L;
+        try {
+            android.os.UserManager um = (android.os.UserManager) context.getSystemService(Context.USER_SERVICE);
+            if (um != null) {
+                return um.getSerialNumberForUser(android.os.Process.myUserHandle());
+            }
+        } catch (Exception ignored) {}
+        return 0L;
+    }
+
+    public static AppProfileKey.Parsed parseTargetApp(Context context, String appKey) {
+        return AppProfileKey.parse(appKey, getPrimaryUserSerial(context));
+    }
+
+    public static android.os.UserHandle resolveTargetUserHandle(Context context, AppProfileKey.Parsed parsed) {
+        android.os.UserHandle myUser = android.os.Process.myUserHandle();
+        if (context == null || parsed == null || !parsed.isClone) return myUser;
+        try {
+            android.os.UserManager um = (android.os.UserManager) context.getSystemService(Context.USER_SERVICE);
+            if (um != null) {
+                android.os.UserHandle target = um.getUserForSerialNumber(parsed.userSerial);
+                if (target != null) return target;
+            }
+        } catch (Exception ignored) {}
+        return myUser;
+    }
+
+    public static void invalidateAppsCache(Context context) {
+        if (context == null) return;
+        try {
+            File sigFile = new File(context.getFilesDir(), "iris_apps_cache_v3.sig");
+            if (sigFile.exists()) {
+                sigFile.delete();
+            }
+        } catch (Exception ignored) {}
+    }
 
     public static boolean isDeveloperDebugActive() {
         return System.currentTimeMillis() < developerDebugUntilMs;
     }
 
     public static void trimMemoryCaches() {
-        iconMemoryCache.clear();
+        synchronized (iconMemoryCache) {
+            while (iconMemoryCache.size() > 24) {
+                java.util.Iterator<String> it = iconMemoryCache.keySet().iterator();
+                if (!it.hasNext()) break;
+                it.next();
+                it.remove();
+            }
+        }
     }
 
     public static byte[] getOrCreateAppIconBytes(Context context, String packageId) {
@@ -96,7 +150,24 @@ public class LauncherPlugin extends Plugin {
 
         try {
             PackageManager pm = context.getPackageManager();
-            Drawable iconDrawable = pm.getApplicationIcon(packageId);
+            AppProfileKey.Parsed parsed = parseTargetApp(context, packageId);
+            android.os.UserHandle targetUser = resolveTargetUserHandle(context, parsed);
+            Drawable iconDrawable = null;
+            try {
+                android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) context.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+                if (la != null) {
+                    List<android.content.pm.LauncherActivityInfo> acts = la.getActivityList(parsed.rawPackageName, targetUser);
+                    if (acts != null && !acts.isEmpty()) {
+                        iconDrawable = acts.get(0).getBadgedIcon(0);
+                    }
+                }
+            } catch (Exception ignored) {}
+            if (iconDrawable == null) {
+                Drawable baseIcon = pm.getApplicationIcon(parsed.rawPackageName);
+                iconDrawable = (parsed.isClone && baseIcon != null)
+                        ? pm.getUserBadgedIcon(baseIcon, targetUser)
+                        : baseIcon;
+            }
             if (iconDrawable != null) {
                 int width = iconDrawable.getIntrinsicWidth() > 0 ? iconDrawable.getIntrinsicWidth() : 128;
                 int height = iconDrawable.getIntrinsicHeight() > 0 ? iconDrawable.getIntrinsicHeight() : 128;
@@ -210,6 +281,49 @@ public class LauncherPlugin extends Plugin {
         }
 
         registerCallStateMonitor();
+        registerMultiProfilePackageCallback();
+    }
+
+    private void registerMultiProfilePackageCallback() {
+        try {
+            android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) getContext().getSystemService(Context.LAUNCHER_APPS_SERVICE);
+            if (la == null || launcherAppsCallback != null) return;
+            launcherAppsCallback = new android.content.pm.LauncherApps.Callback() {
+                private void handleProfilePackageEvent(String packageName) {
+                    invalidateAppsCache(getContext());
+                    String safePkg = packageName != null ? packageName : "";
+                    notifyPackageChange("{\"packageName\":\"" + safePkg + "\"}");
+                }
+
+                @Override
+                public void onPackageRemoved(String packageName, android.os.UserHandle user) {
+                    handleProfilePackageEvent(packageName);
+                }
+
+                @Override
+                public void onPackageAdded(String packageName, android.os.UserHandle user) {
+                    handleProfilePackageEvent(packageName);
+                }
+
+                @Override
+                public void onPackageChanged(String packageName, android.os.UserHandle user) {
+                    handleProfilePackageEvent(packageName);
+                }
+
+                @Override
+                public void onPackagesAvailable(String[] packageNames, android.os.UserHandle user, boolean replacing) {
+                    handleProfilePackageEvent(packageNames != null && packageNames.length > 0 ? packageNames[0] : "");
+                }
+
+                @Override
+                public void onPackagesUnavailable(String[] packageNames, android.os.UserHandle user, boolean replacing) {
+                    handleProfilePackageEvent(packageNames != null && packageNames.length > 0 ? packageNames[0] : "");
+                }
+            };
+            la.registerCallback(launcherAppsCallback);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to register multi-profile package callback", e);
+        }
     }
 
     public void registerCallStateMonitor() {
@@ -331,6 +445,15 @@ public class LauncherPlugin extends Plugin {
             } catch (Exception e) { /* ignore */ }
             mediaPlayer = null;
         }
+        if (launcherAppsCallback != null) {
+            try {
+                android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) getContext().getSystemService(Context.LAUNCHER_APPS_SERVICE);
+                if (la != null) {
+                    la.unregisterCallback(launcherAppsCallback);
+                }
+            } catch (Exception ignored) {}
+            launcherAppsCallback = null;
+        }
         instance = null;
         super.handleOnDestroy();
     }
@@ -341,6 +464,7 @@ public class LauncherPlugin extends Plugin {
 
     public void notifyPackageChange(String data) {
         try {
+            invalidateAppsCache(getContext());
             JSObject obj = new JSObject(data);
             notifyListeners("onPackageChanged", obj);
         } catch (Exception e) {
@@ -365,14 +489,46 @@ public class LauncherPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void isOverlayPermissionGranted(PluginCall call) {
+        boolean granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(getContext());
+        JSObject ret = new JSObject();
+        ret.put("granted", granted);
+        ret.put("enabled", granted);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void getInstalledAppsCount(PluginCall call) {
         try {
-            android.content.pm.PackageManager pm = getContext().getPackageManager();
-            android.content.Intent mainIntent = new android.content.Intent(android.content.Intent.ACTION_MAIN, null);
-            mainIntent.addCategory(android.content.Intent.CATEGORY_LAUNCHER);
-            List<ResolveInfo> list = pm.queryIntentActivities(mainIntent, 0);
+            int count = 0;
+            String selfPkg = getContext().getPackageName();
+            android.os.UserManager um = (android.os.UserManager) getContext().getSystemService(Context.USER_SERVICE);
+            android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) getContext().getSystemService(Context.LAUNCHER_APPS_SERVICE);
+            if (um != null && la != null) {
+                long primarySerial = getPrimaryUserSerial(getContext());
+                Set<String> seenKeys = new HashSet<>();
+                for (android.os.UserHandle profile : um.getUserProfiles()) {
+                    long serial = um.getSerialNumberForUser(profile);
+                    List<android.content.pm.LauncherActivityInfo> acts = la.getActivityList(null, profile);
+                    if (acts != null) {
+                        for (android.content.pm.LauncherActivityInfo info : acts) {
+                            String pkg = info.getApplicationInfo().packageName;
+                            if (selfPkg.equals(pkg)) continue;
+                            seenKeys.add(AppProfileKey.buildKey(pkg, serial, primarySerial));
+                        }
+                    }
+                }
+                count = seenKeys.size();
+            }
+            if (count == 0) {
+                android.content.pm.PackageManager pm = getContext().getPackageManager();
+                android.content.Intent mainIntent = new android.content.Intent(android.content.Intent.ACTION_MAIN, null);
+                mainIntent.addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+                List<ResolveInfo> list = pm.queryIntentActivities(mainIntent, 0);
+                count = list != null ? list.size() : 0;
+            }
             JSObject ret = new JSObject();
-            ret.put("count", list != null ? list.size() : 0);
+            ret.put("count", count);
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Failed to get app count", e);
@@ -655,77 +811,153 @@ public class LauncherPlugin extends Plugin {
         }
     }
 
+    private static final class DiscoveredProfileApp {
+        final String appKey;
+        final String rawPkg;
+        final String rawLabel;
+        final long userSerial;
+        final boolean isClone;
+        final long lastUpdateTime;
+
+        DiscoveredProfileApp(String appKey, String rawPkg, String rawLabel, long userSerial, boolean isClone, long lastUpdateTime) {
+            this.appKey = appKey;
+            this.rawPkg = rawPkg;
+            this.rawLabel = rawLabel;
+            this.userSerial = userSerial;
+            this.isClone = isClone;
+            this.lastUpdateTime = lastUpdateTime;
+        }
+    }
+
     @PluginMethod
     public void getInstalledApps(PluginCall call) {
         new Thread(() -> {
             try {
-                PackageManager pm = getContext().getPackageManager();
-                Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
-                mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
-                List<ResolveInfo> resolvedInfos = pm.queryIntentActivities(mainIntent, 0);
+                Context ctx = getContext();
+                PackageManager pm = ctx.getPackageManager();
+                String selfPackage = ctx.getPackageName();
+                long primarySerial = getPrimaryUserSerial(ctx);
+                android.os.UserHandle myUser = android.os.Process.myUserHandle();
 
-                String selfPackage = getContext().getPackageName();
+                java.util.List<DiscoveredProfileApp> discovered = new java.util.ArrayList<>();
+                Set<String> seenAppKeys = new HashSet<>();
+                Set<String> primaryPkgAndLabels = new HashSet<>();
 
-                StringBuilder signatureBuilder = new StringBuilder();
-                for (ResolveInfo info : resolvedInfos) {
-                    String pkg = info.activityInfo.packageName;
-                    if (pkg.equals(selfPackage)) continue;
-                    long updateTime = 0;
-                    try {
-                        updateTime = pm.getPackageInfo(pkg, 0).lastUpdateTime;
-                    } catch (Exception e) {}
-                    signatureBuilder.append(pkg).append("_").append(updateTime).append("|");
+                android.os.UserManager um = (android.os.UserManager) ctx.getSystemService(Context.USER_SERVICE);
+                android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+
+                if (um != null && la != null) {
+                    java.util.List<android.os.UserHandle> profiles = new java.util.ArrayList<>(um.getUserProfiles());
+                    java.util.Collections.sort(profiles, (a, b) -> {
+                        boolean aPrimary = myUser.equals(a);
+                        boolean bPrimary = myUser.equals(b);
+                        if (aPrimary == bPrimary) return 0;
+                        return aPrimary ? -1 : 1;
+                    });
+                    for (android.os.UserHandle profile : profiles) {
+                        long serial = um.getSerialNumberForUser(profile);
+                        boolean isClone = !myUser.equals(profile);
+                        List<android.content.pm.LauncherActivityInfo> activityList = null;
+                        try {
+                            activityList = la.getActivityList(null, profile);
+                        } catch (Exception ignored) {}
+                        if (activityList == null) continue;
+                        for (android.content.pm.LauncherActivityInfo info : activityList) {
+                            String rawPkg = info.getApplicationInfo().packageName;
+                            if (selfPackage.equals(rawPkg)) continue;
+                            String appKey = AppProfileKey.buildKey(rawPkg, serial, primarySerial);
+                            if (!seenAppKeys.add(appKey)) continue;
+                            CharSequence cs = info.getLabel();
+                            String rawLabel = cs != null ? cs.toString().trim() : rawPkg;
+                            if (!isClone) {
+                                primaryPkgAndLabels.add(rawPkg + ":" + rawLabel);
+                            }
+                            long updateTime = 0L;
+                            try {
+                                updateTime = info.getFirstInstallTime();
+                                android.content.pm.PackageInfo pi = pm.getPackageInfo(rawPkg, 0);
+                                if (pi != null && pi.lastUpdateTime > 0) {
+                                    updateTime = pi.lastUpdateTime;
+                                }
+                            } catch (Exception ignored) {}
+                            discovered.add(new DiscoveredProfileApp(appKey, rawPkg, rawLabel, serial, isClone, updateTime));
+                        }
+                    }
+                }
+
+                if (discovered.isEmpty()) {
+                    Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
+                    mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+                    List<ResolveInfo> resolvedInfos = pm.queryIntentActivities(mainIntent, 0);
+                    for (ResolveInfo info : resolvedInfos) {
+                        String rawPkg = info.activityInfo.packageName;
+                        if (selfPackage.equals(rawPkg)) continue;
+                        if (!seenAppKeys.add(rawPkg)) continue;
+                        String rawLabel = info.loadLabel(pm).toString().trim();
+                        primaryPkgAndLabels.add(rawPkg + ":" + rawLabel);
+                        long updateTime = 0L;
+                        try {
+                            updateTime = pm.getPackageInfo(rawPkg, 0).lastUpdateTime;
+                        } catch (Exception ignored) {}
+                        discovered.add(new DiscoveredProfileApp(rawPkg, rawPkg, rawLabel, primarySerial, false, updateTime));
+                    }
+                }
+
+                StringBuilder signatureBuilder = new StringBuilder("v3|");
+                for (DiscoveredProfileApp item : discovered) {
+                    signatureBuilder.append(item.appKey).append("_").append(item.lastUpdateTime).append("|");
                 }
                 String currentSignature = signatureBuilder.toString();
-                
-                java.io.File cacheFile = new java.io.File(getContext().getFilesDir(), "iris_apps_cache_v2.json");
-                java.io.File sigFile = new java.io.File(getContext().getFilesDir(), "iris_apps_cache_v2.sig");
-                
+
+                java.io.File cacheFile = new java.io.File(ctx.getFilesDir(), "iris_apps_cache_v3.json");
+                java.io.File sigFile = new java.io.File(ctx.getFilesDir(), "iris_apps_cache_v3.sig");
+
                 boolean useCache = false;
                 if (cacheFile.exists() && sigFile.exists()) {
-                    try {
-                        java.io.FileInputStream fis = new java.io.FileInputStream(sigFile);
+                    try (java.io.FileInputStream fis = new java.io.FileInputStream(sigFile)) {
                         byte[] sigBytes = new byte[(int) sigFile.length()];
-                        fis.read(sigBytes);
-                        fis.close();
-                        String cachedSignature = new String(sigBytes, "UTF-8");
-                        if (currentSignature.equals(cachedSignature)) {
-                            useCache = true;
+                        int read = fis.read(sigBytes);
+                        if (read > 0) {
+                            String cachedSignature = new String(sigBytes, 0, read, "UTF-8");
+                            if (currentSignature.equals(cachedSignature)) {
+                                useCache = true;
+                            }
                         }
-                    } catch (Exception e) {}
+                    } catch (Exception ignored) {}
                 }
 
                 if (useCache) {
-                    try {
-                        java.io.FileInputStream fis = new java.io.FileInputStream(cacheFile);
+                    try (java.io.FileInputStream fis = new java.io.FileInputStream(cacheFile)) {
                         byte[] cacheBytes = new byte[(int) cacheFile.length()];
-                        fis.read(cacheBytes);
-                        fis.close();
-                        String cachedJson = new String(cacheBytes, "UTF-8");
-                        JSObject result = new JSObject(cachedJson);
-                        call.resolve(result);
-                        return;
-                    } catch (Exception e) {}
+                        int read = fis.read(cacheBytes);
+                        if (read > 0) {
+                            String cachedJson = new String(cacheBytes, 0, read, "UTF-8");
+                            JSObject result = new JSObject(cachedJson);
+                            call.resolve(result);
+                            return;
+                        }
+                    } catch (Exception ignored) {}
                 }
 
                 JSArray appsArray = new JSArray();
-                for (ResolveInfo info : resolvedInfos) {
-                    String label = info.loadLabel(pm).toString();
-                    String packageId = info.activityInfo.packageName;
-
-                    if (packageId.equals(selfPackage)) continue;
+                for (DiscoveredProfileApp item : discovered) {
+                    String packageId = item.appKey;
+                    String rawPkg = item.rawPkg;
+                    String label = AppProfileKey.disambiguateLabel(item.rawLabel, item.isClone, primaryPkgAndLabels, rawPkg);
 
                     JSObject appObj = new JSObject();
                     appObj.put("label", label);
                     appObj.put("packageId", packageId);
+                    appObj.put("rawPackageId", rawPkg);
+                    appObj.put("userSerial", item.userSerial);
+                    appObj.put("isClone", item.isClone);
 
-                    byte[] iconBytes = getOrCreateAppIconBytes(getContext(), packageId);
+                    byte[] iconBytes = getOrCreateAppIconBytes(ctx, packageId);
                     if (iconBytes != null && iconBytes.length > 0) {
                         appObj.put("icon", "https://localhost/__iris_icon__/" + packageId);
                     } else {
-                        // Assign highly descriptive matching Material Symbol icons dynamically based on package signatures as fallback
                         String icon = "apps";
-                        String pkg = packageId.toLowerCase();
+                        String pkg = rawPkg.toLowerCase();
                         if (pkg.contains("youtube") || pkg.contains("video") || pkg.contains("player") || pkg.contains("netflix")) {
                             icon = "play_circle";
                         } else if (pkg.contains("spotify") || pkg.contains("music") || pkg.contains("audio") || pkg.contains("sound")) {
@@ -764,22 +996,20 @@ public class LauncherPlugin extends Plugin {
                         appObj.put("icon", icon);
                     }
 
-                    // Assign category based on package signature
                     String category = "SYSTEM";
-                    if (packageId.contains("media") || packageId.contains("music") || packageId.contains("spotify") || packageId.contains("youtube") || packageId.contains("player") || packageId.contains("netflix") || packageId.contains("camera") || packageId.contains("photos")) {
+                    if (rawPkg.contains("media") || rawPkg.contains("music") || rawPkg.contains("spotify") || rawPkg.contains("youtube") || rawPkg.contains("player") || rawPkg.contains("netflix") || rawPkg.contains("camera") || rawPkg.contains("photos")) {
                         category = "MEDIA";
-                    } else if (packageId.contains("chat") || packageId.contains("talk") || packageId.contains("whatsapp") || packageId.contains("messenger") || packageId.contains("tele") || packageId.contains("mail") || packageId.contains("discord") || packageId.contains("phone")) {
+                    } else if (rawPkg.contains("chat") || rawPkg.contains("talk") || rawPkg.contains("whatsapp") || rawPkg.contains("messenger") || rawPkg.contains("tele") || rawPkg.contains("mail") || rawPkg.contains("discord") || rawPkg.contains("phone")) {
                         category = "COMMUNICATION";
-                    } else if (packageId.contains("tool") || packageId.contains("dev") || packageId.contains("term") || packageId.contains("git") || packageId.contains("code") || packageId.contains("file") || packageId.contains("settings")) {
+                    } else if (rawPkg.contains("tool") || rawPkg.contains("dev") || rawPkg.contains("term") || rawPkg.contains("git") || rawPkg.contains("code") || rawPkg.contains("file") || rawPkg.contains("settings")) {
                         category = "DEVTOOLS";
                     }
                     appObj.put("category", category);
 
-                    // Virtual metrics details
-                    int sizeMb = Math.abs(packageId.hashCode() % 65) + 15;
+                    int sizeMb = Math.abs(rawPkg.hashCode() % 65) + 15;
                     if (sizeMb < 8) sizeMb = 8;
                     appObj.put("size", sizeMb + ".2 MB");
-                    appObj.put("version", "v" + (Math.abs(packageId.hashCode() % 3) + 1) + ".0.4");
+                    appObj.put("version", "v" + (Math.abs(rawPkg.hashCode() % 3) + 1) + ".0.4");
 
                     appsArray.put(appObj);
                 }
@@ -788,13 +1018,12 @@ public class LauncherPlugin extends Plugin {
                 result.put("apps", appsArray);
 
                 try {
-                    java.io.FileOutputStream fosCache = new java.io.FileOutputStream(cacheFile);
-                    fosCache.write(result.toString().getBytes("UTF-8"));
-                    fosCache.close();
-
-                    java.io.FileOutputStream fosSig = new java.io.FileOutputStream(sigFile);
-                    fosSig.write(currentSignature.getBytes("UTF-8"));
-                    fosSig.close();
+                    try (java.io.FileOutputStream fosCache = new java.io.FileOutputStream(cacheFile)) {
+                        fosCache.write(result.toString().getBytes("UTF-8"));
+                    }
+                    try (java.io.FileOutputStream fosSig = new java.io.FileOutputStream(sigFile)) {
+                        fosSig.write(currentSignature.getBytes("UTF-8"));
+                    }
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
@@ -816,29 +1045,62 @@ public class LauncherPlugin extends Plugin {
         }
 
         try {
-            PackageManager pm = getContext().getPackageManager();
-            Intent intent = pm.getLaunchIntentForPackage(packageId);
-            if (intent != null) {
-                int x = call.getInt("x", -1);
-                int y = call.getInt("y", -1);
-                int width = call.getInt("width", 0);
-                int height = call.getInt("height", 0);
+            Context ctx = getContext();
+            AppProfileKey.Parsed parsed = parseTargetApp(ctx, packageId);
+            android.os.UserHandle targetUser = resolveTargetUserHandle(ctx, parsed);
 
-                if (width > 0 && height > 0 && getBridge() != null && getBridge().getWebView() != null) {
+            int x = call.getInt("x", -1);
+            int y = call.getInt("y", -1);
+            int width = call.getInt("width", 0);
+            int height = call.getInt("height", 0);
+
+            android.graphics.Rect sourceBounds = null;
+            android.os.Bundle optsBundle = null;
+            if (width > 0 && height > 0 && getBridge() != null && getBridge().getWebView() != null) {
+                try {
+                    android.view.View webView = getBridge().getWebView();
+                    float density = ctx.getResources().getDisplayMetrics().density;
+                    int px = Math.max(0, Math.round(x * density));
+                    int py = Math.max(0, Math.round(y * density));
+                    int pw = Math.max(1, Math.round(width * density));
+                    int ph = Math.max(1, Math.round(height * density));
+                    sourceBounds = new android.graphics.Rect(px, py, px + pw, py + ph);
+                    android.app.ActivityOptions opts = android.app.ActivityOptions.makeScaleUpAnimation(webView, px, py, pw, ph);
+                    optsBundle = opts.toBundle();
+                } catch (Exception ignored) {}
+            }
+
+            android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+            if (la != null) {
+                List<android.content.pm.LauncherActivityInfo> acts = la.getActivityList(parsed.rawPackageName, targetUser);
+                if (acts != null && !acts.isEmpty()) {
+                    la.startMainActivity(acts.get(0).getComponentName(), targetUser, sourceBounds, optsBundle);
+                    call.resolve();
+                    return;
+                }
+            }
+
+            if (parsed.isClone) {
+                call.reject("Cloned app profile unavailable for: " + packageId);
+                return;
+            }
+
+            PackageManager pm = ctx.getPackageManager();
+            Intent intent = pm.getLaunchIntentForPackage(parsed.rawPackageName);
+            if (intent != null) {
+                if (optsBundle != null && getActivity() != null) {
                     try {
-                        android.view.View webView = getBridge().getWebView();
-                        float density = getContext().getResources().getDisplayMetrics().density;
-                        int px = Math.max(0, Math.round(x * density));
-                        int py = Math.max(0, Math.round(y * density));
-                        int pw = Math.max(1, Math.round(width * density));
-                        int ph = Math.max(1, Math.round(height * density));
-                        android.app.ActivityOptions opts = android.app.ActivityOptions.makeScaleUpAnimation(webView, px, py, pw, ph);
-                        getActivity().startActivity(intent, opts.toBundle());
+                        getActivity().startActivity(intent, optsBundle);
                         call.resolve();
                         return;
                     } catch (Exception ignored) {}
                 }
-                getActivity().startActivity(intent);
+                if (getActivity() != null) {
+                    getActivity().startActivity(intent);
+                } else {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(intent);
+                }
                 call.resolve();
             } else {
                 call.reject("Failed to locate launch intent for package: " + packageId);
@@ -858,9 +1120,20 @@ public class LauncherPlugin extends Plugin {
         }
 
         try {
+            Context ctx = getContext();
+            AppProfileKey.Parsed parsed = parseTargetApp(ctx, packageId);
+            android.os.UserHandle targetUser = resolveTargetUserHandle(ctx, parsed);
             Intent intent = new Intent(Intent.ACTION_DELETE);
-            intent.setData(Uri.parse("package:" + packageId));
-            getActivity().startActivity(intent);
+            intent.setData(Uri.parse("package:" + parsed.rawPackageName));
+            if (parsed.isClone) {
+                intent.putExtra(Intent.EXTRA_USER, targetUser);
+            }
+            if (getActivity() != null) {
+                getActivity().startActivity(intent);
+            } else {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(intent);
+            }
             call.resolve();
         } catch (Exception e) {
             e.printStackTrace();
@@ -868,24 +1141,40 @@ public class LauncherPlugin extends Plugin {
         }
     }
 
-    @PluginMethod
-    public void openAppSettings(PluginCall call) {
-        String packageId = call.getString("packageId");
-        if (packageId == null) {
+    private void openAppDetailsInternal(String packageId, PluginCall call) {
+        if (packageId == null || packageId.isEmpty()) {
             call.reject("Missing packageId parameter");
             return;
         }
-
         try {
+            Context ctx = getContext();
+            AppProfileKey.Parsed parsed = parseTargetApp(ctx, packageId);
+            android.os.UserHandle targetUser = resolveTargetUserHandle(ctx, parsed);
+            if (parsed.isClone) {
+                android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+                if (la != null) {
+                    List<android.content.pm.LauncherActivityInfo> acts = la.getActivityList(parsed.rawPackageName, targetUser);
+                    if (acts != null && !acts.isEmpty()) {
+                        la.startAppDetailsActivity(acts.get(0).getComponentName(), targetUser, null, null);
+                        call.resolve();
+                        return;
+                    }
+                }
+            }
             Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-            intent.setData(Uri.parse("package:" + packageId));
+            intent.setData(Uri.parse("package:" + parsed.rawPackageName));
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(intent);
+            ctx.startActivity(intent);
             call.resolve();
         } catch (Exception e) {
             e.printStackTrace();
             call.reject("Failed to open app settings: " + e.getMessage());
         }
+    }
+
+    @PluginMethod
+    public void openAppSettings(PluginCall call) {
+        openAppDetailsInternal(call.getString("packageId"), call);
     }
 
     @PluginMethod
@@ -1451,20 +1740,7 @@ public class LauncherPlugin extends Plugin {
 
     @PluginMethod
     public void openAppInfo(PluginCall call) {
-        String packageId = call.getString("packageId");
-        if (packageId == null || packageId.isEmpty()) {
-            call.reject("Missing packageId");
-            return;
-        }
-        try {
-            Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-            intent.setData(Uri.parse("package:" + packageId));
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(intent);
-            call.resolve();
-        } catch (Exception e) {
-            call.reject("Failed to open app info: " + e.getMessage());
-        }
+        openAppDetailsInternal(call.getString("packageId"), call);
     }
 
     @PluginMethod
@@ -1494,15 +1770,7 @@ public class LauncherPlugin extends Plugin {
                         }
                     }
                 }
-                if (getActivity() != null) {
-                    getActivity().runOnUiThread(() -> {
-                        try {
-                            if (getBridge() != null && getBridge().getWebView() != null) {
-                                getBridge().getWebView().clearCache(false);
-                            }
-                        } catch (Exception ignored) {}
-                    });
-                }
+                trimMemoryCaches();
                 Runtime.getRuntime().gc();
                 System.runFinalization();
                 try {

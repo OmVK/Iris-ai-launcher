@@ -38,7 +38,8 @@ import useAppGestures from './hooks/useAppGestures'
 import useAppEffects from './hooks/useAppEffects'
 import useThemeVars from './hooks/useThemeVars'
 import usePageRouter from './hooks/usePageRouter'
-import { syncActivationConfig, consumePendingVoiceAssist, subscribeToVoiceAssistTrigger } from './components/LauncherPlugin'
+import { isNative, isAccessibilityServiceEnabled, syncActivationConfig, consumePendingVoiceAssist, subscribeToVoiceAssistTrigger } from './components/LauncherPlugin'
+import { dataUriToBlob } from './utils/wallpaperBlobUrl'
 
 export default function App() {
   const { activePage, setActivePage, showChronoLock, setShowChronoLock, chronoTarget, setChronoTarget, isVaultUnlocked, setIsVaultUnlocked, showVaultExplorer, setShowVaultExplorer, vaultTab, setVaultTab, lockedApps, toggleAppLock, showArcSearch, setShowArcSearch, isAppActive, setIsAppActive, setupComplete, setSetupComplete } = useAppStore(useShallow(s => ({ activePage: s.activePage, setActivePage: s.setActivePage, showChronoLock: s.showChronoLock, setShowChronoLock: s.setShowChronoLock, chronoTarget: s.chronoTarget, setChronoTarget: s.setChronoTarget, isVaultUnlocked: s.isVaultUnlocked, setIsVaultUnlocked: s.setIsVaultUnlocked, showVaultExplorer: s.showVaultExplorer, setShowVaultExplorer: s.setShowVaultExplorer, vaultTab: s.vaultTab, setVaultTab: s.setVaultTab, lockedApps: s.lockedApps, toggleAppLock: s.toggleAppLock, showArcSearch: s.showArcSearch, setShowArcSearch: s.setShowArcSearch, isAppActive: s.isAppActive, setIsAppActive: s.setIsAppActive, setupComplete: s.setupComplete, setSetupComplete: s.setSetupComplete })))
@@ -91,6 +92,8 @@ export default function App() {
 
   useEffect(() => {
     if (assistantActivationMode !== 'WRIST_SHAKE') return undefined
+    let cancelled = false
+    let listenerRegistered = false
     let shakeHits = 0
     let firstShakeTs = 0
     let lastPeakTs = 0
@@ -120,9 +123,28 @@ export default function App() {
         setShowVoiceOverlay(true)
       }
     }
-    window.addEventListener('devicemotion', onMotion)
-    return () => window.removeEventListener('devicemotion', onMotion)
-  }, [assistantActivationMode, shakeSensitivity, setShowVoiceOverlay])
+
+    const setupMotion = async () => {
+      if (isNative) {
+        try {
+          const nativeA11yActive = await isAccessibilityServiceEnabled()
+          if (cancelled || nativeA11yActive) return
+        } catch {}
+      }
+      if (!cancelled) {
+        window.addEventListener('devicemotion', onMotion)
+        listenerRegistered = true
+      }
+    }
+    setupMotion()
+
+    return () => {
+      cancelled = true
+      if (listenerRegistered) {
+        window.removeEventListener('devicemotion', onMotion)
+      }
+    }
+  }, [assistantActivationMode, shakeSensitivity, setShowVoiceOverlay, isAppActive])
 
   useEffect(() => {
     if (assistantActivationMode !== 'HEY_IRIS' || !isAppActive || showVoiceOverlay || isListening || isLiveVoice) {
@@ -186,6 +208,23 @@ export default function App() {
       setWarmPages(prev => ({ ...prev, assistant: true }))
     }
   }, [activePage, warmPages.widgets, warmPages.assistant])
+
+  useEffect(() => {
+    const hibernateOffscreen = () => {
+      if (document.hidden || !useAppStore.getState().isAppActive) {
+        setWarmPages(prev => (prev.widgets || prev.assistant ? { widgets: false, assistant: false } : prev))
+      }
+    }
+    window.addEventListener('iris-memory-trim', hibernateOffscreen)
+    let timer = null
+    if (!isAppActive) {
+      timer = setTimeout(hibernateOffscreen, 15000)
+    }
+    return () => {
+      window.removeEventListener('iris-memory-trim', hibernateOffscreen)
+      if (timer) clearTimeout(timer)
+    }
+  }, [isAppActive])
 
   const voiceEngine = useVoiceEngine()
   const aiBackend = useAIBackend(voiceEngine.speakText)
@@ -323,17 +362,35 @@ export default function App() {
 
   const scale = (dpiScale || 100) / 100
 
-  const customWallpaperData = useMemo(() => {
-    void wallpaper
-    void hasCustomWallpaper
+  const [customWallpaperUrl, setCustomWallpaperUrl] = useState(null)
+
+  useEffect(() => {
+    let createdObjectUrl = null
     try {
-      let raw = localStorage.getItem('custom_wallpaper') || ''
-      if (!raw) return null
-      if (!raw.startsWith('data:') && !raw.startsWith('blob:') && !raw.startsWith('http')) {
-        raw = 'data:image/jpeg;base64,' + raw
+      const raw = localStorage.getItem('custom_wallpaper') || ''
+      if (!raw) {
+        setCustomWallpaperUrl(null)
+        return undefined
       }
-      return raw
-    } catch { return null }
+      if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('blob:')) {
+        setCustomWallpaperUrl(raw)
+        return undefined
+      }
+      const blob = dataUriToBlob(raw)
+      if (blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        createdObjectUrl = URL.createObjectURL(blob)
+        setCustomWallpaperUrl(createdObjectUrl)
+      } else {
+        setCustomWallpaperUrl(raw.startsWith('data:') ? raw : `data:image/jpeg;base64,${raw}`)
+      }
+    } catch {
+      setCustomWallpaperUrl(null)
+    }
+    return () => {
+      if (createdObjectUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        try { URL.revokeObjectURL(createdObjectUrl) } catch {}
+      }
+    }
   }, [wallpaper, hasCustomWallpaper])
 
   const rootBgStyle = useMemo(() => {
@@ -353,8 +410,8 @@ export default function App() {
     const getGrad = (type) => g[type] || '#020617'
 
     const bg = {}
-    if ((wallpaper === 'CUSTOM' || wallpaper === 'SYSTEM') && customWallpaperData) {
-      bg.backgroundImage = `url("${customWallpaperData}")`
+    if ((wallpaper === 'CUSTOM' || wallpaper === 'SYSTEM') && customWallpaperUrl) {
+      bg.backgroundImage = `url("${customWallpaperUrl}")`
       bg.backgroundSize = 'cover'
       bg.backgroundPosition = 'center'
       bg.backgroundRepeat = 'no-repeat'
@@ -366,7 +423,7 @@ export default function App() {
       bg.background = getGrad('VOID')
     }
     return bg
-  }, [wallpaper, hasCustomWallpaper, customWallpaperData])
+  }, [wallpaper, hasCustomWallpaper, customWallpaperUrl])
 
   const wallpaperOverlayStyle = useMemo(() => {
     const s = { ...rootBgStyle, position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }
@@ -378,7 +435,7 @@ export default function App() {
   return (
     <div
       style={scale === 1 ? { width: '100vw', height: '100lvh', background: wallpaper === 'SYSTEM' ? 'transparent' : '#020617' } : { zoom: scale, width: `${100 / scale}vw`, height: `${100 / scale}lvh`, background: wallpaper === 'SYSTEM' ? 'transparent' : '#020617' }}
-      className={`relative flex flex-col overflow-hidden transition-all duration-300 interactive-glass h-full w-full text-on-surface font-mono selection:bg-primary-fixed-dim/30 ${PowerSaveManager.isEnabled() ? 'power-save-mode' : ''} ${darkGlassTheme ? 'dark-glass-theme' : ''}`}
+      className={`relative flex flex-col overflow-hidden transition-colors duration-300 interactive-glass h-full w-full text-on-surface font-mono selection:bg-primary-fixed-dim/30 ${PowerSaveManager.isEnabled() ? 'power-save-mode' : ''} ${darkGlassTheme ? 'dark-glass-theme' : ''}`}
       onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}
     >
       <div style={wallpaperOverlayStyle} />

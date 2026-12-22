@@ -14,6 +14,14 @@ public class MainActivity extends BridgeActivity {
     public static volatile boolean isIrisHomeResumed = false;
     public static volatile long lastIrisHomePausedAtMs = 0L;
     private volatile boolean rendererDiedInBackground = false;
+    private final android.os.Handler lifecycleHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable waiveRendererPriorityRunnable = () -> {
+        if (!isIrisHomeResumed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bridge != null && bridge.getWebView() != null) {
+            try {
+                bridge.getWebView().setRendererPriorityPolicy(android.webkit.WebView.RENDERER_PRIORITY_IMPORTANT, true);
+            } catch (Exception ignored) {}
+        }
+    };
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -188,11 +196,15 @@ public class MainActivity extends BridgeActivity {
         if (level >= TRIM_MEMORY_UI_HIDDEN) {
             LauncherPlugin.trimMemoryCaches();
             restartKeepAliveService();
-        }
-        if (level >= TRIM_MEMORY_MODERATE && bridge != null && bridge.getWebView() != null) {
-            try {
-                bridge.getWebView().clearCache(false);
-            } catch (Exception ignored) {}
+            if (bridge != null && bridge.getWebView() != null) {
+                runOnUiThread(() -> {
+                    try {
+                        if (bridge != null && bridge.getWebView() != null) {
+                            bridge.getWebView().evaluateJavascript("window.dispatchEvent(new CustomEvent('iris-memory-trim'))", null);
+                        }
+                    } catch (Exception ignored) {}
+                });
+            }
         }
     }
 
@@ -269,6 +281,7 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         isIrisHomeResumed = true;
+        lifecycleHandler.removeCallbacks(waiveRendererPriorityRunnable);
         if (rendererDiedInBackground) {
             rendererDiedInBackground = false;
             try {
@@ -287,6 +300,8 @@ public class MainActivity extends BridgeActivity {
     public void onPause() {
         isIrisHomeResumed = false;
         lastIrisHomePausedAtMs = System.currentTimeMillis();
+        lifecycleHandler.removeCallbacks(waiveRendererPriorityRunnable);
+        lifecycleHandler.postDelayed(waiveRendererPriorityRunnable, 20000L);
         restartKeepAliveService();
         super.onPause();
     }

@@ -500,3 +500,136 @@ ${searchContext ? `\n${searchContext}` : ''}`
   if (lastError) throw lastError
   throw new Error('Please configure your Gemini, Groq, or NVIDIA API key in Settings > IRIS Home & AI Assistant.')
 }
+
+export async function queryStandaloneSummary(prompt, onChunk) {
+  let { geminiKey, groqKey, llmBackend } = useAIStore.getState()
+  if (!geminiKey && !groqKey) {
+    try {
+      await useAIStore.getState().loadKeys()
+      const refreshed = useAIStore.getState()
+      geminiKey = refreshed.geminiKey
+      groqKey = refreshed.groqKey
+    } catch {}
+  }
+  if (!geminiKey) {
+    geminiKey = await SecureStorage.getItem('gemini_api_key') || localStorage.getItem('gemini_api_key') || ''
+  }
+  if (!groqKey) {
+    groqKey = await SecureStorage.getItem('groq_api_key') || localStorage.getItem('groq_api_key') || ''
+  }
+  const nvidiaKey = await SecureStorage.getItem('nvidia_api_key') || localStorage.getItem('nvidia_api_key') || ''
+  if (!geminiKey || !groqKey) {
+    try {
+      const nativeCfg = await getAIConfig()
+      if (!geminiKey && nativeCfg?.geminiKey) geminiKey = nativeCfg.geminiKey
+      if (!groqKey && nativeCfg?.groqKey) groqKey = nativeCfg.groqKey
+    } catch {}
+  }
+
+  const sysPrompt = 'You are IRIS Executive Digest. Produce a crisp 3-bullet summary (- ) highlighting urgent replies/questions first and FYI chatter last. Keep total output under 90 words.'
+  const preferred = llmBackend || 'GEMINI'
+  const hasKey = (b) => {
+    if (b === 'GEMINI') return !!geminiKey
+    if (b === 'GROQ') return !!groqKey
+    if (b === 'NVIDIA') return !!nvidiaKey
+    return b === 'OLLAMA'
+  }
+  let chain = getBackendPriorityChain(preferred).filter(hasKey)
+  if (preferred && hasKey(preferred)) {
+    chain = [preferred, ...chain.filter(b => b !== preferred)]
+  }
+
+  let lastErr = null
+  for (const backend of chain) {
+    try {
+      if (backend === 'GEMINI' && geminiKey) {
+        const cleanKey = geminiKey.trim()
+        const model = sanitizeGeminiModelId(useAIStore.getState().geminiModel || localStorage.getItem('gemini_model') || 'gemini-2.5-flash')
+        const contents = [{ role: 'user', parts: [{ text: prompt }] }]
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
+          signal: AbortSignal.timeout(18000),
+          body: JSON.stringify(buildGeminiPayload(model, contents, sysPrompt))
+        })
+        if (!res.ok) {
+          lastErr = new Error(`Gemini HTTP ${res.status}`)
+          continue
+        }
+        const data = await res.json()
+        const text = (extractGeminiPartsText(data?.candidates?.[0]?.content?.parts) || '').trim()
+        if (text) {
+          if (onChunk) onChunk(text)
+          return text
+        }
+      }
+      if (backend === 'GROQ' && groqKey) {
+        const groqModel = await resolveWorkingGroqModel(groqKey.trim())
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${groqKey.trim()}`, 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(18000),
+          body: JSON.stringify({
+            model: groqModel,
+            messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: prompt }],
+            max_tokens: 280
+          })
+        })
+        if (!res.ok) {
+          lastErr = new Error(`Groq HTTP ${res.status}`)
+          continue
+        }
+        const data = await res.json()
+        const text = (data?.choices?.[0]?.message?.content || '').trim()
+        if (text) {
+          if (onChunk) onChunk(text)
+          return text
+        }
+      }
+      if (backend === 'NVIDIA' && nvidiaKey) {
+        const nvidiaModel = (localStorage.getItem('nvidia_model') || 'meta/llama-3.1-70b-instruct').trim()
+        const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${nvidiaKey.trim()}`, 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(18000),
+          body: JSON.stringify({
+            model: nvidiaModel,
+            messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: prompt }],
+            max_tokens: 280
+          })
+        })
+        if (!res.ok) continue
+        const data = await res.json()
+        const text = (data?.choices?.[0]?.message?.content || '').trim()
+        if (text) {
+          if (onChunk) onChunk(text)
+          return text
+        }
+      }
+      if (backend === 'OLLAMA') {
+        const endpoint = getSanitizedOllamaEndpoint()
+        const ollamaModel = localStorage.getItem('ollama_model') || 'llama3'
+        const res = await fetch(`${endpoint}/api/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(10000),
+          body: JSON.stringify({
+            model: ollamaModel,
+            messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: prompt }],
+            stream: false
+          })
+        })
+        if (!res.ok) continue
+        const data = await res.json()
+        const text = (data?.message?.content || data?.response || '').trim()
+        if (text) {
+          if (onChunk) onChunk(text)
+          return text
+        }
+      }
+    } catch (e) {
+      lastErr = e
+    }
+  }
+  throw lastErr || new Error('Configure an AI API key in Settings to generate digests.')
+}
