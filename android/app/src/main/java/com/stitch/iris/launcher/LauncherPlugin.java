@@ -3158,7 +3158,8 @@ public class LauncherPlugin extends Plugin {
             String host = uri.getHost() != null ? uri.getHost().toLowerCase(java.util.Locale.ROOT) : "";
             boolean allowed = host.endsWith("finance.yahoo.com")
                     || host.equals("api.binance.com")
-                    || host.equals("api.open-meteo.com");
+                    || host.equals("api.open-meteo.com")
+                    || host.equals("api.github.com");
             if (!allowed) {
                 call.reject("Host not in native feed allowlist: " + host);
                 return;

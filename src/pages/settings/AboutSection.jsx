@@ -63,8 +63,11 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
       let json = null
       if (isNative) {
         json = await fetchNativeJson(GITHUB_LATEST_RELEASE_API)
-      } else {
-        const res = await fetch(GITHUB_LATEST_RELEASE_API)
+      }
+      if (!json) {
+        const res = await fetch(GITHUB_LATEST_RELEASE_API, {
+          headers: { Accept: 'application/vnd.github+json' }
+        })
         if (res.ok) json = await res.json()
       }
       const parsed = parseGithubRelease(json, APP_VERSION)
