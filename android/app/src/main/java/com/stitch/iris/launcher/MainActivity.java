@@ -13,6 +13,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     public static volatile boolean isIrisHomeResumed = false;
     public static volatile long lastIrisHomePausedAtMs = 0L;
+    public static volatile boolean allowImeBottomPadding = false;
     private volatile boolean rendererDiedInBackground = false;
     private final android.os.Handler lifecycleHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable waiveRendererPriorityRunnable = () -> {
@@ -133,8 +134,27 @@ public class MainActivity extends BridgeActivity {
         // Request high refresh rate (120hz / 90hz)
         enforceHighRefreshRate();
 
-        // Enforce ADJUST_PAN to allow WebView to resize with keyboard
-        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
+        // Keep window stationary under keyboard on Home/Drawer/ArcSearch so dock & wallpaper never pan
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+
+        // Override Capacitor 8 SystemBars OnApplyWindowInsetsListener so IME never squishes Home/Dock/Wallpaper
+        if (bridge != null && bridge.getWebView() != null && bridge.getWebView().getParent() instanceof View) {
+            final View webViewParent = (View) bridge.getWebView().getParent();
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(webViewParent, (v, insets) -> {
+                androidx.core.graphics.Insets imeInsets = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime());
+                boolean keyboardVisible = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime());
+                int bottomPad = (allowImeBottomPadding && keyboardVisible) ? imeInsets.bottom : 0;
+                if (v.getPaddingBottom() != bottomPad || v.getPaddingTop() != 0 || v.getPaddingLeft() != 0 || v.getPaddingRight() != 0) {
+                    v.setPadding(0, 0, 0, bottomPad);
+                }
+                return new androidx.core.view.WindowInsetsCompat.Builder(insets)
+                    .setInsets(
+                        androidx.core.view.WindowInsetsCompat.Type.systemBars() | androidx.core.view.WindowInsetsCompat.Type.displayCutout(),
+                        androidx.core.graphics.Insets.of(0, 0, 0, 0)
+                    )
+                    .build();
+            });
+        }
 
         // Enable Edge-to-Edge Immersive Fullscreen and hide system bars
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {

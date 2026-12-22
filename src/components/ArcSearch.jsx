@@ -755,7 +755,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
         style={{
           willChange: 'transform, opacity'
         }}
-        className="w-full max-w-2xl relative z-10 flex flex-col gap-3 max-h-[84dvh] overflow-y-auto scroll-container"
+        className="w-full max-w-2xl relative z-10 flex flex-col gap-3 max-h-[82vh] overflow-y-auto scroll-container"
       >
         {/* Search Header Bar */}
         <div className="flex flex-col gap-2">

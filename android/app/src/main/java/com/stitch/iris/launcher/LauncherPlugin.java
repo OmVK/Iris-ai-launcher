@@ -5779,6 +5779,39 @@ public class LauncherPlugin extends Plugin {
         }
     }
 
+    @PluginMethod
+    public void setSoftInputMode(PluginCall call) {
+        String mode = call.getString("mode", "adjustNothing");
+        final int flag;
+        final boolean allowImePad;
+        if ("adjustPan".equals(mode)) {
+            flag = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN;
+            allowImePad = true;
+        } else if ("adjustResize".equals(mode)) {
+            flag = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+            allowImePad = true;
+        } else {
+            flag = android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
+            allowImePad = false;
+        }
+        MainActivity.allowImeBottomPadding = allowImePad;
+        android.app.Activity activity = getActivity();
+        if (activity != null) {
+            activity.runOnUiThread(() -> {
+                try {
+                    activity.getWindow().setSoftInputMode(flag);
+                    if (getBridge() != null && getBridge().getWebView() != null
+                            && getBridge().getWebView().getParent() instanceof android.view.View) {
+                        ((android.view.View) getBridge().getWebView().getParent()).requestApplyInsets();
+                    }
+                } catch (Exception ignored) {}
+            });
+        }
+        JSObject ret = new JSObject();
+        ret.put("success", true);
+        call.resolve(ret);
+    }
+
     // Helper: URL encode string
     private String encodeUrl(String s) {
         try {

@@ -1611,6 +1611,15 @@ export async function executeAutonomousTask(command = '') {
   }
 }
 
+export async function setSoftInputMode(mode = 'adjustNothing') {
+  if (!isNative) return { success: true }
+  try {
+    return await NativeLauncher.setSoftInputMode({ mode })
+  } catch {
+    return { success: false }
+  }
+}
+
 export function subscribeToVoiceAssistTrigger(callback) {
   if (!isNative || !NativeLauncher?.addListener) return () => {}
   let handle = null

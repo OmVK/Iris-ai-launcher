@@ -49,7 +49,12 @@ export default function App() {
   const { installedApps, setInstalledApps, loadNativeApps, resetToDefaults } = useAppsStore(useShallow(s => ({ installedApps: s.installedApps, setInstalledApps: s.setInstalledApps, loadNativeApps: s.loadNativeApps, resetToDefaults: s.resetToDefaults })))
   const { powerSaveMode, setPowerSaveMode } = usePowerStore(useShallow(s => ({ powerSaveMode: s.powerSaveMode, setPowerSaveMode: s.setPowerSaveMode })))
   const [showFeatureTour, setShowFeatureTour] = useState(false)
+  const [hasOpenedArcSearch, setHasOpenedArcSearch] = useState(false)
   const [warmPages, setWarmPages] = useState({ widgets: false, assistant: false })
+
+  useEffect(() => {
+    if (showArcSearch) setHasOpenedArcSearch(true)
+  }, [showArcSearch])
   const drawerSheetRef = useRef(null)
   const mainRef = useRef(null)
 
@@ -240,6 +245,13 @@ export default function App() {
     loadNativeApps()
     useAIStore.getState().loadKeys().catch(() => {})
   }, [loadNativeApps])
+
+  useEffect(() => {
+    const needsPan = !showArcSearch && (activePage === 'assistant' || activePage === 'settings' || activePage === 'vault' || activePage === 'tools')
+    import('./components/LauncherPlugin').then(({ setSoftInputMode }) => {
+      setSoftInputMode(needsPan ? 'adjustPan' : 'adjustNothing')
+    }).catch(() => {})
+  }, [activePage, showArcSearch])
 
   useEffect(() => {
     WallpaperManager.checkDailyRotation()
@@ -442,7 +454,7 @@ export default function App() {
       {!PowerSaveManager.shouldDisable('useWallpaper') && (
         <InteractiveWallpaper mode={activeLiveWallpaper} activePage={activePage} isAppActive={isAppActive} />
       )}
-      {showArcSearch && (
+      {hasOpenedArcSearch && (
         <Suspense fallback={null}>
           <ArcSearch isOpen={showArcSearch} onClose={() => setShowArcSearch(false)} installedApps={installedApps} launchApp={handleLaunchApp} activePage={activePage} setActivePage={setActivePage} globalIconTheme={globalIconTheme} />
         </Suspense>
