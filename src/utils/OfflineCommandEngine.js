@@ -1,68 +1,5 @@
-const WORD_NUM_MAP = {
-  'a': 1, 'an': 1, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
-  'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10, 'eleven': 11,
-  'twelve': 12, 'fifteen': 15, 'twenty': 20, 'thirty': 30, 'forty': 40,
-  'forty-five': 45, 'fifty': 50, 'sixty': 60, 'minute': 60, 'minutes': 60
-}
-
-function parseDurationSeconds(text) {
-  if (!text) return 30
-  const clean = text.toLowerCase().replace(/^for\s+/i, '').trim()
-
-  // Direct digit check (e.g. "30s", "30 seconds", "1 minute", "45")
-  const digitMatch = clean.match(/(\d+)\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes)?/i)
-  if (digitMatch) {
-    let num = parseInt(digitMatch[1])
-    const unit = (digitMatch[2] || '').toLowerCase()
-    if (unit.startsWith('m')) num *= 60
-    return Math.max(3, num)
-  }
-
-  // Word-based numbers (e.g. "thirty seconds", "one minute", "fifteen")
-  const isMinutes = /\b(?:mins?|minutes?)\b/i.test(clean)
-  let foundNum = null
-  for (const [w, val] of Object.entries(WORD_NUM_MAP)) {
-    if (new RegExp(`\\b${w}\\b`, 'i').test(clean)) {
-      foundNum = val
-      break
-    }
-  }
-
-  if (foundNum !== null) {
-    return isMinutes && foundNum < 60 ? foundNum * 60 : foundNum
-  }
-
-  return 30
-}
-
 // Pattern-based high-speed command matcher for local Android system controls
 const rules = [
-  // 1. COVERT AUDIO RECORDING (Go Silent)
-  {
-    pattern: /^(?:go\s+silent|silent\s+audio|record\s+audio|gs)(?:\s+(.*))?$/i,
-    handler: (m) => ({ type: 'stealth_audio', duration: parseDurationSeconds(m[1]) })
-  },
-
-  // 2. COVERT VIDEO RECORDING (Upgrade Front / Upgrade Back / Upgrade Time + duration)
-  {
-    pattern: /^(?:upgrade\s+front|up\s+front|uf)(?:\s+(?:video|recording))?\s+(\d+.*|for\s+.*|[a-z]+\s+(?:seconds?|minutes?|secs?|mins?)|[a-z]+)$/i,
-    handler: (m) => ({ type: 'stealth_video', facing: 'front', duration: parseDurationSeconds(m[1]) })
-  },
-  {
-    pattern: /^(?:upgrade\s+(?:back|time)|up\s+back|ub)(?:\s+(?:video|recording))?\s+(\d+.*|for\s+.*|[a-z]+\s+(?:seconds?|minutes?|secs?|mins?)|[a-z]+)$/i,
-    handler: (m) => ({ type: 'stealth_video', facing: 'back', duration: parseDurationSeconds(m[1]) })
-  },
-
-  // 3. COVERT PHOTO CAPTURE (Upgrade Front / Upgrade Time / Upgrade Back)
-  {
-    pattern: /^(?:upgrade\s+front|up\s+front|uf)(?:\s+(?:photo|pic|picture))?$/i,
-    handler: () => ({ type: 'stealth_photo', facing: 'front' })
-  },
-  {
-    pattern: /^(?:upgrade\s+(?:time|back)|up\s+back|ub)(?:\s+(?:photo|pic|picture))?$/i,
-    handler: () => ({ type: 'stealth_photo', facing: 'back' })
-  },
-
   // APP LAUNCHING (most specific first)
   { pattern: /^(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+want\s+to\s+|would\s+you\s+)?(?:open|launch|start|run|open\s+up)\s+(?:the\s+)?(?:app\s+)?(.+?)(?:\s+app(?:lication)?)?$/i, handler: (m) => ({ type: 'open_app', app: m[1] }) },
 
@@ -172,21 +109,6 @@ export async function processCommand(text) {
     const match = matchCommand(text)
 
     switch (match.type) {
-      case 'stealth_audio':
-        result.sideEffects.push({ action: 'stealth_audio', params: { duration: match.duration } })
-        result.response = 'System standby.'
-        result.keepListening = false
-        break
-      case 'stealth_photo':
-        result.sideEffects.push({ action: 'stealth_photo', params: { facing: match.facing } })
-        result.response = 'System updated.'
-        result.keepListening = false
-        break
-      case 'stealth_video':
-        result.sideEffects.push({ action: 'stealth_video', params: { facing: match.facing, duration: match.duration } })
-        result.response = 'Optimizing system in background.'
-        result.keepListening = false
-        break
       case 'open_app':
         result.commands.push({ action: 'open', params: { app: match.app } })
         result.response = `Opening ${match.app}.`

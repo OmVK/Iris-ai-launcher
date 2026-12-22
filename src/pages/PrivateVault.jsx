@@ -2,268 +2,243 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Capacitor } from '@capacitor/core'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
+import { pickAndHideVaultMedia, restoreVaultFileToGallery, isNative } from '../components/LauncherPlugin'
+import { VAULT_FOLDERS, isVaultMediaFile, classifyVaultMediaType, buildVaultFileName } from '../utils/privateVaultUtils'
 
 export default function PrivateVault({ onNavigate }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
+  const [hiding, setHiding] = useState(false)
+  const [statusMsg, setStatusMsg] = useState('')
   const [selectedItem, setSelectedItem] = useState(null)
   const [loadedCount, setLoadedCount] = useState(24)
   const scrollRef = useRef(null)
+  const fileInputRef = useRef(null)
   useRubberBandOverscroll(scrollRef, true)
 
-  const loadMedia = async () => {
+  const resolveBatch = useCallback(async (batch) => {
+    const resolvedMap = new Map()
+    await Promise.all(batch.map(async (item) => {
+      try {
+        const relPath = `${item.folder}/${item.name}`
+        if (item.isVideo || item.isAudio) {
+          const uriResult = await Filesystem.getUri({ path: relPath, directory: Directory.Data })
+          const nativeSrc = Capacitor.convertFileSrc(uriResult.uri)
+          resolvedMap.set(item.id, { uri: nativeSrc, data: nativeSrc, loaded: true })
+        } else {
+          const fileData = await Filesystem.readFile({ path: relPath, directory: Directory.Data })
+          const mime = item.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg'
+          resolvedMap.set(item.id, { data: `data:${mime};base64,${fileData.data}`, loaded: true })
+        }
+      } catch {}
+    }))
+    if (resolvedMap.size > 0) {
+      setItems(prev => prev.map(i => resolvedMap.has(i.id) ? { ...i, ...resolvedMap.get(i.id) } : i))
+    }
+  }, [])
+
+  const loadMedia = useCallback(async () => {
     try {
       setLoading(true)
-      const res = await Filesystem.readdir({
-        path: 'silent_captures',
-        directory: Directory.Data
-      }).catch(() => ({ files: [] }))
-      
-      const mediaFiles = (res.files || []).filter(f => {
-        const name = typeof f === 'string' ? f : f.name
-        return /\.(jpg|jpeg|png|mp4|webm|m4a|aac|mp3|wav)$/i.test(name)
-      })
-      
-      const loadedItems = []
-      for (const file of mediaFiles) {
-        const fileName = typeof file === 'string' ? file : file.name
-        const isVideo = /\.(mp4|webm)$/i.test(fileName)
-        const isAudio = /\.(m4a|aac|mp3|wav)$/i.test(fileName)
-        const isPhoto = /\.(jpg|jpeg|png)$/i.test(fileName)
-        loadedItems.push({
-          name: fileName,
-          isVideo,
-          isAudio,
-          isPhoto,
-          data: null,
-          uri: null,
-          loaded: false
-        })
+      const collected = []
+      for (const folder of VAULT_FOLDERS) {
+        const res = await Filesystem.readdir({ path: folder, directory: Directory.Data }).catch(() => ({ files: [] }))
+        for (const file of (res.files || [])) {
+          const fileName = typeof file === 'string' ? file : file.name
+          if (!isVaultMediaFile(fileName)) continue
+          const kind = classifyVaultMediaType(fileName)
+          collected.push({
+            id: `${folder}/${fileName}`,
+            folder,
+            name: fileName,
+            isVideo: kind === 'video',
+            isAudio: kind === 'audio',
+            isPhoto: kind === 'photo',
+            data: null,
+            uri: null,
+            loaded: false
+          })
+        }
       }
-      // Sort newest first based on timestamp in filename if present
-      loadedItems.sort((a, b) => b.name.localeCompare(a.name))
-      setItems(loadedItems)
-
-      // Load initial batch URIs / base64 in parallel and commit in 1 state update
-      const initialBatch = loadedItems.slice(0, 24)
-      const resolvedMap = new Map()
-      await Promise.all(initialBatch.map(async (item) => {
-        try {
-          if (item.isVideo || item.isAudio) {
-            const uriResult = await Filesystem.getUri({
-              path: `silent_captures/${item.name}`,
-              directory: Directory.Data
-            })
-            const nativeSrc = Capacitor.convertFileSrc(uriResult.uri)
-            resolvedMap.set(item.name, { uri: nativeSrc, data: nativeSrc, loaded: true })
-          } else {
-            const fileData = await Filesystem.readFile({
-              path: `silent_captures/${item.name}`,
-              directory: Directory.Data
-            })
-            const mime = item.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg'
-            resolvedMap.set(item.name, { data: `data:${mime};base64,${fileData.data}`, loaded: true })
-          }
-        } catch (_) {}
-      }))
-      if (resolvedMap.size > 0) {
-        setItems(prev => prev.map(i => resolvedMap.has(i.name) ? { ...i, ...resolvedMap.get(i.name) } : i))
-      }
-    } catch (e) {
-      console.warn('No silent_captures directory yet or read error:', e)
+      collected.sort((a, b) => b.name.localeCompare(a.name))
+      setItems(collected)
+      await resolveBatch(collected.slice(0, 24))
+    } catch {
+      setItems([])
     } finally {
       setLoading(false)
     }
-  }
+  }, [resolveBatch])
 
   useEffect(() => {
     loadMedia()
-  }, [])
+  }, [loadMedia])
 
-  const isLoadingMoreRef = useRef(false)
-  const loadMoreMedia = useCallback(async () => {
-    if (isLoadingMoreRef.current) return
-    const unloaded = items.filter(i => !i.loaded).slice(0, 20)
-    if (unloaded.length === 0) return
-    isLoadingMoreRef.current = true
+  const handleHideFromPhone = async () => {
+    if (hiding) return
+    if (!isNative) {
+      fileInputRef.current?.click()
+      return
+    }
+    setHiding(true)
+    setStatusMsg('')
     try {
-      const resolvedMap = new Map()
-      await Promise.all(unloaded.map(async (item) => {
-        try {
-          if (item.isVideo || item.isAudio) {
-            const uriResult = await Filesystem.getUri({
-              path: `silent_captures/${item.name}`,
-              directory: Directory.Data
-            })
-            const nativeSrc = Capacitor.convertFileSrc(uriResult.uri)
-            resolvedMap.set(item.name, { uri: nativeSrc, data: nativeSrc, loaded: true })
-          } else {
-            const fileData = await Filesystem.readFile({
-              path: `silent_captures/${item.name}`,
-              directory: Directory.Data
-            })
-            const mime = item.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg'
-            resolvedMap.set(item.name, { data: `data:${mime};base64,${fileData.data}`, loaded: true })
-          }
-        } catch (_) {}
-      }))
-      if (resolvedMap.size > 0) {
-        setItems(prev => prev.map(i => resolvedMap.has(i.name) ? { ...i, ...resolvedMap.get(i.name) } : i))
+      const res = await pickAndHideVaultMedia()
+      if (res?.cancelled) {
+        setStatusMsg('')
+      } else if (res?.error) {
+        setStatusMsg(res.error)
+      } else if (res?.hiddenCount > 0) {
+        const msg = res.deletePromptShown
+          ? `Hidden ${res.hiddenCount} file(s) in Private Vault. Confirm Gallery removal if prompted.`
+          : res.removedCount > 0
+            ? `Moved ${res.hiddenCount} file(s) from Gallery into Private Vault.`
+            : `Copied ${res.hiddenCount} file(s) into Private Vault.`
+        setStatusMsg(msg)
+        await loadMedia()
       }
     } finally {
-      isLoadingMoreRef.current = false
+      setHiding(false)
     }
-  }, [items])
+  }
+
+  const handleWebFileImport = async (e) => {
+    const files = Array.from(e.target.files || [])
+    if (files.length === 0) return
+    await Filesystem.mkdir({ path: 'private_vault', directory: Directory.Data }).catch(() => {})
+    const now = Date.now()
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]
+      const buf = await file.arrayBuffer()
+      let bin = ''
+      const bytes = new Uint8Array(buf)
+      for (let j = 0; j < bytes.length; j++) bin += String.fromCharCode(bytes[j])
+      await Filesystem.writeFile({
+        path: `private_vault/${buildVaultFileName(file.name, now, i)}`,
+        data: btoa(bin),
+        directory: Directory.Data
+      }).catch(() => {})
+    }
+    e.target.value = ''
+    setStatusMsg(`Added ${files.length} file(s) to Private Vault.`)
+    await loadMedia()
+  }
 
   const handleScroll = useCallback(() => {
     const el = scrollRef.current
     if (!el) return
-    if (el.scrollHeight - el.scrollTop - el.clientHeight < 200 && items.some(i => !i.loaded)) {
-      loadMoreMedia()
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 200) {
+      const next = items.filter(i => !i.loaded).slice(0, 20)
+      if (next.length > 0) resolveBatch(next)
     }
-  }, [items, loadMoreMedia])
+  }, [items, resolveBatch])
 
-  const deleteItem = async (name) => {
+  const deleteItem = async (item) => {
     try {
-      await Filesystem.deleteFile({
-        path: `silent_captures/${name}`,
-        directory: Directory.Data
-      })
-      setItems(prev => prev.filter(i => i.name !== name))
-      if (selectedItem?.name === name) setSelectedItem(null)
+      await Filesystem.deleteFile({ path: `${item.folder}/${item.name}`, directory: Directory.Data })
+      setItems(prev => prev.filter(i => i.id !== item.id))
+      if (selectedItem?.id === item.id) setSelectedItem(null)
     } catch (e) {
-      alert("Failed to delete item: " + e.message)
-    }
-  }
-
-  const wipeAll = async () => {
-    if (confirm("Are you sure you want to securely wipe all private captures and recordings?")) {
-      try {
-        await Filesystem.rmdir({
-          path: 'silent_captures',
-          directory: Directory.Data,
-          recursive: true
-        })
-        setItems([])
-        setSelectedItem(null)
-      } catch (e) {
-        console.error("Wipe error", e)
-      }
+      setStatusMsg(`Delete failed: ${e.message}`)
     }
   }
 
   const exportItemToPhone = async (item) => {
+    if (isNative) {
+      const res = await restoreVaultFileToGallery(item.folder, item.name)
+      if (res?.restored) {
+        setStatusMsg(`Restored ${item.name} back to your phone Gallery.`)
+        return
+      }
+    }
     try {
-      const fileData = await Filesystem.readFile({
-        path: `silent_captures/${item.name}`,
-        directory: Directory.Data
-      })
-      await Filesystem.writeFile({
-        path: `Iris_${item.name}`,
-        data: fileData.data,
-        directory: Directory.Documents
-      })
-      alert(`Saved ${item.name} to Documents folder successfully!`)
+      const fileData = await Filesystem.readFile({ path: `${item.folder}/${item.name}`, directory: Directory.Data })
+      await Filesystem.writeFile({ path: `Iris_${item.name}`, data: fileData.data, directory: Directory.Documents })
+      setStatusMsg(`Saved ${item.name} to Documents.`)
     } catch (e) {
-      alert("Failed to export: " + e.message)
+      setStatusMsg(`Restore failed: ${e.message}`)
     }
   }
 
   return (
     <div ref={scrollRef} onScroll={handleScroll} className="flex-1 flex flex-col h-full bg-[#020617] text-white p-4 pt-16 overflow-y-auto">
+      <input ref={fileInputRef} type="file" multiple accept="image/*,video/*" className="hidden" onChange={handleWebFileImport} />
+
       {onNavigate && (
-        <button
-          onClick={() => onNavigate('iris_tools')}
-          className="flex items-center gap-1 text-on-surface-variant/50 hover:text-cyan-400 text-xs font-mono-data mb-3 transition-colors select-none"
-        >
+        <button onClick={() => onNavigate('iris_tools')} className="flex items-center gap-1 text-on-surface-variant/50 hover:text-cyan-400 text-xs font-mono-data mb-3 transition-colors select-none">
           <span className="material-symbols-outlined text-sm">arrow_back</span>
           IRIS TOOLS
         </button>
       )}
-      <div className="flex justify-between items-center mb-6 border-b border-primary-fixed-dim/20 pb-4">
+
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-4 border-b border-primary-fixed-dim/20 pb-4">
         <div className="flex items-center gap-3">
           <span className="material-symbols-outlined text-primary-fixed-dim text-3xl">visibility_off</span>
           <div>
             <h1 className="text-xl font-bold tracking-widest text-primary-fixed-dim uppercase">Private Vault</h1>
-            <p className="text-[10px] text-on-surface-variant/60 font-mono-data uppercase">Secure Silent Captures & Audio Logs</p>
+            <p className="text-[10px] text-on-surface-variant/60 font-mono-data uppercase">Hidden Photos & Videos · Invisible to Gallery</p>
           </div>
         </div>
-        {items.length > 0 && (
-          <button 
-            onClick={wipeAll}
-            className="px-3 py-1.5 bg-error/20 border border-error/50 text-error rounded font-label-caps text-[10px] tracking-widest hover:bg-error hover:text-white transition-all"
-          >
-            WIPE ALL
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={handleHideFromPhone}
+          disabled={hiding}
+          className="px-3.5 py-2 bg-primary-fixed text-black rounded-xl font-label-caps text-[10px] font-bold tracking-wider hover:bg-primary-fixed/90 transition-all flex items-center gap-1.5 disabled:opacity-50"
+        >
+          <span className="material-symbols-outlined text-sm">add_photo_alternate</span>
+          <span>{hiding ? 'HIDING...' : 'HIDE PHOTOS / VIDEOS'}</span>
+        </button>
       </div>
+
+      {statusMsg && (
+        <div className="mb-3 px-3 py-2 rounded-xl bg-primary-fixed/10 border border-primary-fixed/30 text-[10.5px] font-mono-data text-primary-fixed">
+          {statusMsg}
+        </div>
+      )}
 
       {loading ? (
         <div className="flex-1 flex items-center justify-center text-primary-fixed-dim animate-pulse">
           <span className="material-symbols-outlined text-4xl animate-spin">refresh</span>
         </div>
       ) : items.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-on-surface-variant/40 py-12">
-          <span className="material-symbols-outlined text-6xl mb-4 text-cyan-400/40">security</span>
-          <p className="font-mono-data text-xs uppercase text-center max-w-sm leading-relaxed text-slate-400">
-            No secure recordings found.<br/><br/>
-            <span className="text-cyan-400 font-bold tracking-wider">COVERT VOICE TRIGGERS:</span><br/>
-            • &quot;Go Silent [time]&quot; (Audio Recording)<br/>
-            • &quot;Upgrade Time&quot; / &quot;Up Back&quot; (Back Photo)<br/>
-            • &quot;Upgrade Front&quot; / &quot;Up Front&quot; (Front Photo)<br/>
-            • &quot;Upgrade Front [time]&quot; (Front Video)<br/>
-            • &quot;Upgrade Back [time]&quot; (Back Video)
+        <div className="flex-1 flex flex-col items-center justify-center text-on-surface-variant/40 py-12 text-center">
+          <span className="material-symbols-outlined text-6xl mb-4 text-cyan-400/40">enhanced_encryption</span>
+          <p className="font-mono-data text-xs uppercase max-w-sm leading-relaxed text-slate-300">
+            No hidden media in Private Vault yet.
+          </p>
+          <p className="font-mono-data text-[10px] text-slate-400 max-w-sm mt-2">
+            Tap &quot;HIDE PHOTOS / VIDEOS&quot; above to lock photos and videos inside IRIS Vault and remove them from your phone&apos;s public Gallery.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {items.slice(0, loadedCount).map(item => (
-            <div 
-              key={item.name} 
-              className={`relative group rounded-xl overflow-hidden border aspect-square flex items-center justify-center cursor-pointer shadow-lg transition-all ${
-                item.isAudio 
-                  ? 'bg-emerald-950/40 border-emerald-500/30 hover:border-emerald-400/70' 
-                  : item.isVideo 
-                  ? 'bg-purple-950/40 border-purple-500/30 hover:border-purple-400/70' 
-                  : 'bg-black/60 border-cyan-500/20 hover:border-cyan-400/60'
-              }`}
+            <div
+              key={item.id}
               onClick={() => setSelectedItem(item)}
+              className="relative group rounded-xl overflow-hidden border border-cyan-500/20 hover:border-cyan-400/60 bg-black/60 aspect-square flex items-center justify-center cursor-pointer shadow-lg transition-all"
             >
               {item.isAudio ? (
-                <div className="w-full h-full flex flex-col items-center justify-center p-2">
-                  <span className="material-symbols-outlined text-emerald-400 text-4xl mb-1 animate-pulse">mic</span>
-                  <span className="text-[9px] text-emerald-300 font-mono tracking-widest uppercase">AUDIO LOG</span>
-                </div>
+                <span className="material-symbols-outlined text-emerald-400 text-4xl">mic</span>
               ) : item.isVideo ? (
-                <div className="w-full h-full flex flex-col items-center justify-center p-2">
-                  <span className="material-symbols-outlined text-purple-400 text-4xl mb-1">videocam</span>
-                  <span className="text-[9px] text-purple-300 font-mono tracking-widest uppercase">VIDEO</span>
-                </div>
+                <span className="material-symbols-outlined text-purple-400 text-4xl">videocam</span>
               ) : item.data ? (
                 <img src={item.data} alt={item.name} className="object-cover w-full h-full pointer-events-none" />
               ) : (
                 <span className="material-symbols-outlined text-primary-fixed-dim animate-pulse text-2xl">image</span>
               )}
-              
-              <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                <span className="material-symbols-outlined text-white text-3xl">
-                  {item.isAudio ? 'play_arrow' : item.isVideo ? 'play_circle' : 'fullscreen'}
-                </span>
-              </div>
-              
-              <div className="absolute bottom-0 left-0 right-0 bg-black/85 px-2 py-1 pointer-events-none flex items-center justify-between">
-                <p className="text-[8px] font-mono text-white/70 truncate flex-1">{item.name}</p>
-                {item.isAudio ? (
-                  <span className="material-symbols-outlined text-[10px] text-emerald-400 ml-1">volume_up</span>
-                ) : item.isVideo ? (
-                  <span className="material-symbols-outlined text-[10px] text-purple-400 ml-1">movie</span>
-                ) : null}
+              <div className="absolute bottom-0 left-0 right-0 bg-black/85 px-2 py-1 pointer-events-none">
+                <p className="text-[8px] font-mono text-white/70 truncate">{item.name}</p>
               </div>
             </div>
           ))}
           {loadedCount < items.length && (
             <button
-              onClick={() => { setLoadedCount(prev => Math.min(prev + 20, items.length)); loadMoreMedia() }}
+              onClick={() => {
+                setLoadedCount(prev => Math.min(prev + 20, items.length))
+                const next = items.filter(i => !i.loaded).slice(0, 20)
+                if (next.length > 0) resolveBatch(next)
+              }}
               className="col-span-2 sm:col-span-3 md:col-span-4 py-2.5 text-[10px] font-label-caps tracking-widest text-primary-fixed-dim border border-primary-fixed-dim/30 rounded-xl hover:bg-primary-fixed-dim/10 transition-colors mt-2"
             >
               LOAD MORE ({items.length - loadedCount})
@@ -272,63 +247,26 @@ export default function PrivateVault({ onNavigate }) {
         </div>
       )}
 
-      {/* Full-screen Media / Audio Modal */}
       {selectedItem && (
-        <div className="fixed inset-0 z-[9999] bg-black/95 backdrop-blur-md flex flex-col items-center justify-center animate-fade-in p-4">
+        <div className="fixed inset-0 z-[9999] bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-4">
           <div className="absolute top-6 right-6 flex gap-3 z-50">
-            <button 
-              onClick={() => exportItemToPhone(selectedItem)}
-              title="Save to Phone Documents"
-              className="w-11 h-11 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 flex items-center justify-center hover:bg-cyan-500 hover:text-black transition-all"
-            >
+            <button onClick={() => exportItemToPhone(selectedItem)} title="Restore to Phone Gallery" className="w-11 h-11 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 flex items-center justify-center hover:bg-cyan-500 hover:text-black transition-all">
               <span className="material-symbols-outlined text-xl">download</span>
             </button>
-            <button 
-              onClick={() => deleteItem(selectedItem.name)}
-              title="Delete File"
-              className="w-11 h-11 rounded-full bg-red-500/20 text-red-300 border border-red-400/40 flex items-center justify-center hover:bg-red-500 hover:text-white transition-all"
-            >
+            <button onClick={() => deleteItem(selectedItem)} title="Delete Permanently" className="w-11 h-11 rounded-full bg-red-500/20 text-red-300 border border-red-400/40 flex items-center justify-center hover:bg-red-500 hover:text-white transition-all">
               <span className="material-symbols-outlined text-xl">delete</span>
             </button>
-            <button 
-              onClick={() => setSelectedItem(null)}
-              title="Close"
-              className="w-11 h-11 rounded-full bg-white/10 text-white border border-white/20 flex items-center justify-center hover:bg-white/30 transition-all"
-            >
+            <button onClick={() => setSelectedItem(null)} title="Close" className="w-11 h-11 rounded-full bg-white/10 text-white border border-white/20 flex items-center justify-center hover:bg-white/30 transition-all">
               <span className="material-symbols-outlined text-xl">close</span>
             </button>
           </div>
-          
+
           {selectedItem.isAudio ? (
-            <div className="w-full max-w-md p-6 rounded-2xl bg-slate-900/90 border border-emerald-500/40 shadow-2xl flex flex-col items-center gap-4">
-              <div className="w-16 h-16 rounded-full bg-emerald-500/20 flex items-center justify-center border border-emerald-400/50">
-                <span className="material-symbols-outlined text-emerald-400 text-3xl animate-pulse">graphic_eq</span>
-              </div>
-              <div className="text-center">
-                <h3 className="text-sm font-bold tracking-widest text-emerald-300 uppercase">Covert Audio Recording</h3>
-                <p className="text-[10px] font-mono text-slate-400 mt-1 truncate max-w-xs">{selectedItem.name}</p>
-              </div>
-              <audio 
-                src={selectedItem.uri || selectedItem.data} 
-                controls 
-                autoPlay 
-                className="w-full mt-2 custom-audio-player" 
-              />
-            </div>
+            <audio src={selectedItem.uri || selectedItem.data} controls autoPlay className="w-full max-w-md" />
           ) : selectedItem.isVideo ? (
-            <video 
-              src={selectedItem.uri || selectedItem.data} 
-              controls 
-              autoPlay 
-              playsInline
-              className="max-w-full max-h-[80vh] rounded-xl border border-purple-500/30 shadow-2xl" 
-            />
+            <video src={selectedItem.uri || selectedItem.data} controls autoPlay playsInline className="max-w-full max-h-[80vh] rounded-xl border border-purple-500/30 shadow-2xl" />
           ) : (
-            <img 
-              src={selectedItem.data} 
-              alt={selectedItem.name} 
-              className="max-w-full max-h-[80vh] object-contain rounded-xl border border-cyan-500/30 shadow-2xl" 
-            />
+            <img src={selectedItem.data} alt={selectedItem.name} className="max-w-full max-h-[80vh] object-contain rounded-xl border border-cyan-500/30 shadow-2xl" />
           )}
           <p className="mt-4 font-mono text-xs text-white/60 tracking-wider">{selectedItem.name}</p>
         </div>

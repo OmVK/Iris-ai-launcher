@@ -1838,82 +1838,212 @@ public class LauncherPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void captureSilentPhotos(PluginCall call) {
+    public void pickAndHideVaultMedia(PluginCall call) {
         if (!isVaultSessionActive()) {
-            call.reject("Vault session unauthorized. Biometric or Chrono PIN authentication required.");
+            call.reject("Vault session unauthorized. Unlock Private Vault first.");
             return;
         }
-        if (androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            call.reject("Camera permission not granted");
-            return;
-        }
-        SilentCameraHelper.captureBothSilently(getContext(), (frontBase64, backBase64) -> {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("image/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        startActivityForResult(call, intent, "handlePickVaultMediaResult");
+    }
+
+    @com.getcapacitor.annotation.ActivityCallback
+    private void handlePickVaultMediaResult(PluginCall call, androidx.activity.result.ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != android.app.Activity.RESULT_OK || result.getData() == null) {
             JSObject ret = new JSObject();
-            ret.put("front", frontBase64 != null ? frontBase64 : JSObject.NULL);
-            ret.put("back", backBase64 != null ? backBase64 : JSObject.NULL);
+            ret.put("hiddenCount", 0);
+            ret.put("removedCount", 0);
+            ret.put("cancelled", true);
             call.resolve(ret);
-        });
+            return;
+        }
+
+        Intent data = result.getData();
+        java.util.List<Uri> pickedUris = new java.util.ArrayList<>();
+        if (data.getClipData() != null) {
+            android.content.ClipData cd = data.getClipData();
+            for (int i = 0; i < cd.getItemCount(); i++) {
+                Uri u = cd.getItemAt(i).getUri();
+                if (u != null) pickedUris.add(u);
+            }
+        } else if (data.getData() != null) {
+            pickedUris.add(data.getData());
+        }
+
+        if (pickedUris.isEmpty()) {
+            JSObject ret = new JSObject();
+            ret.put("hiddenCount", 0);
+            ret.put("removedCount", 0);
+            call.resolve(ret);
+            return;
+        }
+
+        Context ctx = getContext();
+        new Thread(() -> {
+            File vaultDir = new File(ctx.getFilesDir(), "private_vault");
+            if (!vaultDir.exists()) vaultDir.mkdirs();
+
+            android.content.ContentResolver cr = ctx.getContentResolver();
+            int hiddenCount = 0;
+            int removedCount = 0;
+            JSArray savedFiles = new JSArray();
+            java.util.List<Uri> pendingGalleryDeletes = new java.util.ArrayList<>();
+            long now = System.currentTimeMillis();
+
+            for (int i = 0; i < pickedUris.size(); i++) {
+                Uri uri = pickedUris.get(i);
+                String displayName = resolveDocumentDisplayName(cr, uri);
+                if (displayName.isEmpty()) {
+                    String mime = cr.getType(uri);
+                    String ext = (mime != null && mime.startsWith("video/")) ? ".mp4" : ".jpg";
+                    displayName = "media" + ext;
+                }
+                String safeName = displayName.replaceAll("[^a-zA-Z0-9._-]+", "_");
+                String outName = "vault_" + now + "_" + i + "_" + safeName;
+                File destFile = new File(vaultDir, outName);
+
+                boolean copied = false;
+                try (java.io.InputStream is = cr.openInputStream(uri);
+                     java.io.FileOutputStream fos = new java.io.FileOutputStream(destFile)) {
+                    if (is != null) {
+                        byte[] buf = new byte[65536];
+                        int read;
+                        while ((read = is.read(buf)) != -1) {
+                            fos.write(buf, 0, read);
+                        }
+                        copied = true;
+                    }
+                } catch (Exception ignored) {}
+
+                if (copied && destFile.exists() && destFile.length() > 0) {
+                    hiddenCount++;
+                    savedFiles.put(outName);
+                    boolean deletedDirect = false;
+                    try {
+                        deletedDirect = android.provider.DocumentsContract.deleteDocument(cr, uri);
+                    } catch (Exception ignored) {}
+                    if (deletedDirect) {
+                        removedCount++;
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        try {
+                            Uri mediaUri = android.provider.MediaStore.getMediaUri(ctx, uri);
+                            if (mediaUri != null) {
+                                pendingGalleryDeletes.add(mediaUri);
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }
+            }
+
+            boolean deletePromptShown = false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !pendingGalleryDeletes.isEmpty() && getActivity() != null) {
+                try {
+                    android.app.PendingIntent pi = android.provider.MediaStore.createDeleteRequest(cr, pendingGalleryDeletes);
+                    getActivity().runOnUiThread(() -> {
+                        try {
+                            getActivity().startIntentSenderForResult(pi.getIntentSender(), 9411, null, 0, 0, 0);
+                        } catch (Exception ignored) {}
+                    });
+                    deletePromptShown = true;
+                } catch (Exception ignored) {}
+            }
+
+            JSObject ret = new JSObject();
+            ret.put("hiddenCount", hiddenCount);
+            ret.put("removedCount", removedCount);
+            ret.put("deletePromptShown", deletePromptShown);
+            ret.put("files", savedFiles);
+            call.resolve(ret);
+        }).start();
+    }
+
+    private String resolveDocumentDisplayName(android.content.ContentResolver cr, Uri uri) {
+        try (android.database.Cursor c = cr.query(uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) {
+                    String name = c.getString(idx);
+                    if (name != null) return name.trim();
+                }
+            }
+        } catch (Exception ignored) {}
+        return "";
     }
 
     @PluginMethod
-    public void captureSilentPhoto(PluginCall call) {
+    public void restoreVaultFileToGallery(PluginCall call) {
         if (!isVaultSessionActive()) {
-            call.reject("Vault session unauthorized. Biometric or Chrono PIN authentication required.");
+            call.reject("Vault session unauthorized");
             return;
         }
-        if (androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            call.reject("Camera permission not granted");
+        String folder = call.getString("folder", "private_vault");
+        String fileName = call.getString("fileName", "");
+        if (fileName.isEmpty() || fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
+            call.reject("Invalid fileName");
             return;
         }
-        String facing = call.getString("facing", "back");
-        SilentCameraHelper.captureSingleSilently(getContext(), facing, (base64Image) -> {
-            JSObject ret = new JSObject();
-            ret.put("image", base64Image != null ? base64Image : JSObject.NULL);
-            ret.put("facing", facing);
-            call.resolve(ret);
-        });
-    }
+        String safeFolder = "silent_captures".equals(folder) ? "silent_captures" : "private_vault";
+        Context ctx = getContext();
+        File srcFile = new File(new File(ctx.getFilesDir(), safeFolder), fileName);
+        if (!srcFile.exists()) {
+            call.reject("Vault file not found");
+            return;
+        }
 
-    @PluginMethod
-    public void recordSilentVideo(PluginCall call) {
-        if (!isVaultSessionActive()) {
-            call.reject("Vault session unauthorized. Biometric or Chrono PIN authentication required.");
-            return;
-        }
-        if (androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            call.reject("Camera permission not granted");
-            return;
-        }
-        String facing = call.getString("facing", "back");
-        int duration = call.getInt("duration", 30);
-        SilentVideoHelper.recordSilently(getContext(), facing, duration, (filePath, success) -> {
-            JSObject ret = new JSObject();
-            ret.put("path", filePath != null ? filePath : JSObject.NULL);
-            ret.put("success", success);
-            ret.put("facing", facing);
-            ret.put("duration", duration);
-            call.resolve(ret);
-        });
-    }
+        new Thread(() -> {
+            try {
+                String lower = fileName.toLowerCase(java.util.Locale.ROOT);
+                boolean isVideo = lower.endsWith(".mp4") || lower.endsWith(".webm") || lower.endsWith(".mov");
+                boolean isAudio = lower.endsWith(".m4a") || lower.endsWith(".aac") || lower.endsWith(".mp3") || lower.endsWith(".wav");
+                String mime = isVideo ? "video/mp4" : isAudio ? "audio/mp4" : "image/jpeg";
 
-    @PluginMethod
-    public void recordSilentAudio(PluginCall call) {
-        if (!isVaultSessionActive()) {
-            call.reject("Vault session unauthorized. Biometric or Chrono PIN authentication required.");
-            return;
-        }
-        if (androidx.core.content.ContextCompat.checkSelfPermission(getContext(), android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            call.reject("Audio recording permission not granted");
-            return;
-        }
-        int duration = call.getInt("duration", 30);
-        SilentAudioHelper.recordSilently(getContext(), duration, (filePath, success) -> {
-            JSObject ret = new JSObject();
-            ret.put("path", filePath != null ? filePath : JSObject.NULL);
-            ret.put("success", success);
-            ret.put("duration", duration);
-            call.resolve(ret);
-        });
+                android.content.ContentValues values = new android.content.ContentValues();
+                values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "IRIS_" + fileName);
+                values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    String relDir = isVideo
+                            ? android.os.Environment.DIRECTORY_MOVIES + "/IRIS Restored"
+                            : isAudio
+                            ? android.os.Environment.DIRECTORY_MUSIC + "/IRIS Restored"
+                            : android.os.Environment.DIRECTORY_PICTURES + "/IRIS Restored";
+                    values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, relDir);
+                }
+
+                android.content.ContentResolver cr = ctx.getContentResolver();
+                Uri table = isVideo
+                        ? android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                        : isAudio
+                        ? android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                        : android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                Uri inserted = cr.insert(table, values);
+                if (inserted == null) {
+                    call.reject("Failed to create Gallery entry");
+                    return;
+                }
+                try (java.io.InputStream is = new java.io.FileInputStream(srcFile);
+                     java.io.OutputStream os = cr.openOutputStream(inserted)) {
+                    if (os == null) {
+                        call.reject("Failed to open Gallery output stream");
+                        return;
+                    }
+                    byte[] buf = new byte[65536];
+                    int read;
+                    while ((read = is.read(buf)) != -1) {
+                        os.write(buf, 0, read);
+                    }
+                }
+                JSObject ret = new JSObject();
+                ret.put("restored", true);
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Restore failed: " + e.getMessage());
+            }
+        }).start();
     }
 
     @PluginMethod

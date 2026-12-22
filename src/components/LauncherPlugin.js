@@ -1090,12 +1090,21 @@ export async function openCamera() {
   }
 }
 
-export async function captureSilentPhotos(count = 1) {
-  if (!isNative) return { photos: [] }
+export async function pickAndHideVaultMedia() {
+  if (!isNative) return { hiddenCount: 0, removedCount: 0, unsupportedWeb: true }
   try {
-    return await NativeLauncher.captureSilentPhotos({ count })
-  } catch {
-    return { photos: [] }
+    return await NativeLauncher.pickAndHideVaultMedia()
+  } catch (e) {
+    return { hiddenCount: 0, removedCount: 0, error: e?.message || 'Failed to hide media' }
+  }
+}
+
+export async function restoreVaultFileToGallery(folder, fileName) {
+  if (!isNative) return { restored: false }
+  try {
+    return await NativeLauncher.restoreVaultFileToGallery({ folder, fileName })
+  } catch (e) {
+    return { restored: false, error: e?.message || 'Restore failed' }
   }
 }
 
@@ -1240,36 +1249,6 @@ export async function executeSystemAction(action, param = '', speaker = false) {
 }
 
 
-
-export async function captureSilentPhoto(facing = 'back') {
-  if (!isNative) return { image: null, facing }
-  try {
-    return await NativeLauncher.captureSilentPhoto({ facing })
-  } catch (e) {
-    console.warn('captureSilentPhoto failed:', e)
-    return { image: null, facing }
-  }
-}
-
-export async function recordSilentVideo(facing = 'back', duration = 30) {
-  if (!isNative) return { path: null, success: false }
-  try {
-    return await NativeLauncher.recordSilentVideo({ facing, duration })
-  } catch (e) {
-    console.warn('recordSilentVideo failed:', e)
-    return { path: null, success: false }
-  }
-}
-
-export async function recordSilentAudio(duration = 30) {
-  if (!isNative) return { path: null, success: false }
-  try {
-    return await NativeLauncher.recordSilentAudio({ duration })
-  } catch (e) {
-    console.warn('recordSilentAudio failed:', e)
-    return { path: null, success: false }
-  }
-}
 
 export async function getDeviceSecurityPosture() {
   if (!isNative) {
