@@ -910,6 +910,35 @@ export async function playAudioFile(path) {
   }
 }
 
+export async function downloadAndInstallUpdate(url) {
+  if (!isNative || !url) return { started: false, permissionRequired: false }
+  try {
+    return await NativeLauncher.downloadAndInstallUpdate({ url })
+  } catch (e) {
+    return { started: false, error: e?.message || 'Update download failed' }
+  }
+}
+
+export function addUpdateProgressListener(callback) {
+  if (!isNative || !NativeLauncher?.addListener) return () => {}
+  let handle = null
+  try {
+    const res = NativeLauncher.addListener('onUpdateDownloadProgress', (data) => {
+      if (typeof callback === 'function') callback(data?.progress ?? 0)
+    })
+    if (res && typeof res.then === 'function') {
+      res.then((h) => { handle = h }).catch(() => {})
+    } else {
+      handle = res
+    }
+  } catch {}
+  return () => {
+    try {
+      if (handle && typeof handle.remove === 'function') handle.remove()
+    } catch {}
+  }
+}
+
 export async function downloadModel(url, filename) {
   if (!isNative) return false
   try {

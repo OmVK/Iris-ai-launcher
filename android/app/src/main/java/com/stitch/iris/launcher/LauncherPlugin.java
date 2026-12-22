@@ -4310,6 +4310,95 @@ public class LauncherPlugin extends Plugin {
 
 
     @PluginMethod
+    public void downloadAndInstallUpdate(PluginCall call) {
+        String url = call.getString("url", "").trim();
+        if (!(url.startsWith("https://github.com/OmVK/Iris-ai-launcher/")
+                || url.startsWith("https://objects.githubusercontent.com/")
+                || url.startsWith("https://release-assets.githubusercontent.com/"))) {
+            call.reject("Invalid update download URL");
+            return;
+        }
+        Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.getPackageManager().canRequestPackageInstalls()) {
+            try {
+                Intent permIntent = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                permIntent.setData(Uri.parse("package:" + ctx.getPackageName()));
+                permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(permIntent);
+            } catch (Exception ignored) {}
+            JSObject ret = new JSObject();
+            ret.put("started", false);
+            ret.put("permissionRequired", true);
+            call.resolve(ret);
+            return;
+        }
+
+        new Thread(() -> {
+            java.io.File updateDir = new java.io.File(ctx.getCacheDir(), "updates");
+            if (!updateDir.exists()) updateDir.mkdirs();
+            java.io.File outFile = new java.io.File(updateDir, "iris-update.apk");
+            if (outFile.exists()) outFile.delete();
+
+            java.net.HttpURLConnection conn = null;
+            try {
+                java.net.URL dlUrl = new java.net.URL(url);
+                conn = (java.net.HttpURLConnection) dlUrl.openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(30000);
+                conn.setRequestProperty("User-Agent", "IrisLauncher");
+
+                int responseCode = conn.getResponseCode();
+                if (responseCode != 200) {
+                    call.reject("HTTP " + responseCode);
+                    return;
+                }
+
+                long totalBytes = conn.getContentLengthLong();
+                try (java.io.InputStream is = conn.getInputStream();
+                     java.io.FileOutputStream fos = new java.io.FileOutputStream(outFile)) {
+                    byte[] buffer = new byte[65536];
+                    long downloaded = 0L;
+                    int read;
+                    int lastPercent = -1;
+                    while ((read = is.read(buffer)) != -1) {
+                        fos.write(buffer, 0, read);
+                        downloaded += read;
+                        if (totalBytes > 0) {
+                            int percent = (int) ((downloaded * 100L) / totalBytes);
+                            if (percent != lastPercent) {
+                                lastPercent = percent;
+                                JSObject prog = new JSObject();
+                                prog.put("progress", percent);
+                                notifyListeners("onUpdateDownloadProgress", prog);
+                            }
+                        }
+                    }
+                }
+
+                Uri apkUri = androidx.core.content.FileProvider.getUriForFile(
+                        ctx,
+                        ctx.getPackageName() + ".fileprovider",
+                        outFile
+                );
+                Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                ctx.startActivity(installIntent);
+
+                JSObject ret = new JSObject();
+                ret.put("started", true);
+                ret.put("permissionRequired", false);
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Update download failed: " + e.getMessage());
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
+    }
+
+    @PluginMethod
     public void downloadModel(PluginCall call) {
         String url = call.getString("url", "");
         String filename = call.getString("filename", "");
