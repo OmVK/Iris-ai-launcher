@@ -708,11 +708,12 @@ public class LauncherPlugin extends Plugin {
         call.resolve(ret);
     }
 
-    private static long vaultAuthTimestamp = 0;
+    private static volatile long vaultAuthTimestamp = 0;
     private static String currentVaultToken = null;
     private static int failedVaultAttempts = 0;
     private static long vaultLockoutUntil = 0;
     private static final long VAULT_SESSION_TIMEOUT_MS = 15 * 60 * 1000;
+    public static volatile boolean suppressNextStopVaultRevoke = false;
 
     public static boolean isVaultSessionActive() {
         return (System.currentTimeMillis() - vaultAuthTimestamp) <= VAULT_SESSION_TIMEOUT_MS && currentVaultToken != null;
@@ -1843,6 +1844,7 @@ public class LauncherPlugin extends Plugin {
             call.reject("Vault session unauthorized. Unlock Private Vault first.");
             return;
         }
+        suppressNextStopVaultRevoke = true;
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("image/*");
@@ -1853,6 +1855,11 @@ public class LauncherPlugin extends Plugin {
 
     @com.getcapacitor.annotation.ActivityCallback
     private void handlePickVaultMediaResult(PluginCall call, androidx.activity.result.ActivityResult result) {
+        suppressNextStopVaultRevoke = false;
+        vaultAuthTimestamp = System.currentTimeMillis();
+        if (currentVaultToken == null) {
+            currentVaultToken = java.util.UUID.randomUUID().toString();
+        }
         if (call == null) return;
         if (result == null || result.getResultCode() != android.app.Activity.RESULT_OK || result.getData() == null) {
             JSObject ret = new JSObject();
@@ -1943,14 +1950,19 @@ public class LauncherPlugin extends Plugin {
             boolean deletePromptShown = false;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !pendingGalleryDeletes.isEmpty() && getActivity() != null) {
                 try {
+                    suppressNextStopVaultRevoke = true;
                     android.app.PendingIntent pi = android.provider.MediaStore.createDeleteRequest(cr, pendingGalleryDeletes);
                     getActivity().runOnUiThread(() -> {
                         try {
                             getActivity().startIntentSenderForResult(pi.getIntentSender(), 9411, null, 0, 0, 0);
-                        } catch (Exception ignored) {}
+                        } catch (Exception ignored) {
+                            suppressNextStopVaultRevoke = false;
+                        }
                     });
                     deletePromptShown = true;
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                    suppressNextStopVaultRevoke = false;
+                }
             }
 
             JSObject ret = new JSObject();
@@ -1977,10 +1989,6 @@ public class LauncherPlugin extends Plugin {
 
     @PluginMethod
     public void restoreVaultFileToGallery(PluginCall call) {
-        if (!isVaultSessionActive()) {
-            call.reject("Vault session unauthorized");
-            return;
-        }
         String folder = call.getString("folder", "private_vault");
         String fileName = call.getString("fileName", "");
         if (fileName.isEmpty() || fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
@@ -2000,10 +2008,18 @@ public class LauncherPlugin extends Plugin {
                 String lower = fileName.toLowerCase(java.util.Locale.ROOT);
                 boolean isVideo = lower.endsWith(".mp4") || lower.endsWith(".webm") || lower.endsWith(".mov");
                 boolean isAudio = lower.endsWith(".m4a") || lower.endsWith(".aac") || lower.endsWith(".mp3") || lower.endsWith(".wav");
-                String mime = isVideo ? "video/mp4" : isAudio ? "audio/mp4" : "image/jpeg";
+                String mime = lower.endsWith(".png") ? "image/png"
+                        : lower.endsWith(".webp") ? "image/webp"
+                        : lower.endsWith(".heic") ? "image/heic"
+                        : lower.endsWith(".mp4") ? "video/mp4"
+                        : lower.endsWith(".webm") ? "video/webm"
+                        : lower.endsWith(".mov") ? "video/quicktime"
+                        : isAudio ? "audio/mp4"
+                        : "image/jpeg";
 
+                String displayName = "IRIS_" + fileName;
                 android.content.ContentValues values = new android.content.ContentValues();
-                values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "IRIS_" + fileName);
+                values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, displayName);
                 values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     String relDir = isVideo
@@ -2012,6 +2028,7 @@ public class LauncherPlugin extends Plugin {
                             ? android.os.Environment.DIRECTORY_MUSIC + "/IRIS Restored"
                             : android.os.Environment.DIRECTORY_PICTURES + "/IRIS Restored";
                     values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, relDir);
+                    values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
                 }
 
                 android.content.ContentResolver cr = ctx.getContentResolver();
@@ -2036,9 +2053,16 @@ public class LauncherPlugin extends Plugin {
                     while ((read = is.read(buf)) != -1) {
                         os.write(buf, 0, read);
                     }
+                    os.flush();
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    android.content.ContentValues doneVals = new android.content.ContentValues();
+                    doneVals.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                    cr.update(inserted, doneVals, null, null);
                 }
                 JSObject ret = new JSObject();
                 ret.put("restored", true);
+                ret.put("displayName", displayName);
                 call.resolve(ret);
             } catch (Exception e) {
                 call.reject("Restore failed: " + e.getMessage());

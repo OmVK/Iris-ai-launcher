@@ -24,3 +24,13 @@ test('buildVaultFileName produces collision-free sanitized filenames with origin
   assert.equal(buildVaultFileName('', 1700000000000, 0), 'vault_1700000000000_0_media.jpg')
   assert.deepEqual(VAULT_FOLDERS, ['private_vault', 'silent_captures'])
 })
+
+test('getVaultMimeType maps image, video, and audio extensions accurately', async () => {
+  const { getVaultMimeType } = await import('../src/utils/privateVaultUtils.js')
+  assert.equal(getVaultMimeType('photo.png'), 'image/png')
+  assert.equal(getVaultMimeType('photo.webp'), 'image/webp')
+  assert.equal(getVaultMimeType('photo.heic'), 'image/heic')
+  assert.equal(getVaultMimeType('photo.jpg'), 'image/jpeg')
+  assert.equal(getVaultMimeType('clip.mp4'), 'video/mp4')
+  assert.equal(getVaultMimeType('note.m4a'), 'audio/mp4')
+})

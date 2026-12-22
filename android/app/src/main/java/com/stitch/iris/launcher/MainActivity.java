@@ -333,6 +333,10 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStop() {
         super.onStop();
-        LauncherPlugin.revokeVaultSessionStatic();
+        if (LauncherPlugin.suppressNextStopVaultRevoke) {
+            LauncherPlugin.suppressNextStopVaultRevoke = false;
+        } else {
+            LauncherPlugin.revokeVaultSessionStatic();
+        }
     }
 }

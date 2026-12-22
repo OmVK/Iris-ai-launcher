@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Capacitor } from '@capacitor/core'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
-import { pickAndHideVaultMedia, restoreVaultFileToGallery, isNative } from '../components/LauncherPlugin'
+import { pickAndHideVaultMedia, restoreVaultFileToGallery, revokeVaultSession, isNative } from '../components/LauncherPlugin'
+import { useAppStore } from '../stores/appStore'
 import { VAULT_FOLDERS, isVaultMediaFile, classifyVaultMediaType, buildVaultFileName } from '../utils/privateVaultUtils'
 
 export default function PrivateVault({ onNavigate }) {
@@ -14,6 +15,7 @@ export default function PrivateVault({ onNavigate }) {
   const [loadedCount, setLoadedCount] = useState(24)
   const scrollRef = useRef(null)
   const fileInputRef = useRef(null)
+  const pickingExternalRef = useRef(false)
   useRubberBandOverscroll(scrollRef, true)
 
   const resolveBatch = useCallback(async (batch) => {
@@ -72,7 +74,19 @@ export default function PrivateVault({ onNavigate }) {
 
   useEffect(() => {
     loadMedia()
+    return () => {
+      if (!pickingExternalRef.current) {
+        useAppStore.getState().setIsVaultUnlocked(false)
+        revokeVaultSession().catch(() => {})
+      }
+    }
   }, [loadMedia])
+
+  const handleExitVault = useCallback(() => {
+    useAppStore.getState().setIsVaultUnlocked(false)
+    revokeVaultSession().catch(() => {})
+    if (onNavigate) onNavigate('iris_tools')
+  }, [onNavigate])
 
   const handleHideFromPhone = async () => {
     if (hiding) return
@@ -81,6 +95,7 @@ export default function PrivateVault({ onNavigate }) {
       return
     }
     setHiding(true)
+    pickingExternalRef.current = true
     setStatusMsg('')
     try {
       const res = await pickAndHideVaultMedia()
@@ -98,6 +113,7 @@ export default function PrivateVault({ onNavigate }) {
         await loadMedia()
       }
     } finally {
+      pickingExternalRef.current = false
       setHiding(false)
     }
   }
@@ -144,10 +160,15 @@ export default function PrivateVault({ onNavigate }) {
   }
 
   const exportItemToPhone = async (item) => {
+    setStatusMsg('Restoring to phone Gallery...')
     if (isNative) {
       const res = await restoreVaultFileToGallery(item.folder, item.name)
       if (res?.restored) {
-        setStatusMsg(`Restored ${item.name} back to your phone Gallery.`)
+        setStatusMsg(`Restored to Gallery: ${res.displayName || item.name}`)
+        return
+      }
+      if (res?.error) {
+        setStatusMsg(`Restore error: ${res.error}`)
         return
       }
     }
@@ -165,7 +186,7 @@ export default function PrivateVault({ onNavigate }) {
       <input ref={fileInputRef} type="file" multiple accept="image/*,video/*" className="hidden" onChange={handleWebFileImport} />
 
       {onNavigate && (
-        <button onClick={() => onNavigate('iris_tools')} className="flex items-center gap-1 text-on-surface-variant/50 hover:text-cyan-400 text-xs font-mono-data mb-3 transition-colors select-none">
+        <button onClick={handleExitVault} className="flex items-center gap-1 text-on-surface-variant/50 hover:text-cyan-400 text-xs font-mono-data mb-3 transition-colors select-none">
           <span className="material-symbols-outlined text-sm">arrow_back</span>
           IRIS TOOLS
         </button>
@@ -269,6 +290,11 @@ export default function PrivateVault({ onNavigate }) {
             <img src={selectedItem.data} alt={selectedItem.name} className="max-w-full max-h-[80vh] object-contain rounded-xl border border-cyan-500/30 shadow-2xl" />
           )}
           <p className="mt-4 font-mono text-xs text-white/60 tracking-wider">{selectedItem.name}</p>
+          {statusMsg && (
+            <div className="mt-3 px-3.5 py-2 rounded-xl bg-primary-fixed/15 border border-primary-fixed/40 text-xs font-mono-data text-primary-fixed text-center max-w-md">
+              {statusMsg}
+            </div>
+          )}
         </div>
       )}
     </div>

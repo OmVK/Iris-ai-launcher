@@ -29,3 +29,17 @@ export function buildVaultFileName(originalName, nowMs = Date.now(), index = 0) 
   const ext = hasExt ? raw.slice(lastDot).toLowerCase().replace(/[^.a-z0-9]/g, '') : '.jpg'
   return `vault_${nowMs}_${index}_${base}${ext || '.jpg'}`
 }
+
+export function getVaultMimeType(name) {
+  const lower = String(name || '').trim().toLowerCase()
+  if (lower.endsWith('.png')) return 'image/png'
+  if (lower.endsWith('.webp')) return 'image/webp'
+  if (lower.endsWith('.heic')) return 'image/heic'
+  if (lower.endsWith('.mp4')) return 'video/mp4'
+  if (lower.endsWith('.webm')) return 'video/webm'
+  if (lower.endsWith('.mov')) return 'video/quicktime'
+  if (lower.endsWith('.m4a') || lower.endsWith('.aac')) return 'audio/mp4'
+  if (lower.endsWith('.mp3')) return 'audio/mpeg'
+  if (lower.endsWith('.wav')) return 'audio/wav'
+  return 'image/jpeg'
+}
