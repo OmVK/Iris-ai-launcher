@@ -5,6 +5,8 @@ import { safeEvaluate } from '../utils/safeMath'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppsStore } from '../stores/appsStore'
 import { getIconContainerStyle } from '../utils/IconShapeMask'
+import { animateSpring, SPRING_PRESETS } from '../utils/springPhysics'
+import PowerSaveManager from '../utils/PowerSaveManager'
 
 function ArcAppIcon({ icon, label, size = 36, iconTheme = 'DEFAULT' }) {
   const isImage = icon && typeof icon === 'string' && (icon.startsWith('data:') || icon.startsWith('http') || icon.startsWith('/'))
@@ -548,11 +550,15 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
 
 export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, activePage: _activePage, setActivePage, globalIconTheme: propGlobalIconTheme }) {
   const inputRef = useRef(null)
+  const cardRef = useRef(null)
+  const cancelSpringRef = useRef(null)
   const mountTime = useRef(Date.now())
 
   const themeStore = useThemeStore()
   const globalIconTheme = propGlobalIconTheme || themeStore.globalIconTheme || 'DEFAULT'
   const iconShape = themeStore.iconShape || 'system'
+  const pageTransitionEasing = themeStore.pageTransitionEasing || 'SMOOTH'
+  const pageTransitionSpeed = Number(themeStore.pageTransitionSpeed) || 260
 
   const storeInstalledApps = useAppsStore(state => state.installedApps)
   const effectiveInstalledApps = (installedApps && installedApps.length > 0) ? installedApps : storeInstalledApps
@@ -583,26 +589,99 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
   const [animIn, setAnimIn] = useState(false)
 
   useEffect(() => {
+    const cancelActiveSpring = () => {
+      if (cancelSpringRef.current) {
+        cancelSpringRef.current()
+        cancelSpringRef.current = null
+      }
+    }
+
     if (isOpen) {
       mountTime.current = Date.now()
       setVisible(true)
+      const reduceMotion = PowerSaveManager.shouldDisable('pageTransitions')
       const raf = requestAnimationFrame(() => {
         setAnimIn(true)
-        inputRef.current?.focus({ preventScroll: true })
+        const card = cardRef.current
+        if (card) {
+          cancelActiveSpring()
+          if (reduceMotion) {
+            card.style.transition = 'none'
+            card.style.transform = 'translate3d(0, 0, 0) scale3d(1, 1, 1)'
+            card.style.opacity = '1'
+          } else if (pageTransitionEasing === 'SPRING') {
+            card.style.transition = 'none'
+            cancelSpringRef.current = animateSpring({
+              from: 0,
+              to: 1,
+              velocity: 0.8,
+              ...SPRING_PRESETS.bouncy,
+              precision: 0.002,
+              velocityPrecision: 0.01,
+              onUpdate: (p) => {
+                if (!cardRef.current) return
+                const y = (1 - p) * 24
+                const s = 0.92 + p * 0.08
+                cardRef.current.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale3d(${s.toFixed(4)}, ${s.toFixed(4)}, 1)`
+                cardRef.current.style.opacity = String(Math.max(0, Math.min(1, p * 1.4)))
+              },
+              onComplete: () => {
+                if (cardRef.current) {
+                  cardRef.current.style.transform = 'translate3d(0, 0, 0) scale3d(1, 1, 1)'
+                  cardRef.current.style.opacity = '1'
+                }
+                cancelSpringRef.current = null
+              }
+            })
+          } else {
+            const ease = pageTransitionEasing === 'CRISP'
+              ? 'cubic-bezier(0, 0, 0.2, 1)'
+              : 'cubic-bezier(0.22, 1, 0.36, 1)'
+            card.style.transition = 'none'
+            card.style.transform = 'translate3d(0, 16px, 0) scale3d(0.96, 0.96, 1)'
+            card.style.opacity = '0'
+            requestAnimationFrame(() => {
+              if (!cardRef.current) return
+              cardRef.current.style.transition = `transform ${pageTransitionSpeed}ms ${ease}, opacity ${Math.round(pageTransitionSpeed * 0.75)}ms ease-out`
+              cardRef.current.style.transform = 'translate3d(0, 0, 0) scale3d(1, 1, 1)'
+              cardRef.current.style.opacity = '1'
+            })
+          }
+        }
       })
-      return () => cancelAnimationFrame(raf)
+      const focusTimer = setTimeout(() => {
+        inputRef.current?.focus({ preventScroll: true })
+      }, 85)
+      return () => {
+        cancelAnimationFrame(raf)
+        clearTimeout(focusTimer)
+        cancelActiveSpring()
+      }
     } else if (visible) {
+      inputRef.current?.blur()
+      cancelActiveSpring()
       setAnimIn(false)
+      const closeDuration = PowerSaveManager.shouldDisable('pageTransitions')
+        ? 40
+        : Math.max(120, Math.min(200, Math.round(pageTransitionSpeed * 0.65)))
+      if (cardRef.current && !PowerSaveManager.shouldDisable('pageTransitions')) {
+        cardRef.current.style.transition = `transform ${closeDuration}ms cubic-bezier(0.4, 0, 1, 1), opacity ${closeDuration}ms ease-out`
+        cardRef.current.style.transform = 'translate3d(0, 12px, 0) scale3d(0.97, 0.97, 1)'
+        cardRef.current.style.opacity = '0'
+      }
       const t = setTimeout(() => {
         setVisible(false)
         clearSearch()
-      }, 160)
+      }, closeDuration)
       return () => clearTimeout(t)
     }
-  }, [isOpen, visible, clearSearch])
+  }, [isOpen, visible, clearSearch, pageTransitionEasing, pageTransitionSpeed])
 
   const safeClose = () => {
-    if (Date.now() - mountTime.current > 180) onClose()
+    if (Date.now() - mountTime.current > 180) {
+      inputRef.current?.blur()
+      onClose()
+    }
   }
 
   const handleResultClick = (result) => {
@@ -666,17 +745,17 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
       onTouchStart={e => e.stopPropagation()}
       onTouchMove={e => e.stopPropagation()}
       onTouchEnd={e => e.stopPropagation()}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center p-4 bg-black/55 backdrop-blur-sm select-none transition-opacity duration-150 ${animIn ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-start pt-14 sm:pt-20 px-4 pb-4 bg-black/75 select-none transition-opacity duration-150 ${animIn ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
     >
       <div className="absolute inset-0" onClick={safeClose} />
 
       <div 
+        ref={cardRef}
         onClick={e => e.stopPropagation()}
         style={{
-          transform: animIn ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, 14px, 0) scale(0.97)',
           willChange: 'transform, opacity'
         }}
-        className="w-full max-w-2xl relative z-10 flex flex-col gap-3 transition-[transform,opacity] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] max-h-[90vh] overflow-y-auto scroll-container"
+        className="w-full max-w-2xl relative z-10 flex flex-col gap-3 max-h-[84dvh] overflow-y-auto scroll-container"
       >
         {/* Search Header Bar */}
         <div className="flex flex-col gap-2">

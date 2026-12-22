@@ -160,24 +160,32 @@ export default function PrivateVault({ onNavigate }) {
   }
 
   const exportItemToPhone = async (item) => {
-    setStatusMsg('Restoring to phone Gallery...')
+    setStatusMsg('Moving back to phone Gallery...')
+    let movedOk = false
     if (isNative) {
       const res = await restoreVaultFileToGallery(item.folder, item.name)
       if (res?.restored) {
-        setStatusMsg(`Restored to Gallery: ${res.displayName || item.name}`)
-        return
-      }
-      if (res?.error) {
+        movedOk = true
+      } else if (res?.error) {
         setStatusMsg(`Restore error: ${res.error}`)
         return
       }
     }
-    try {
-      const fileData = await Filesystem.readFile({ path: `${item.folder}/${item.name}`, directory: Directory.Data })
-      await Filesystem.writeFile({ path: `Iris_${item.name}`, data: fileData.data, directory: Directory.Documents })
-      setStatusMsg(`Saved ${item.name} to Documents.`)
-    } catch (e) {
-      setStatusMsg(`Restore failed: ${e.message}`)
+    if (!movedOk) {
+      try {
+        const fileData = await Filesystem.readFile({ path: `${item.folder}/${item.name}`, directory: Directory.Data })
+        await Filesystem.writeFile({ path: `Iris_${item.name}`, data: fileData.data, directory: Directory.Documents })
+        movedOk = true
+      } catch (e) {
+        setStatusMsg(`Restore failed: ${e.message}`)
+        return
+      }
+    }
+    if (movedOk) {
+      await Filesystem.deleteFile({ path: `${item.folder}/${item.name}`, directory: Directory.Data }).catch(() => {})
+      setItems(prev => prev.filter(i => i.id !== item.id))
+      setSelectedItem(null)
+      setStatusMsg(`Restored ${item.name} back to Gallery and removed from Vault.`)
     }
   }
 
