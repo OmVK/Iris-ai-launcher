@@ -33,7 +33,6 @@ export const useAIStore = create((set, get) => ({
   wakeWordEnabled: getLS('iris_assistant_activation_mode', 'SYSTEM_ASSIST') === 'HEY_IRIS',
   shakeWakeEnabled: getLS('iris_assistant_activation_mode', 'SYSTEM_ASSIST') === 'WRIST_SHAKE',
   shakeSensitivity: getLS('iris_shake_sensitivity', 'NORMAL'),
-  callAutoWakeEnabled: getLS('iris_call_auto_wake', 'true') !== 'false',
   assistantWakeTarget: getLS('iris_assistant_wake_target', 'HOME_OVERLAY'),
   cartesiaKey: '',
   _keysLoaded: false,
@@ -170,6 +169,5 @@ export const useAIStore = create((set, get) => ({
     set({ shakeSensitivity: v })
     syncActivationConfig(get().assistantActivationMode, v).catch(() => {})
   },
-  setCallAutoWakeEnabled: (v) => { localStorage.setItem('iris_call_auto_wake', String(!!v)); set({ callAutoWakeEnabled: !!v }) },
   setAssistantWakeTarget: (v) => { localStorage.setItem('iris_assistant_wake_target', v); set({ assistantWakeTarget: v }) },
 }))

@@ -5,7 +5,6 @@ import { safeEvaluate } from '../utils/safeMath'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppsStore } from '../stores/appsStore'
 import { getIconContainerStyle } from '../utils/IconShapeMask'
-import SkillMacrosBar from './SkillMacrosBar'
 
 function ArcAppIcon({ icon, label, size = 36, iconTheme = 'DEFAULT' }) {
   const isImage = icon && typeof icon === 'string' && (icon.startsWith('data:') || icon.startsWith('http') || icon.startsWith('/'))
@@ -821,14 +820,6 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             </button>
           </div>
         </div>
-
-        {!query.trim() && (
-          <SkillMacrosBar
-            installedApps={effectiveInstalledApps}
-            onLaunchApp={launchApp}
-            onClose={onClose}
-          />
-        )}
 
         {!query.trim() && (
           <ArcFavoriteFolder

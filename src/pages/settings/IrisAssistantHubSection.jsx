@@ -119,8 +119,6 @@ export default function IrisAssistantHubSection({
     setAssistantActivationMode,
     shakeSensitivity,
     setShakeSensitivity,
-    callAutoWakeEnabled,
-    setCallAutoWakeEnabled,
     voiceEngineProvider,
   } = useAIStore()
 
@@ -341,7 +339,6 @@ export default function IrisAssistantHubSection({
             </div>
 
             <div className="pt-2 border-t border-white/10 space-y-2 font-mono-data text-xs">
-              <SettingToggle label="Auto-Wake on Incoming Phone Calls" sublabel="SAY_ANSWER_CALL_OR_DECLINE_WHEN_RINGING" icon="call" value={callAutoWakeEnabled} onChange={setCallAutoWakeEnabled} />
               <SettingToggle label="Spoken Voice Replies (Home & Iris AI)" sublabel="UNIFIED_TTS_AUDIO_OUTPUT" icon="volume_up" value={voiceEnabled} onChange={handleToggleVoice} />
               <SettingToggle label="Haptic Vibration Feedback" sublabel="VIBRATE_ON_ASSISTANT_AND_TOUCH" icon="sensors" value={haptics} onChange={handleHapticsChange} />
               <SettingToggle label="Show App Drawer Search Bar" sublabel="SHOW_SEARCH_IN_DRAWER" icon="search" value={showDrawerSearch} onChange={setShowDrawerSearch} />

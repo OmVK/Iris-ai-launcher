@@ -16,7 +16,6 @@ import {
   addVoiceAssistListener,
   consumePendingVoiceAssist,
   playActivationTone,
-  addCallStateListener,
   isNative
 } from '../components/LauncherPlugin'
 
@@ -439,25 +438,10 @@ export default function useVoiceEngine() {
       activateAssistant('')
     })
 
-    const callHandle = addCallStateListener((data) => {
-      if (data?.state === 'RINGING') {
-        window.__iris_incoming_call_ringing = true
-        if (useAIStore.getState().callAutoWakeEnabled) {
-          playActivationTone().catch(() => {})
-          HapticFeedback.double()
-          window.dispatchEvent(new CustomEvent('iris-trigger-assistant'))
-        }
-      } else {
-        window.__iris_incoming_call_ringing = false
-      }
-    })
-
     return () => {
       window.removeEventListener('iris-activate-assistant', onCustomActivate)
       if (handle && typeof handle.remove === 'function') handle.remove()
       else if (handle && typeof handle.then === 'function') handle.then(h => h?.remove?.())
-      if (callHandle && typeof callHandle.remove === 'function') callHandle.remove()
-      else if (callHandle && typeof callHandle.then === 'function') callHandle.then(h => h?.remove?.())
     }
   }, [activateAssistant, setActivePage])
 
