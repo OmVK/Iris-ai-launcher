@@ -759,7 +759,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
       >
         {/* Search Header Bar */}
         <div className="flex flex-col gap-2">
-          <div className="bg-[#0F131C]/90 rounded-[28px] p-2 flex items-center shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_12px_36px_rgba(0,0,0,0.45)] border border-white/[0.14]">
+          <div className="bg-[#0F131C]/90 rounded-[28px] p-2 flex items-center shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_12px_36px_rgba(0,0,0,0.45)] border border-white/[0.14] focus-within:border-primary-fixed/35 transition-colors">
             <span className="material-symbols-outlined text-primary-fixed px-3">search</span>
             <input
               ref={inputRef}
@@ -768,7 +768,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
               value={query}
               onChange={e => handleQueryChange(e.target.value)}
               placeholder={searchPlaceholder}
-              className="flex-1 bg-transparent border-none text-primary-fixed text-lg sm:text-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed/60 rounded placeholder:text-primary-fixed/30 px-2 font-mono-data"
+              className="flex-1 bg-transparent border-none text-primary-fixed text-lg sm:text-xl outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 placeholder:text-primary-fixed/30 px-2 font-mono-data"
               onKeyDown={e => {
                 if (e.key === 'Enter' && results.length > 0) handleResultClick(results[0])
                 else if (e.key === 'Escape') safeClose()

@@ -418,14 +418,14 @@ export default function Drawer({
       <div className="shrink-0 pt-3 pb-3 px-margin z-40">
         <div className="max-w-xl mx-auto space-y-3">
           {showDrawerSearch && (
-            <div className="glass-surface rounded-full px-4 py-2.5 flex items-center gap-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_8px_24px_rgba(0,0,0,0.28)]">
+            <div className="glass-surface rounded-full px-4 py-2.5 flex items-center gap-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_8px_24px_rgba(0,0,0,0.28)] focus-within:border-primary-fixed-dim/40 transition-colors">
               <span className="material-symbols-outlined text-primary-fixed-dim">search</span>
               <input
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search apps..."
                 aria-label="Search installed apps"
-                className="bg-transparent border-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70 rounded w-full text-xs font-mono-data text-on-surface placeholder:text-on-surface-variant/40"
+                className="bg-transparent border-none outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 w-full text-xs font-mono-data text-on-surface placeholder:text-on-surface-variant/40"
                 type="text"
               />
               {searchQuery && (
