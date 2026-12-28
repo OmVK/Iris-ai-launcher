@@ -8,6 +8,7 @@ import DrawerCategories from '../components/drawer/DrawerCategories'
 import DrawerMesh from '../components/drawer/DrawerMesh'
 import { launchApp } from '../components/LauncherPlugin'
 import { routeAppClick } from '../utils/appClickRouter'
+import { getPredictedApps } from '../utils/predictiveRanker'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppsStore } from '../stores/appsStore'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
@@ -76,6 +77,16 @@ export default function Drawer({
   }, [installedApps])
 
   const freqDep = sortBy === 'FREQUENCY' ? appFrequency : null
+
+  const predictedApps = useMemo(() => {
+    const hiddenSet = new Set(Array.isArray(hiddenApps) ? hiddenApps : [])
+    const lockedSet = new Set(Array.isArray(lockedApps) ? lockedApps : [])
+    const visible = (Array.isArray(installedApps) ? installedApps : []).filter(
+      a => a && !hiddenSet.has(a.packageId) && !lockedSet.has(a.packageId)
+    )
+    return getPredictedApps(visible, 4)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [installedApps, hiddenApps, lockedApps, appFrequency])
 
   const filteredApps = useMemo(() => {
     const lockedSet = new Set(Array.isArray(lockedApps) ? lockedApps : [])
@@ -332,8 +343,8 @@ export default function Drawer({
   return (
     <div ref={drawerRootRef} data-no-arc className="relative flex-1 flex flex-col h-[100lvh] min-h-0 overflow-hidden bg-transparent select-none">
       {toastText && (
-        <div className="fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 pointer-events-none">
-          <div className="glass-surface border border-primary-fixed-dim/40 px-5 py-2.5 rounded-lg flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(var(--primary-rgb),0.4)] animate-bounce bg-[#020617]/95">
+        <div role="status" aria-live="polite" className="fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 pointer-events-none">
+          <div className="glass-surface border border-primary-fixed-dim/40 px-5 py-2.5 rounded-lg flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(var(--primary-rgb),0.4)] animate-in zoom-in-95 duration-200 bg-[#020617]/95">
             <span className="material-symbols-outlined text-primary-fixed-dim text-xs animate-spin animate-iris-rotate">settings_backup_restore</span>
             <span className="font-mono-data text-[10px] font-bold text-primary-fixed-dim tracking-widest uppercase">{toastText}</span>
           </div>
@@ -349,12 +360,29 @@ export default function Drawer({
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search apps..."
-                className="bg-transparent border-none focus:outline-none focus:ring-0 w-full text-xs font-mono-data text-on-surface placeholder:text-on-surface-variant/40"
+                aria-label="Search installed apps"
+                className="bg-transparent border-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70 rounded w-full text-xs font-mono-data text-on-surface placeholder:text-on-surface-variant/40"
                 type="text"
               />
               {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="material-symbols-outlined text-on-surface-variant hover:text-white transition-colors text-sm">close</button>
+                <button type="button" aria-label="Clear app search" onClick={() => setSearchQuery('')} className="material-symbols-outlined text-on-surface-variant hover:text-white transition-colors text-sm p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70 rounded">close</button>
               )}
+            </div>
+          )}
+
+          {!searchQuery && predictedApps.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+              <span className="text-[9px] font-label-caps text-primary-fixed-dim/70 tracking-wider uppercase shrink-0 pr-1">Suggested</span>
+              {predictedApps.map((app) => (
+                <button
+                  key={app.packageId}
+                  type="button"
+                  onClick={(e) => handleAppClick(e, app)}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] hover:bg-white/10 border border-white/10 text-[10px] font-mono-data text-white/80 shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
+                >
+                  <span className="truncate max-w-[96px]">{app.label || app.name || app.packageId}</span>
+                </button>
+              ))}
             </div>
           )}
 
@@ -399,8 +427,9 @@ export default function Drawer({
 
             <select
               value={sortBy}
+              aria-label="Sort apps"
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-primary-fixed-dim/10 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[8px] font-bold tracking-widest rounded-lg px-2 py-1 outline-none font-label-caps cursor-pointer"
+              className="bg-primary-fixed-dim/10 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[8px] font-bold tracking-widest rounded-lg px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70 font-label-caps cursor-pointer"
             >
               <option value="A-Z" className="bg-[#020617]">SORT: A-Z</option>
               <option value="Z-A" className="bg-[#020617]">SORT: Z-A</option>

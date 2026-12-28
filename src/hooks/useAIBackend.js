@@ -136,13 +136,15 @@ export default function useAIBackend(speakTextFn) {
     useAssistantStore.getState().persistSessions()
   }, [setChatLog, setIsGenerating])
 
-  const fetchWebSearch = async (query) => {
+  const fetchWebSearch = async (query, parentSignal) => {
     const sources = []
     let timeout = null
+    const controller = new AbortController()
+    const onParentAbort = () => controller.abort()
     try {
-      const controller = new AbortController()
-      if (abortControllerRef.current) {
-        abortControllerRef.current.signal.addEventListener('abort', () => controller.abort(), { once: true })
+      if (parentSignal) {
+        if (parentSignal.aborted) return { contextText: '', sources: [] }
+        parentSignal.addEventListener('abort', onParentAbort, { once: true })
       }
       timeout = setTimeout(() => controller.abort(), 4500)
       const res = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
@@ -150,8 +152,6 @@ export default function useAIBackend(speakTextFn) {
         credentials: 'omit',
         headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36' }
       })
-      clearTimeout(timeout)
-      timeout = null
       const html = await res.text()
       const results = []
       const resultRegex = /<a[^>]*class="result__a"[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<a[^>]*class="result__snippet"[^>]*>([\s\S]*?)<\/a>/gi
@@ -176,12 +176,28 @@ export default function useAIBackend(speakTextFn) {
           sources
         }
       }
-    } catch {}
+    } catch {} finally {
+      if (timeout) {
+        clearTimeout(timeout)
+        timeout = null
+      }
+      if (parentSignal) parentSignal.removeEventListener('abort', onParentAbort)
+    }
 
+    if (parentSignal?.aborted) return { contextText: '', sources: [] }
+
+    const wikiController = new AbortController()
+    const onWikiParentAbort = () => wikiController.abort()
+    let wikiTimeout = null
     try {
+      if (parentSignal) {
+        if (parentSignal.aborted) return { contextText: '', sources: [] }
+        parentSignal.addEventListener('abort', onWikiParentAbort, { once: true })
+      }
+      wikiTimeout = setTimeout(() => wikiController.abort(), 3500)
       const wikiRes = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&utf8=&format=json&origin=*`, {
         credentials: 'omit',
-        signal: AbortSignal.timeout(3500)
+        signal: wikiController.signal
       })
       const wikiData = await wikiRes.json()
       if (wikiData?.query?.search?.length > 0) {
@@ -201,61 +217,66 @@ export default function useAIBackend(speakTextFn) {
           sources
         }
       }
-    } catch {
-      if (timeout) clearTimeout(timeout)
+    } catch {} finally {
+      if (wikiTimeout) clearTimeout(wikiTimeout)
+      if (parentSignal) parentSignal.removeEventListener('abort', onWikiParentAbort)
     }
     return { contextText: '', sources: [] }
   }
 
   const streamSSE = useCallback(async (res, loadingId) => {
+    if (!res?.body) return ''
     const reader = res.body.getReader()
     sseReaderRef.current = reader
     const decoder = new TextDecoder("utf-8")
     let partialText = ''
     let lineBuffer = ''
     let streamDone = false
-    while (!streamDone) {
-      const { done, value } = await reader.read()
-      if (done) break
-      lineBuffer += decoder.decode(value, { stream: true })
-      const lines = lineBuffer.split('\n')
-      lineBuffer = lines.pop() || ''
-      for (const rawLine of lines) {
-        const line = rawLine.trim()
-        if (!line.startsWith('data:')) continue
-        const dataStr = line.slice(5).trim()
-        if (dataStr === '[DONE]') {
-          streamDone = true
-          break
-        }
-        try {
-          const parsed = JSON.parse(dataStr)
-          const text = parsed?.choices?.[0]?.delta?.content || extractGeminiPartsText(parsed?.candidates?.[0]?.content?.parts)
-          if (text) {
-            partialText += text
-            const now = Date.now()
-            if (now - lastSetChatLogTimeRef.current >= 80) {
-              lastSetChatLogTimeRef.current = now
-              if (mountedRef.current) {
-                setChatLog(prev => prev.map(item => item.id === loadingId ? { ...item, text: partialText } : item))
+    try {
+      while (!streamDone) {
+        const { done, value } = await reader.read()
+        if (done) break
+        lineBuffer += decoder.decode(value, { stream: true })
+        const lines = lineBuffer.split('\n')
+        lineBuffer = lines.pop() || ''
+        for (const rawLine of lines) {
+          const line = rawLine.trim()
+          if (!line.startsWith('data:')) continue
+          const dataStr = line.slice(5).trim()
+          if (dataStr === '[DONE]') {
+            streamDone = true
+            break
+          }
+          try {
+            const parsed = JSON.parse(dataStr)
+            const text = parsed?.choices?.[0]?.delta?.content || extractGeminiPartsText(parsed?.candidates?.[0]?.content?.parts)
+            if (text) {
+              partialText += text
+              const now = Date.now()
+              if (now - lastSetChatLogTimeRef.current >= 80) {
+                lastSetChatLogTimeRef.current = now
+                if (mountedRef.current) {
+                  setChatLog(prev => prev.map(item => item.id === loadingId ? { ...item, text: partialText } : item))
+                }
               }
             }
-          }
-        } catch { }
+          } catch { }
+        }
       }
-    }
-    if (lineBuffer.trim().startsWith('data:')) {
-      const dataStr = lineBuffer.trim().slice(5).trim()
-      if (dataStr && dataStr !== '[DONE]') {
-        try {
-          const parsed = JSON.parse(dataStr)
-          const text = parsed?.choices?.[0]?.delta?.content || extractGeminiPartsText(parsed?.candidates?.[0]?.content?.parts)
-          if (text) partialText += text
-        } catch { }
+      if (lineBuffer.trim().startsWith('data:')) {
+        const dataStr = lineBuffer.trim().slice(5).trim()
+        if (dataStr && dataStr !== '[DONE]') {
+          try {
+            const parsed = JSON.parse(dataStr)
+            const text = parsed?.choices?.[0]?.delta?.content || extractGeminiPartsText(parsed?.candidates?.[0]?.content?.parts)
+            if (text) partialText += text
+          } catch { }
+        }
       }
+      return partialText
+    } finally {
+      if (sseReaderRef.current === reader) sseReaderRef.current = null
     }
-    sseReaderRef.current = null
-    return partialText
   }, [setChatLog])
 
   const callGemini = async (prompt, systemInstruction, signal, chatLogRef, apiKey, imageAttachment) => {
@@ -500,8 +521,10 @@ export default function useAIBackend(speakTextFn) {
     const loadingId = Date.now() + 1
     setChatLog(prev => [...prev, { id: loadingId, time: timeStr, sender: "IRIS", text: "Thinking...", type: "system", loading: true }])
 
-    abortControllerRef.current = new AbortController()
-    const signal = abortControllerRef.current.signal
+    const myController = new AbortController()
+    abortControllerRef.current = myController
+    const signal = myController.signal
+    const isStale = () => myController.signal.aborted || abortControllerRef.current !== myController
 
     let responseText = ""
     let ragContext = ""
@@ -535,10 +558,17 @@ export default function useAIBackend(speakTextFn) {
       query = query.trim()
       if (!query) query = displayPrompt
       try {
-        const searchRes = await fetchWebSearch(query)
+        const searchRes = await fetchWebSearch(query, signal)
         searchContext = searchRes.contextText || ''
         webSources = searchRes.sources || []
       } catch {}
+    }
+    if (isStale()) {
+      if (abortControllerRef.current === myController) {
+        isGeneratingRef.current = false
+        setIsGenerating(false)
+      }
+      return
     }
 
     let agentToolContext = ''
@@ -548,6 +578,13 @@ export default function useAIBackend(speakTextFn) {
         executedBadges = badges
       })
     } catch {}
+    if (isStale()) {
+      if (abortControllerRef.current === myController) {
+        isGeneratingRef.current = false
+        setIsGenerating(false)
+      }
+      return
+    }
 
     const systemInstruction = SYSTEM_PROMPT_TEMPLATE(ragContext, searchContext + agentToolContext, activePersona, isIncognito)
 
@@ -560,6 +597,13 @@ export default function useAIBackend(speakTextFn) {
         groqApiKey = await SecureStorage.getItem('groq_api_key') || localStorage.getItem('groq_api_key') || ''
       }
       const nvidiaKey = await SecureStorage.getItem('nvidia_api_key') || localStorage.getItem('nvidia_api_key') || ''
+      if (isStale()) {
+        if (abortControllerRef.current === myController) {
+          isGeneratingRef.current = false
+          setIsGenerating(false)
+        }
+        return
+      }
 
       const tryBackend = async (backend) => {
         switch (backend) {
@@ -593,11 +637,22 @@ export default function useAIBackend(speakTextFn) {
         chain = [preferredBackend, ...chain.filter(b => b !== preferredBackend)]
       } else if (chain.length === 0) {
         if (agentToolContext) {
+          if (isStale()) {
+            if (abortControllerRef.current === myController) {
+              isGeneratingRef.current = false
+              setIsGenerating(false)
+            }
+            return
+          }
           responseText = agentToolContext.replace('\n[REAL-TIME DEVICE OS ACTIONS EXECUTED BY IRIS]:\n', '').replace('\nConfirm these completed hardware/OS actions clearly and concisely in your response.', '')
-          setChatLog(prev => prev.map(item => item.id === loadingId ? { ...item, text: responseText, loading: false } : item))
-          isGeneratingRef.current = false
-          setIsGenerating(false)
-          useAssistantStore.getState().persistSessions()
+          if (mountedRef.current) {
+            setChatLog(prev => prev.map(item => item.id === loadingId ? { ...item, text: responseText, loading: false } : item))
+            useAssistantStore.getState().persistSessions()
+          }
+          if (abortControllerRef.current === myController) {
+            isGeneratingRef.current = false
+            setIsGenerating(false)
+          }
           return
         }
         throw new Error(`Please configure your API key for ${preferredBackend || 'Gemini or Groq'} in Settings.`)
@@ -619,9 +674,11 @@ export default function useAIBackend(speakTextFn) {
           }
           break
         } catch (e) {
-          if (e.name === 'AbortError') {
-            isGeneratingRef.current = false
-            setIsGenerating(false)
+          if (e.name === 'AbortError' || isStale()) {
+            if (abortControllerRef.current === myController) {
+              isGeneratingRef.current = false
+              setIsGenerating(false)
+            }
             return
           }
           lastError = e
@@ -632,9 +689,11 @@ export default function useAIBackend(speakTextFn) {
 
       if (!responseText) throw lastError || new Error("No backend available")
     } catch (err) {
-      if (err.name === 'AbortError') {
-        isGeneratingRef.current = false
-        setIsGenerating(false)
+      if (err.name === 'AbortError' || isStale()) {
+        if (abortControllerRef.current === myController) {
+          isGeneratingRef.current = false
+          setIsGenerating(false)
+        }
         return
       }
       if (!isIncognito && topMatch && topMatch.score > 0.15) {
@@ -644,18 +703,20 @@ export default function useAIBackend(speakTextFn) {
       }
     }
 
+    if (isStale()) {
+      if (abortControllerRef.current === myController) {
+        isGeneratingRef.current = false
+        setIsGenerating(false)
+      }
+      return
+    }
+
     const cleanedResponse = cleanResponse(responseText, systemInstruction, effectivePrompt)
     if (cleanedResponse) {
       updateLastAgentReply(cleanedResponse)
       if (!isIncognito) {
         appendConversationTurn(displayPrompt, responseText)
       }
-    }
-
-    if (abortControllerRef.current?.signal.aborted) {
-      isGeneratingRef.current = false
-      setIsGenerating(false)
-      return
     }
 
     if (mountedRef.current) {
@@ -672,11 +733,13 @@ export default function useAIBackend(speakTextFn) {
       setActiveAiResponse(cleanedResponse)
       useAssistantStore.getState().persistSessions()
     }
-    isGeneratingRef.current = false
-    setIsGenerating(false)
+    if (abortControllerRef.current === myController) {
+      isGeneratingRef.current = false
+      setIsGenerating(false)
+    }
 
     const { isLiveVoice } = useAssistantStore.getState()
-    if (isLiveVoice || voiceEnabled) {
+    if (mountedRef.current && (isLiveVoice || voiceEnabled)) {
       speakTextFn?.(cleanedResponse)
     }
   }, [voiceEnabled, speakTextFn, setActiveAiResponse, setActiveUserTranscript, setChatLog, setIsGenerating, streamSSE])

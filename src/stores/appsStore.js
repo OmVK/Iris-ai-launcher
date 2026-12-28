@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { getInstalledApps, isNative } from '../components/LauncherPlugin'
 import { BUILTIN_APPS as DEFAULT_APPS } from '../utils/constants'
 import { mergeInstalledAppsList, buildResetAppsState } from '../utils/appsMergeUtils'
+import { recordAppLaunch as recordPredictiveLaunch } from '../utils/predictiveRanker'
 
 const IRIS_PACKAGE_IDS = new Set([
   'com.iris.settings', 'com.iris.optics',
@@ -44,7 +45,8 @@ const loadApps = () => {
 const loadHiddenApps = () => {
   try {
     const raw = localStorage.getItem(HIDDEN_APPS_KEY)
-    return raw ? JSON.parse(raw) : []
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
   } catch { return [] }
 }
 
@@ -136,6 +138,7 @@ export const useAppsStore = create((set, get) => ({
   recordAppLaunch: (packageId) => {
     if (!packageId) return
     setTimeout(() => {
+      recordPredictiveLaunch(packageId)
       set((s) => {
         const freq = { ...s.appFrequency }
         freq[packageId] = (freq[packageId] || 0) + 1
@@ -162,6 +165,10 @@ export const useAppsStore = create((set, get) => ({
   }),
 
   resetToDefaults: () => {
+    if (persistAppsTimer) {
+      clearTimeout(persistAppsTimer)
+      persistAppsTimer = null
+    }
     const resetApps = buildResetAppsState(get().installedApps || DEFAULT_APPS, isNative)
     try {
       localStorage.setItem(HIDDEN_APPS_KEY, JSON.stringify([]))

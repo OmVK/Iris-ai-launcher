@@ -19,11 +19,13 @@ export default function useOfflineTTS({ speechInterruptRef }) {
   const idleTimerRef = useRef(null)
   const safetyTimerRef = useRef(null)
   const objectUrlsRef = useRef([])
+  const ttsRequestIdRef = useRef(0)
 
   // Cleanup audio resources on unmount (no idle 60fps rAF loop when no canvas is attached)
   useEffect(() => {
     const audioRef = activeAudioRef
     return () => {
+      ttsRequestIdRef.current += 1
       useAssistantStore.getState().setIsSpeaking(false)
       if (audioRef.current) audioRef.current.pause()
       if (audioContextRef.current) {
@@ -81,17 +83,33 @@ export default function useOfflineTTS({ speechInterruptRef }) {
 
         if (onAudioStart) onAudioStart()
 
+        const requestId = ++ttsRequestIdRef.current
+        const resolveIfStale = () => {
+          ttsResolvers.current.delete(jobId)
+          resolve()
+        }
+        const safeResolve = () => {
+          if (ttsRequestIdRef.current !== requestId) {
+            resolveIfStale()
+            return
+          }
+          wrappedResolve()
+        }
+
         // 1. PROVIDER: CARTESIA
         if (voiceEngineProvider === 'CARTESIA') {
           const activeKey = storeKey || await getCartesiaKey()
+          if (ttsRequestIdRef.current !== requestId) { resolveIfStale(); return }
           if (activeKey) {
             try {
               const ok = await speakCartesia(text, voiceTimbre, activeKey)
+              if (ttsRequestIdRef.current !== requestId) { resolveIfStale(); return }
               if (ok) {
                 wrappedResolve()
                 return
               }
             } catch (e) {
+              if (ttsRequestIdRef.current !== requestId) { resolveIfStale(); return }
               console.error("[Home Assistant Cartesia Error]", e)
             }
           }
@@ -100,6 +118,7 @@ export default function useOfflineTTS({ speechInterruptRef }) {
         // 2. PROVIDER: PIPER
         if (voiceEngineProvider === 'PIPER') {
           const piperSuccess = await speakPiper(text, voiceTimbre)
+          if (ttsRequestIdRef.current !== requestId) { resolveIfStale(); return }
           if (piperSuccess) {
             wrappedResolve()
             return
@@ -110,8 +129,8 @@ export default function useOfflineTTS({ speechInterruptRef }) {
         if (voiceEngineProvider === 'NATIVE' || (isNative && voiceEngineProvider !== 'WEB')) {
           try {
             setVoiceSettingsNative(voicePitch, voiceRate, voiceTimbre)
-            pluginSpeakNative(text).then(wrappedResolve).catch(wrappedResolve)
-          } catch (_) { wrappedResolve() }
+            pluginSpeakNative(text).then(safeResolve).catch(safeResolve)
+          } catch (_) { safeResolve() }
         } else if ('speechSynthesis' in window) {
           try {
             window.speechSynthesis.cancel()
@@ -148,6 +167,7 @@ export default function useOfflineTTS({ speechInterruptRef }) {
   }
 
   const stopSpeakingNative = () => {
+    ttsRequestIdRef.current += 1
     useAssistantStore.getState().setIsSpeaking(false)
     audioQueueRef.current = []
     isPlayingRef.current = false
@@ -162,7 +182,7 @@ export default function useOfflineTTS({ speechInterruptRef }) {
       try { stopAudio().catch(() => { }) } catch (_) { }
       window._isNativeCartesiaAudioPlaying = false
     }
-    try { LauncherPlugin.stopSpeakingNative() } catch (_) { }
+    try { LauncherPlugin.stopSpeakingNative()?.catch?.(() => { }) } catch (_) { }
     ttsResolvers.current.forEach(state => state.resolve())
     ttsResolvers.current.clear()
   }

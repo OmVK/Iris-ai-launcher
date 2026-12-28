@@ -18,6 +18,16 @@ export function animateSpring({
   onUpdate,
   onComplete,
 }) {
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    if (onUpdate) onUpdate(to, 0)
+    if (onComplete) onComplete()
+    return () => {}
+  }
+
   let pos = from
   let vel = velocity
   let rafId = null

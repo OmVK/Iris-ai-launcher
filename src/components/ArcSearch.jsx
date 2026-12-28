@@ -764,17 +764,18 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             <input
               ref={inputRef}
               type="text"
+              aria-label="Universal search"
               value={query}
               onChange={e => handleQueryChange(e.target.value)}
               placeholder={searchPlaceholder}
-              className="flex-1 bg-transparent border-none text-primary-fixed text-lg sm:text-xl focus:outline-none focus:ring-0 focus:border-transparent placeholder:text-primary-fixed/30 px-2 font-mono-data"
+              className="flex-1 bg-transparent border-none text-primary-fixed text-lg sm:text-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed/60 rounded placeholder:text-primary-fixed/30 px-2 font-mono-data"
               onKeyDown={e => {
                 if (e.key === 'Enter' && results.length > 0) handleResultClick(results[0])
                 else if (e.key === 'Escape') safeClose()
               }}
             />
             {query && (
-              <button onClick={() => clearSearch()} className="p-3 text-primary-fixed/50 hover:text-primary-fixed transition-colors" title="Clear Search">
+              <button type="button" aria-label="Clear search" onClick={() => clearSearch()} className="p-3 text-primary-fixed/50 hover:text-primary-fixed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed/60 rounded" title="Clear Search">
                 <span className="material-symbols-outlined text-sm">close</span>
               </button>
             )}

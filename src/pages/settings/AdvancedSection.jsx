@@ -66,11 +66,12 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
         const auth = await authenticateBiometric()
         if (!auth?.success) return
         const res = await setDeveloperDebugMode(true, 15)
-        localStorage.setItem('iris_debug_mode', 'true')
+        const isActive = Boolean(res?.active)
+        localStorage.setItem('iris_debug_mode', isActive ? 'true' : 'false')
         setSettings(s => ({
           ...s,
-          debugMode: Boolean(res?.active),
-          debugRemainingMin: Math.ceil((res?.remainingSec || 900) / 60),
+          debugMode: isActive,
+          debugRemainingMin: isActive ? Math.ceil((res?.remainingSec || 900) / 60) : 0,
         }))
       } else {
         await setDeveloperDebugMode(false, 15)
@@ -164,11 +165,22 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
         <div className="h-px bg-white/5" />
 
         <div>
-          <p className="text-[10px] text-white/30 font-mono-data mb-2">LOG EXPORT</p>
+          <p className="text-[10px] text-white/30 font-mono-data mb-2">CRASH &amp; DEBUG LOGS</p>
           <button
+            type="button"
             onClick={async () => {
-              const logs = localStorage.getItem('iris_system_notifications') || '[]'
-              const fileName = `iris-debug-log-${Date.now()}.json`
+              let crashLogs = []
+              try {
+                const raw = localStorage.getItem('iris_crash_logs_v1')
+                const parsed = raw ? JSON.parse(raw) : []
+                crashLogs = Array.isArray(parsed) ? parsed : []
+              } catch {}
+              const logs = JSON.stringify({
+                exportedAt: new Date().toISOString(),
+                crashCount: crashLogs.length,
+                crashLogs,
+              }, null, 2)
+              const fileName = `iris-crash-log-${Date.now()}.json`
               if (isNative) {
                 try {
                   await Filesystem.writeFile({
@@ -177,7 +189,7 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
                     directory: Directory.Documents,
                     encoding: Encoding.UTF8,
                   })
-                  setExportStatus(`Saved to Documents/${fileName}`)
+                  setExportStatus(`Saved ${crashLogs.length} crash log(s) to Documents/${fileName}`)
                   return
                 } catch {
                   try {
@@ -187,7 +199,7 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
                       directory: Directory.Data,
                       encoding: Encoding.UTF8,
                     })
-                    setExportStatus(`Saved to App Data/${fileName}`)
+                    setExportStatus(`Saved ${crashLogs.length} crash log(s) to App Data/${fileName}`)
                     return
                   } catch {}
                 }
@@ -199,11 +211,23 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
               a.download = fileName
               a.click()
               URL.revokeObjectURL(url)
-              setExportStatus(`Exported ${fileName}`)
+              setExportStatus(`Exported ${crashLogs.length} crash log(s) to ${fileName}`)
             }}
             className="w-full py-2 rounded-xl bg-white/5 text-white/60 text-[10px] font-mono-data hover:bg-white/10 transition-all"
           >
-            EXPORT DEBUG LOG
+            EXPORT CRASH LOGS
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                localStorage.removeItem('iris_crash_logs_v1')
+                setExportStatus('Cleared stored crash logs.')
+              } catch {}
+            }}
+            className="w-full mt-1.5 py-1.5 rounded-xl bg-white/[0.03] text-white/40 text-[10px] font-mono-data hover:bg-white/10 hover:text-white/70 transition-all"
+          >
+            CLEAR CRASH LOGS
           </button>
           {exportStatus && (
             <p className="text-[9.5px] text-primary-fixed font-mono-data mt-1.5">{exportStatus}</p>

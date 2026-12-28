@@ -87,10 +87,15 @@ export async function decryptBackupPayload(envelope, password) {
   const iv = base64ToBytes(envelope.iv)
   const ciphertext = base64ToBytes(envelope.ciphertext)
   const key = await deriveKey(password, salt, iterations)
-  const plaintext = await globalThis.crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv },
-    key,
-    ciphertext
-  )
+  let plaintext
+  try {
+    plaintext = await globalThis.crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv },
+      key,
+      ciphertext
+    )
+  } catch {
+    throw new Error('Incorrect password or corrupted backup file.')
+  }
   return JSON.parse(new TextDecoder().decode(plaintext))
 }

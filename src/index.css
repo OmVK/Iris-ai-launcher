@@ -379,7 +379,8 @@ body.dark-glass-theme .iris-card,
   width: 4px;
   background: var(--primary-color-secondary);
   border-radius: 2px;
-  transition: height 0.1s ease, background-color 0.3s ease;
+  transform-origin: bottom center;
+  transition: transform 0.1s ease, background-color 0.3s ease;
 }
 
 @keyframes bar-animate {
@@ -1048,4 +1049,15 @@ body .drawer-app-item .glass-icon-container span,
 
 .iris-accordion-grid > div {
   overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -13,12 +13,19 @@ import {
   openSystemSettings,
   getAssistantAndHomeRoleStatus,
 } from '../../components/LauncherPlugin'
+import {
+  getLongTermMemories,
+  saveLongTermMemoryFacts,
+  deleteLongTermMemoryFact,
+  clearLongTermMemories,
+} from '../../utils/memoryVault'
 
 const HUB_TABS = [
   { id: 'HOME_ROLES', label: 'WAKE & ROLES', icon: 'sensors' },
   { id: 'AI_BRAIN', label: 'AI BRAIN', icon: 'neurology' },
   { id: 'VOICE_TTS', label: 'VOICE & TTS', icon: 'record_voice_over' },
   { id: 'API_KEYS', label: 'API KEYS', icon: 'key' },
+  { id: 'MEMORY', label: 'MEMORY', icon: 'bookmark' },
 ]
 
 const PERSONA_OPTIONS = [
@@ -370,7 +377,80 @@ export default function IrisAssistantHubSection({
         {activeTab === 'API_KEYS' && (
           <ApiKeysSection embedded expandedSections={expandedSections} toggleSection={toggleSection} geminiKey={geminiKey} setGeminiKey={setGeminiKey} groqKey={groqKey} setGroqKey={setGroqKey} />
         )}
+
+        {activeTab === 'MEMORY' && <MemoryVaultPanel />}
       </div>
     </SettingsSection>
+  )
+}
+
+function MemoryVaultPanel() {
+  const [facts, setFacts] = useState(() => getLongTermMemories())
+  const [newFact, setNewFact] = useState('')
+
+  const handleAdd = () => {
+    const cleaned = newFact.trim()
+    if (cleaned.length < 4) return
+    setFacts(saveLongTermMemoryFacts([cleaned]))
+    setNewFact('')
+  }
+
+  return (
+    <div className="space-y-3 font-mono-data">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[9px] text-white/50 uppercase tracking-wider">Saved Long-Term Facts ({facts.length}/40)</p>
+        {facts.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setFacts(clearLongTermMemories())}
+            className="text-[9px] text-red-400/80 hover:text-red-400 uppercase px-2 py-0.5 rounded bg-red-500/10"
+          >
+            Clear All
+          </button>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2">
+        <input
+          type="text"
+          value={newFact}
+          onChange={(e) => setNewFact(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') handleAdd() }}
+          placeholder="Add a fact IRIS should remember..."
+          aria-label="New memory fact"
+          className="flex-1 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-white placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
+        />
+        <button
+          type="button"
+          onClick={handleAdd}
+          disabled={newFact.trim().length < 4}
+          className="px-3 py-1.5 rounded-lg bg-primary-fixed-dim/20 text-primary-fixed-dim text-[10px] font-bold uppercase disabled:opacity-40"
+        >
+          Add
+        </button>
+      </div>
+
+      {facts.length === 0 ? (
+        <p className="text-[10px] text-white/35 p-3 rounded-lg bg-white/[0.03] border border-white/5">
+          No saved memories yet. Facts you ask IRIS to remember will appear here.
+        </p>
+      ) : (
+        <div className="space-y-1.5 max-h-56 overflow-y-auto no-scrollbar">
+          {facts.map((fact, idx) => (
+            <div key={`${idx}-${fact.slice(0, 16)}`} className="flex items-start justify-between gap-2 p-2 rounded-lg bg-white/[0.04] border border-white/10">
+              <span className="text-[10px] text-white/80 leading-snug break-words">{fact}</span>
+              <button
+                type="button"
+                aria-label={`Delete memory ${idx + 1}`}
+                onClick={() => setFacts(deleteLongTermMemoryFact(idx))}
+                className="material-symbols-outlined text-white/40 hover:text-red-400 text-sm shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400/70 rounded"
+              >
+                close
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

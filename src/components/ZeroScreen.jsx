@@ -93,17 +93,19 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
         <h1 className="text-2xl font-bold tracking-widest text-[#00f2ff] uppercase font-headline-lg drop-shadow-[0_0_15px_rgba(0,242,255,0.5)]">ZERO SCREEN</h1>
         <div className="flex items-center gap-2">
           {activeTab === 'briefing' && (
-            <button onClick={refreshAll} disabled={refreshing} className="material-symbols-outlined text-white/50 hover:text-white transition-colors disabled:animate-spin">refresh</button>
+            <button type="button" aria-label="Refresh daily briefing" onClick={refreshAll} disabled={refreshing} className="material-symbols-outlined text-white/50 hover:text-white transition-colors disabled:animate-spin p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00f2ff]/70 rounded">refresh</button>
           )}
-          <button onClick={() => onNavigate('home')} className="material-symbols-outlined text-white/50 hover:text-white transition-colors">close</button>
+          <button type="button" aria-label="Close zero screen" onClick={() => onNavigate('home')} className="material-symbols-outlined text-white/50 hover:text-white transition-colors p-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00f2ff]/70 rounded">close</button>
         </div>
       </div>
 
       {/* Mode Tabs: Daily Radar vs Message Archive (Even if deleted) */}
       <div className="flex items-center gap-2 max-w-lg mx-auto w-full mb-6 select-none">
         <button
+          type="button"
+          aria-pressed={activeTab === 'briefing'}
           onClick={() => { setActiveTab('briefing'); HapticFeedback.light() }}
-          className={`flex-1 py-2 px-3 rounded-xl font-mono-data text-xs font-bold tracking-wider transition-all border flex items-center justify-center gap-1.5 ${
+          className={`flex-1 py-2 px-3 rounded-xl font-mono-data text-xs font-bold tracking-wider transition-all border flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00f2ff]/70 ${
             activeTab === 'briefing'
               ? 'bg-[#00f2ff]/20 text-[#00f2ff] border-[#00f2ff]/40 shadow-[0_0_12px_rgba(0,242,255,0.2)]'
               : 'bg-white/[0.03] text-white/50 border-white/10 hover:text-white'
@@ -113,8 +115,10 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
           <span>BRIEFING & RADAR</span>
         </button>
         <button
+          type="button"
+          aria-pressed={activeTab === 'history'}
           onClick={() => { setActiveTab('history'); HapticFeedback.light() }}
-          className={`flex-1 py-2 px-3 rounded-xl font-mono-data text-xs font-bold tracking-wider transition-all border flex items-center justify-center gap-1.5 ${
+          className={`flex-1 py-2 px-3 rounded-xl font-mono-data text-xs font-bold tracking-wider transition-all border flex items-center justify-center gap-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ff007f]/70 ${
             activeTab === 'history'
               ? 'bg-[#ff007f]/20 text-[#ff007f] border-[#ff007f]/40 shadow-[0_0_12px_rgba(255,0,127,0.2)]'
               : 'bg-white/[0.03] text-white/50 border-white/10 hover:text-white'

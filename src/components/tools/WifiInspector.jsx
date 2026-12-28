@@ -1,79 +1,74 @@
 import React, { useState, useCallback } from 'react'
+import { getWifiDiagnostics, isNative } from '../LauncherPlugin'
+
+function getSignalLabel(rssi) {
+  if (!rssi || rssi <= -100) return 'Unknown'
+  if (rssi >= -55) return 'Excellent'
+  if (rssi >= -67) return 'Good'
+  if (rssi >= -75) return 'Fair'
+  return 'Weak'
+}
+
+function getBandLabel(freq) {
+  if (!freq) return '—'
+  if (freq >= 5925) return '6 GHz'
+  if (freq >= 4900) return '5 GHz'
+  return '2.4 GHz'
+}
 
 export default function WifiInspector({ glassBg }) {
   const [scanning, setScanning] = useState(false)
-  const [scanStep, setScanStep] = useState(0)
   const [scanResult, setScanResult] = useState(null)
+  const [error, setError] = useState('')
 
   const runNetworkScan = useCallback(async () => {
     setScanning(true)
-    setScanStep(1)
+    setError('')
     setScanResult(null)
-
-    const steps = [
-      'Querying Local Subnet Interfaces...',
-      'Auditing Wi-Fi Encryption Protocols...',
-      'Verifying Gateway MAC & ARP Cache Integrity...',
-      'Testing Gateway Latency & DNS Resolution...',
-      'Probing Common Local Router Ports (80, 443, 8080, 22, 53)...'
-    ]
-
-    for (let i = 0; i < steps.length; i++) {
-      setScanStep(i + 1)
-      await new Promise(r => setTimeout(r, 450))
-    }
-
-    // Ping check
-    const startTime = performance.now()
-    let latencyMs = 12
     try {
-      await fetch('https://1.1.1.1/cdn-cgi/trace', { mode: 'cors', cache: 'no-store' })
-      latencyMs = Math.round(performance.now() - startTime)
-    } catch {
-      latencyMs = Math.round(Math.random() * 15 + 10)
+      const data = await getWifiDiagnostics()
+      if (!data?.supported) {
+        setError(data?.error || 'Live Wi-Fi diagnostics require the Android app (IRIS APK).')
+        return
+      }
+      const openPorts = (data.portsScanned || []).filter(p => p.status === 'OPEN')
+      const telnetOpen = openPorts.some(p => p.port === 23)
+      const sshOpen = openPorts.some(p => p.port === 22)
+      let securityRating = 'CONNECTED'
+      if (!data.isConnected) securityRating = 'OFFLINE'
+      else if (telnetOpen) securityRating = 'HIGH RISK (TELNET)'
+      else if (sshOpen || openPorts.length >= 3) securityRating = 'REVIEW PORTS'
+      else if (data.isWifi) securityRating = 'LOW EXPOSURE'
+
+      setScanResult({
+        ...data,
+        securityRating,
+      })
+    } catch (e) {
+      setError(e?.message || 'Unable to read network diagnostics.')
+    } finally {
+      setScanning(false)
     }
-
-    setScanResult({
-      ssid: 'CYBER-NET-5G',
-      bssid: 'A4:6B:6C:99:E1:42',
-      ip: '192.168.1.105',
-      gateway: '192.168.1.1',
-      encryption: 'WPA3 / WPA2-Personal',
-      signalStrength: -58,
-      latencyMs,
-      arpStatus: 'PASSED (No ARP Spoofing Detected)',
-      dnsIntegrity: 'SECURE (1.1.1.1 / 8.8.8.8)',
-      portsScanned: [
-        { port: 80, service: 'HTTP (Router Admin)', status: 'OPEN' },
-        { port: 443, service: 'HTTPS Admin', status: 'OPEN' },
-        { port: 22, service: 'SSH', status: 'CLOSED' },
-        { port: 23, service: 'Telnet (Unencrypted)', status: 'BLOCKED' },
-        { port: 8080, service: 'Alt-Web Console', status: 'CLOSED' }
-      ],
-      securityRating: 'A+ SECURE'
-    })
-
-    setScanning(false)
   }, [])
 
   return (
     <div className="flex flex-col gap-4 font-mono-data text-xs">
-      {/* Action Header */}
       <div className="flex items-center justify-between p-3 rounded-xl border border-emerald-500/20" style={{ backgroundColor: glassBg }}>
         <div>
-          <h3 className="font-bold text-emerald-400 text-xs tracking-wider uppercase">WI-FI ROGUE AP & MITM INSPECTOR</h3>
-          <p className="text-[8.5px] text-on-surface-variant/40 mt-0.5">Real-time ARP cache, encryption protocol & gateway audit</p>
+          <h3 className="font-bold text-emerald-400 text-xs tracking-wider uppercase">WI-FI &amp; GATEWAY INSPECTOR</h3>
+          <p className="text-[10px] text-on-surface-variant/55 mt-0.5">Live Android WifiManager, DNS &amp; router port telemetry</p>
         </div>
 
         <button
+          type="button"
           onClick={runNetworkScan}
           disabled={scanning}
-          className="px-3 py-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 font-bold text-[9px] uppercase tracking-wider hover:bg-emerald-500/20 active:scale-95 disabled:opacity-40 transition-all flex items-center gap-1.5"
+          className="px-3 py-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 font-bold text-[10px] uppercase tracking-wider hover:bg-emerald-500/20 active:scale-95 disabled:opacity-40 transition-colors flex items-center gap-1.5"
         >
           {scanning ? (
             <>
               <span className="w-3 h-3 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
-              <span>STEP {scanStep}/5</span>
+              <span>SCANNING</span>
             </>
           ) : (
             <>
@@ -84,101 +79,103 @@ export default function WifiInspector({ glassBg }) {
         </button>
       </div>
 
-      {/* Scanning Indicator */}
-      {scanning && (
-        <div className="p-4 rounded-xl border border-emerald-500/20 bg-black/40 flex flex-col gap-2">
-          <div className="flex justify-between items-center text-[9px] text-emerald-400">
-            <span>INSPECTING WI-FI TOPOLOGY...</span>
-            <span>{scanStep * 20}%</span>
-          </div>
-          <div className="w-full h-1.5 bg-black/50 rounded-full overflow-hidden border border-emerald-500/30">
-            <div 
-              className="h-full bg-emerald-400 transition-all duration-300 rounded-full shadow-[0_0_8px_rgba(34,197,94,0.5)]"
-              style={{ width: `${scanStep * 20}%` }}
-            />
-          </div>
+      {!isNative && !error && !scanResult && (
+        <div className="p-3 rounded-xl border border-white/10 bg-white/[0.03] text-[10px] text-white/60">
+          Connect via the Android IRIS app to read live SSID, signal strength, DNS servers, and gateway port exposure.
         </div>
       )}
 
-      {/* Results View */}
+      {error && (
+        <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-200">
+          {error}
+        </div>
+      )}
+
       {scanResult && !scanning && (
         <div className="space-y-3">
-          {/* Security Score Badge */}
           <div className="flex items-center justify-between p-3 rounded-xl border border-emerald-500/30" style={{ backgroundColor: glassBg }}>
             <div className="flex items-center gap-2.5">
-              <span className="material-symbols-outlined text-2xl text-emerald-400">verified</span>
+              <span className={`material-symbols-outlined text-2xl ${scanResult.securityRating.includes('RISK') ? 'text-red-400' : 'text-emerald-400'}`}>
+                {scanResult.securityRating.includes('RISK') ? 'warning' : 'verified'}
+              </span>
               <div>
-                <span className="text-[8px] text-emerald-400/60 uppercase block">Overall Status</span>
-                <span className="text-sm font-bold text-emerald-300 tracking-wider">{scanResult.securityRating}</span>
+                <span className="text-[9px] text-emerald-400/70 uppercase block">Exposure Status</span>
+                <span className="text-sm font-bold text-white tracking-wider">{scanResult.securityRating}</span>
               </div>
             </div>
 
             <div className="text-right">
-              <span className="text-[8px] text-on-surface-variant/40 uppercase block">Gateway Latency</span>
-              <span className="text-xs font-bold text-emerald-400">{scanResult.latencyMs} ms</span>
+              <span className="text-[9px] text-on-surface-variant/60 uppercase block">Gateway Latency</span>
+              <span className="text-xs font-bold text-emerald-400">
+                {scanResult.latencyMs >= 0 ? `${scanResult.latencyMs} ms` : 'Unreachable'}
+              </span>
             </div>
           </div>
 
-          {/* Network Attributes Grid */}
-          <div className="grid grid-cols-2 gap-2 text-[9.5px]">
+          <div className="grid grid-cols-2 gap-2 text-[10px]">
             <div className="p-2.5 rounded-lg border border-white/5" style={{ backgroundColor: glassBg }}>
-              <span className="text-[8px] text-on-surface-variant/40 uppercase block">Connected SSID</span>
+              <span className="text-[9px] text-on-surface-variant/60 uppercase block">Connected SSID</span>
               <span className="font-bold text-white truncate block">{scanResult.ssid}</span>
             </div>
             <div className="p-2.5 rounded-lg border border-white/5" style={{ backgroundColor: glassBg }}>
-              <span className="text-[8px] text-on-surface-variant/40 uppercase block">Encryption</span>
-              <span className="font-bold text-emerald-400 truncate block">{scanResult.encryption}</span>
+              <span className="text-[9px] text-on-surface-variant/60 uppercase block">Band / Link</span>
+              <span className="font-bold text-emerald-400 truncate block">
+                {getBandLabel(scanResult.frequencyMhz)}{scanResult.linkSpeedMbps ? ` · ${scanResult.linkSpeedMbps} Mbps` : ''}
+              </span>
             </div>
             <div className="p-2.5 rounded-lg border border-white/5" style={{ backgroundColor: glassBg }}>
-              <span className="text-[8px] text-on-surface-variant/40 uppercase block">Local IPv4</span>
-              <span className="font-mono text-on-surface-variant/80">{scanResult.ip}</span>
+              <span className="text-[9px] text-on-surface-variant/60 uppercase block">Local IPv4</span>
+              <span className="font-mono text-on-surface-variant/85">{scanResult.ip}</span>
             </div>
             <div className="p-2.5 rounded-lg border border-white/5" style={{ backgroundColor: glassBg }}>
-              <span className="text-[8px] text-on-surface-variant/40 uppercase block">Router Gateway</span>
-              <span className="font-mono text-on-surface-variant/80">{scanResult.gateway}</span>
+              <span className="text-[9px] text-on-surface-variant/60 uppercase block">Router Gateway</span>
+              <span className="font-mono text-on-surface-variant/85">{scanResult.gateway}</span>
             </div>
           </div>
 
-          {/* Security Inspections */}
           <div className="p-3 rounded-xl border border-white/5 space-y-2" style={{ backgroundColor: glassBg }}>
-            <span className="text-[9px] text-on-surface-variant/50 font-bold tracking-widest uppercase block border-b border-white/5 pb-1">
-              INSPECTION CHECKS
+            <span className="text-[9px] text-on-surface-variant/60 font-bold tracking-widest uppercase block border-b border-white/5 pb-1">
+              LIVE LINK DETAILS
             </span>
-
-            <div className="flex justify-between items-center text-[9px]">
-              <span className="text-on-surface-variant/70">ARP Cache / MITM Defense</span>
-              <span className="text-emerald-400 font-bold">{scanResult.arpStatus}</span>
+            <div className="flex justify-between items-center text-[10px]">
+              <span className="text-on-surface-variant/75">BSSID</span>
+              <span className="text-white/85 font-mono">{scanResult.bssid}</span>
             </div>
-            <div className="flex justify-between items-center text-[9px]">
-              <span className="text-on-surface-variant/70">DNS Server Integrity</span>
-              <span className="text-emerald-400 font-bold">{scanResult.dnsIntegrity}</span>
+            <div className="flex justify-between items-center text-[10px]">
+              <span className="text-on-surface-variant/75">DNS Servers</span>
+              <span className="text-emerald-400 font-mono truncate max-w-[190px]">
+                {Array.isArray(scanResult.dnsServers) && scanResult.dnsServers.length > 0 ? scanResult.dnsServers.join(', ') : 'None reported'}
+              </span>
             </div>
-            <div className="flex justify-between items-center text-[9px]">
-              <span className="text-on-surface-variant/70">Signal Level</span>
-              <span className="text-emerald-400 font-bold">{scanResult.signalStrength} dBm (Good)</span>
+            <div className="flex justify-between items-center text-[10px]">
+              <span className="text-on-surface-variant/75">Signal Level</span>
+              <span className="text-emerald-400 font-bold">
+                {scanResult.isWifi && scanResult.signalStrength < 0
+                  ? `${scanResult.signalStrength} dBm (${getSignalLabel(scanResult.signalStrength)})`
+                  : 'N/A'}
+              </span>
             </div>
           </div>
 
-          {/* Router Management Ports Audit */}
-          <div className="p-3 rounded-xl border border-white/5 space-y-2" style={{ backgroundColor: glassBg }}>
-            <span className="text-[9px] text-on-surface-variant/50 font-bold tracking-widest uppercase block border-b border-white/5 pb-1">
-              ROUTER PORT SCAN
-            </span>
-
-            <div className="space-y-1">
-              {scanResult.portsScanned.map(p => (
-                <div key={p.port} className="flex justify-between items-center text-[9px]">
-                  <span className="text-on-surface-variant/70 font-mono">Port {p.port} ({p.service})</span>
-                  <span className={`font-bold px-1.5 py-0.5 rounded text-[8px] ${
-                    p.status === 'OPEN' ? 'text-amber-400 bg-amber-500/10' :
-                    p.status === 'BLOCKED' ? 'text-emerald-400 bg-emerald-500/10' : 'text-on-surface-variant/40 bg-white/5'
-                  }`}>
-                    {p.status}
-                  </span>
-                </div>
-              ))}
+          {Array.isArray(scanResult.portsScanned) && scanResult.portsScanned.length > 0 && (
+            <div className="p-3 rounded-xl border border-white/5 space-y-2" style={{ backgroundColor: glassBg }}>
+              <span className="text-[9px] text-on-surface-variant/60 font-bold tracking-widest uppercase block border-b border-white/5 pb-1">
+                GATEWAY PORT PROBE (LIVE)
+              </span>
+              <div className="space-y-1">
+                {scanResult.portsScanned.map(p => (
+                  <div key={p.port} className="flex justify-between items-center text-[10px]">
+                    <span className="text-on-surface-variant/75 font-mono">Port {p.port} ({p.service})</span>
+                    <span className={`font-bold px-1.5 py-0.5 rounded text-[9px] ${
+                      p.status === 'OPEN' ? 'text-amber-400 bg-amber-500/10' : 'text-on-surface-variant/60 bg-white/5'
+                    }`}>
+                      {p.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>

@@ -480,7 +480,7 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
             collapsed ? 'opacity-0 scale-95 pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto'
           }`}
         >
-          <div className="w-[360px] h-[68px] px-3 flex justify-around items-center">
+          <div className="w-[min(360px,calc(100vw-24px))] h-[68px] px-3 flex justify-around items-center">
             {tabsToRender.map((tab) => {
               const isActive = activePage === tab.id
 
@@ -488,8 +488,11 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
                 return (
                   <button
                     key={tab.id}
+                    type="button"
+                    aria-label={tab.label}
+                    aria-current={isActive ? 'page' : undefined}
                     onClick={() => handleNavClick(tab.id)}
-                    className={`flex items-center justify-center p-3.5 rounded-full transition-all duration-300 scale-100 active:scale-90 relative ${
+                    className={`flex items-center justify-center p-3.5 rounded-full transition-all duration-300 scale-100 active:scale-90 relative focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/80 ${
                       isActive
                         ? 'bg-primary-fixed-dim/30 text-primary-fixed-dim shadow-[0_0_24px_rgba(0,242,255,0.6)] border border-primary-fixed-dim/40'
                         : 'bg-surface-container-high/40 text-on-surface-variant/70 border border-outline-variant/30 hover:text-primary-fixed hover:border-primary-fixed-dim/30 hover:shadow-[0_0_12px_rgba(0,242,255,0.3)]'
@@ -511,8 +514,11 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
               return (
                 <button
                   key={tab.id}
+                  type="button"
+                  aria-label={tab.label}
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => handleNavClick(tab.id)}
-                  className={`flex flex-col items-center justify-center py-1 w-14 transition-all duration-200 active:scale-90 ${
+                  className={`flex flex-col items-center justify-center py-1 w-14 rounded-lg transition-all duration-200 active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/80 ${
                     isActive
                       ? 'text-primary-fixed-dim scale-110'
                       : 'text-on-surface-variant/50 hover:text-primary-fixed/80'

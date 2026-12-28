@@ -13,6 +13,7 @@ import {
 } from '../components/LauncherPlugin'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { safeEvaluate } from './safeMath'
+import { getLongTermMemories } from './memoryVault'
 
 const SEARCH_SOURCES = {
   apps: { label: 'Apps', icon: 'apps', enabled: true },
@@ -43,8 +44,19 @@ const IRIS_INTERNAL_NODES = [
   { id: 'iris_settings', label: 'IRIS Core Settings', icon: 'tune', page: 'settings', sublabel: 'Launcher Theme, Layout & Keys' },
   { id: 'iris_widgets', label: 'Screen Time & Widgets HUD', icon: 'space_dashboard', page: 'widgets', sublabel: 'Telemetry, Screen Time & Media' },
   { id: 'iris_assistant', label: 'IRIS AI Voice & Chat', icon: 'neurology', page: 'assistant', sublabel: 'Neural Assistant Interface' },
-  { id: 'iris_tools', label: 'IRIS Cyber Security Tools', icon: 'shield_lock', page: 'iris_tools', sublabel: '12 Security & Network Utilities' },
+  { id: 'iris_tools', label: 'IRIS Cyber Security Tools', icon: 'shield_lock', page: 'iris_tools', sublabel: 'Security & Network Utilities' },
   { id: 'iris_vault', label: 'Private Encrypted Vault', icon: 'encrypted', page: 'private', sublabel: 'Protected Files & Apps' },
+  { id: 'iris_zero', label: 'Zero Screen Daily Briefing', icon: 'radar', page: 'zero_screen', sublabel: 'Daily Radar, Tasks & Unread Digest' },
+  { id: 'iris_backup', label: 'Backup & Restore (Encrypted)', icon: 'backup', page: 'settings', sublabel: 'Export & Import AES-256-GCM Config' },
+  { id: 'iris_copilot_cfg', label: 'Floating Copilot Settings', icon: 'picture_in_picture', page: 'settings', sublabel: 'Keyboard Bar, Tone & Replies' },
+  { id: 'iris_apikeys', label: 'AI API Keys & Models', icon: 'key', page: 'settings', sublabel: 'Gemini, Groq, NVIDIA & Ollama' },
+  { id: 'iris_memory', label: 'AI Memory Vault Manager', icon: 'bookmark', page: 'settings', sublabel: 'View, Add & Clear Saved Facts' },
+  { id: 'iris_crashlogs', label: 'Crash & Debug Logs', icon: 'bug_report', page: 'settings', sublabel: 'Export or Clear Error Logs' },
+  { id: 'iris_powersave', label: 'Power Save & Performance', icon: 'battery_saver', page: 'settings', sublabel: 'HIGH, MEDIUM, LOW & AUTO Tiers' },
+  { id: 'iris_perm_auditor', label: 'App Permission Auditor', icon: 'admin_panel_settings', page: 'iris_tools', sublabel: 'Real PackageManager Risk Audit' },
+  { id: 'iris_wifi_insp', label: 'Wi-Fi & Gateway Inspector', icon: 'wifi_find', page: 'iris_tools', sublabel: 'Live Signal, DNS & Port Telemetry' },
+  { id: 'iris_dns_prober', label: 'DNS Prober & Network Tools', icon: 'dns', page: 'iris_tools', sublabel: 'Query Latency & Resolution' },
+  { id: 'iris_qr_studio', label: 'QR Secret Studio', icon: 'qr_code_2', page: 'iris_tools', sublabel: 'Generate & Inspect QR Payloads' },
 ]
 
 const SYSTEM_QUICK_SHORTCUTS = [
@@ -254,9 +266,24 @@ export function useSearchViewModel({ installedApps = [], onLaunchApp, onNavigate
         score: Math.max(fuzzyMatch(q, n.label), fuzzyMatch(q, n.sublabel) * 0.8),
         action: () => onNavigateRef.current?.(n.page),
       }))
-    return [...sysMatches, ...irisMatches]
+    const memoryMatches = (q.trim().length >= 2 ? getLongTermMemories() : [])
+      .filter(f => typeof f === 'string' && f.trim())
+      .map((fact, idx) => ({ fact, idx, score: fuzzyMatch(q, fact) * 0.65 }))
+      .filter(m => m.score > 0)
       .sort((a, b) => b.score - a.score)
-      .slice(0, 4)
+      .slice(0, 3)
+      .map(m => ({
+        id: `memory_${m.idx}`,
+        type: 'setting',
+        label: m.fact.length > 48 ? `${m.fact.slice(0, 48)}…` : m.fact,
+        sublabel: 'Saved AI Memory Vault Fact',
+        icon: 'bookmark',
+        score: m.score,
+        action: () => onNavigateRef.current?.('settings'),
+      }))
+    return [...sysMatches, ...irisMatches, ...memoryMatches]
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6)
   }, [])
 
   const searchShortcuts = useCallback((q, forceAll = false) => {

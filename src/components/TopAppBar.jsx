@@ -190,9 +190,11 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
   }, [isAppActive])
 
   useEffect(() => {
+    let cancelled = false
     const batListeners = []
     if (navigator.getBattery) {
       navigator.getBattery().then(bat => {
+        if (cancelled) return
         const updateBat = () => {
           setBattery({
             level: Math.round(bat.level * 100),
@@ -204,7 +206,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
         bat.addEventListener('chargingchange', updateBat)
         batListeners.push({ target: bat, type: 'levelchange', fn: updateBat })
         batListeners.push({ target: bat, type: 'chargingchange', fn: updateBat })
-      })
+      }).catch(() => {})
     }
 
     const updateNetwork = () => {
@@ -222,6 +224,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
     }
 
     return () => {
+      cancelled = true
       batListeners.forEach(({ target, type, fn }) => target.removeEventListener(type, fn))
       window.removeEventListener('online', updateNetwork)
       window.removeEventListener('offline', updateNetwork)

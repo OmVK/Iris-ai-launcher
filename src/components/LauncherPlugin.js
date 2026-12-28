@@ -1623,19 +1623,47 @@ export async function setSoftInputMode(mode = 'adjustNothing') {
 export function subscribeToVoiceAssistTrigger(callback) {
   if (!isNative || !NativeLauncher?.addListener) return () => {}
   let handle = null
+  let disposed = false
   try {
     const res = NativeLauncher.addListener('onVoiceAssistTriggered', (data) => {
-      if (typeof callback === 'function') callback(data)
+      if (!disposed && typeof callback === 'function') callback(data)
     })
     if (res && typeof res.then === 'function') {
-      res.then((h) => { handle = h }).catch(() => {})
+      res.then((h) => {
+        if (disposed) {
+          try { h?.remove?.() } catch {}
+        } else {
+          handle = h
+        }
+      }).catch(() => {})
     } else {
       handle = res
     }
   } catch {}
   return () => {
+    disposed = true
     try {
       if (handle && typeof handle.remove === 'function') handle.remove()
     } catch {}
+  }
+}
+
+export async function getAppsPermissionsAudit(packages = []) {
+  if (!isNative || !NativeLauncher?.getAppsPermissionsAudit) return { permissions: {}, auditedCount: 0, supported: false }
+  try {
+    const res = await NativeLauncher.getAppsPermissionsAudit({ packages })
+    return { ...(res || {}), supported: true }
+  } catch {
+    return { permissions: {}, auditedCount: 0, supported: false }
+  }
+}
+
+export async function getWifiDiagnostics() {
+  if (!isNative || !NativeLauncher?.getWifiDiagnostics) return { supported: false }
+  try {
+    const res = await NativeLauncher.getWifiDiagnostics()
+    return { ...(res || {}), supported: true }
+  } catch (e) {
+    return { supported: false, error: e?.message || 'Unavailable' }
   }
 }

@@ -8,7 +8,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.IBinder;
-import android.os.PowerManager;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
@@ -74,6 +73,10 @@ public class IrisKeepAliveService extends Service {
     }
 
     private void scheduleRestart() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            Log.d(TAG, "Skipping background FGS restart on API 34+");
+            return;
+        }
         try {
             Intent restartIntent = new Intent(getApplicationContext(), IrisKeepAliveService.class);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

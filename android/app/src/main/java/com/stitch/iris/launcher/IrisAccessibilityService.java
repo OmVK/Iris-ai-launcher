@@ -225,8 +225,18 @@ public class IrisAccessibilityService extends AccessibilityService {
         if (node.isScrollable()) return node;
         int count = node.getChildCount();
         for (int i = 0; i < count; i++) {
-            AccessibilityNodeInfo found = findScrollableNode(node.getChild(i));
-            if (found != null) return found;
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            AccessibilityNodeInfo found = findScrollableNode(child);
+            if (found != null) {
+                if (found != child && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    try { child.recycle(); } catch (Exception ignored) {}
+                }
+                return found;
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                try { child.recycle(); } catch (Exception ignored) {}
+            }
         }
         return null;
     }

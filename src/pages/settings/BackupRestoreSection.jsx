@@ -1,52 +1,94 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import SettingsSection from './SettingsSection'
-import { exportBackup, importBackup, resetToDefaults } from '../../utils/BackupManager'
+import { exportBackup, exportEncryptedBackup, importBackup, resetToDefaults } from '../../utils/BackupManager'
 
 export default function BackupRestoreSection({ expandedSections, toggleSection, onReset: _onReset }) {
   const [status, setStatus] = useState(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetCountdown, setResetCountdown] = useState(0)
+  const [encryptExport, setEncryptExport] = useState(false)
+  const [exportPassword, setExportPassword] = useState('')
+  const [pendingEncryptedText, setPendingEncryptedText] = useState(null)
+  const [importPassword, setImportPassword] = useState('')
   const fileInputRef = useRef(null)
+  const statusTimerRef = useRef(null)
+
+  const showTransientStatus = useCallback((msg, ms = 5000) => {
+    if (statusTimerRef.current) clearTimeout(statusTimerRef.current)
+    setStatus(msg)
+    if (ms > 0) {
+      statusTimerRef.current = setTimeout(() => {
+        statusTimerRef.current = null
+        setStatus(null)
+      }, ms)
+    }
+  }, [])
+
+  useEffect(() => () => {
+    if (statusTimerRef.current) clearTimeout(statusTimerRef.current)
+  }, [])
 
   const handleExport = useCallback(async () => {
-    setStatus('EXPORTING...')
+    if (encryptExport && exportPassword.length < 6) {
+      showTransientStatus('ENCRYPTED EXPORT REQUIRES A 6+ CHARACTER PASSWORD', 4000)
+      return
+    }
+    showTransientStatus(encryptExport ? 'ENCRYPTING & EXPORTING...' : 'EXPORTING...', 0)
     try {
-      const result = await exportBackup()
+      const result = encryptExport
+        ? await exportEncryptedBackup(exportPassword)
+        : await exportBackup()
       if (result.success) {
-        setStatus(`EXPORTED: ${result.path} (${(result.size / 1024).toFixed(1)}KB)`)
+        showTransientStatus(`EXPORTED${result.encrypted ? ' (ENCRYPTED)' : ''}: ${result.path} (${(result.size / 1024).toFixed(1)}KB)`)
+        if (encryptExport) setExportPassword('')
       } else {
-        setStatus(`EXPORT FAILED: ${result.error}`)
+        showTransientStatus(`EXPORT FAILED: ${result.error}`)
       }
     } catch (e) {
-      setStatus(`EXPORT FAILED: ${e.message}`)
+      showTransientStatus(`EXPORT FAILED: ${e.message}`)
     }
-    setTimeout(() => setStatus(null), 5000)
-  }, [])
+  }, [encryptExport, exportPassword, showTransientStatus])
 
   const handleImportClick = useCallback(() => {
     fileInputRef.current?.click()
   }, [])
 
+  const runImport = useCallback(async (text, password) => {
+    showTransientStatus(password ? 'DECRYPTING & IMPORTING...' : 'IMPORTING...', 0)
+    try {
+      const result = await importBackup(text, password ? { password } : undefined)
+      if (result.needsPassword) {
+        setPendingEncryptedText(text)
+        setImportPassword('')
+        showTransientStatus('ENCRYPTED BACKUP DETECTED — ENTER PASSWORD TO DECRYPT', 0)
+        return
+      }
+      if (result.success) {
+        setPendingEncryptedText(null)
+        setImportPassword('')
+        showTransientStatus('IMPORT COMPLETE — RESTARTING...', 0)
+        setTimeout(() => window.location.reload(), 1500)
+      } else {
+        showTransientStatus(`IMPORT FAILED: ${result.error}`)
+      }
+    } catch (err) {
+      showTransientStatus(`IMPORT FAILED: ${err.message}`)
+    }
+  }, [showTransientStatus])
+
   const handleFileChange = useCallback(async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setStatus('IMPORTING...')
+    setPendingEncryptedText(null)
+    setImportPassword('')
     try {
       const text = await file.text()
-      const result = await importBackup(text)
-      if (result.success) {
-        setStatus('IMPORT COMPLETE — RESTARTING...')
-        setTimeout(() => window.location.reload(), 1500)
-      } else {
-        setStatus(`IMPORT FAILED: ${result.error}`)
-        setTimeout(() => setStatus(null), 5000)
-      }
+      await runImport(text)
     } catch (err) {
-      setStatus(`IMPORT FAILED: ${err.message}`)
-      setTimeout(() => setStatus(null), 5000)
+      showTransientStatus(`IMPORT FAILED: ${err.message}`)
     }
     e.target.value = ''
-  }, [])
+  }, [runImport, showTransientStatus])
 
   const handleReset = useCallback(async () => {
     if (!confirmReset) {
@@ -81,31 +123,88 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
   return (
     <SettingsSection title="BACKUP & RESTORE" icon="backup" sectionKey="backupRestore" expandedSections={expandedSections} toggleSection={toggleSection}>
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs text-white/70 font-mono-data">EXPORT CONFIG</p>
-            <p className="text-[10px] text-white/30 font-mono-data">Save all settings, positions, and preferences</p>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-white/70 font-mono-data">EXPORT CONFIG</p>
+              <p className="text-[10px] text-white/30 font-mono-data">Save all settings, positions, and preferences</p>
+            </div>
+            <button type="button" onClick={handleExport} className="px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[10px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)]">
+              {encryptExport ? 'ENCRYPT & EXPORT' : 'EXPORT'}
+            </button>
           </div>
-          <button onClick={handleExport} className="px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[10px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)]">
-            EXPORT
-          </button>
+          <label className="flex items-center gap-2 text-[10px] text-white/50 font-mono-data cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={encryptExport}
+              onChange={(e) => {
+                setEncryptExport(e.target.checked)
+                if (!e.target.checked) setExportPassword('')
+              }}
+              className="accent-[var(--primary-color)]"
+            />
+            <span>Encrypt backup with password (AES-256-GCM)</span>
+          </label>
+          {encryptExport && (
+            <input
+              type="password"
+              value={exportPassword}
+              onChange={(e) => setExportPassword(e.target.value)}
+              placeholder="Password (min 6 characters)"
+              aria-label="Backup encryption password"
+              className="w-full px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white font-mono-data placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
+            />
+          )}
         </div>
 
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs text-white/70 font-mono-data">IMPORT CONFIG</p>
-            <p className="text-[10px] text-white/30 font-mono-data">Restore from a backup file</p>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs text-white/70 font-mono-data">IMPORT CONFIG</p>
+              <p className="text-[10px] text-white/30 font-mono-data">Restore from a plain or encrypted backup file</p>
+            </div>
+            <button type="button" onClick={handleImportClick} className="px-3 py-1.5 rounded-lg bg-white/5 text-white/50 text-[10px] font-mono-data hover:bg-white/10">
+              IMPORT
+            </button>
+            <input
+              type="file"
+              ref={fileInputRef}
+              style={{ display: 'none' }}
+              accept=".json"
+              onChange={handleFileChange}
+            />
           </div>
-          <button onClick={handleImportClick} className="px-3 py-1.5 rounded-lg bg-white/5 text-white/50 text-[10px] font-mono-data hover:bg-white/10">
-            IMPORT
-          </button>
-          <input
-            type="file"
-            ref={fileInputRef}
-            style={{ display: 'none' }}
-            accept=".json"
-            onChange={handleFileChange}
-          />
+          {pendingEncryptedText && (
+            <div className="flex items-center gap-2">
+              <input
+                type="password"
+                value={importPassword}
+                onChange={(e) => setImportPassword(e.target.value)}
+                placeholder="Enter backup password"
+                aria-label="Backup decryption password"
+                className="flex-1 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white font-mono-data placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
+              />
+              <button
+                type="button"
+                onClick={() => runImport(pendingEncryptedText, importPassword)}
+                disabled={!importPassword}
+                className="px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[10px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)] disabled:opacity-40"
+              >
+                DECRYPT
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingEncryptedText(null)
+                  setImportPassword('')
+                  setStatus(null)
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-white/5 text-white/50 text-[10px] font-mono-data hover:bg-white/10"
+              >
+                CANCEL
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="h-px bg-white/5" />
@@ -116,6 +215,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
             <p className="text-[10px] text-white/30 font-mono-data">Erase all configuration and settings</p>
           </div>
           <button
+            type="button"
             onClick={handleReset}
             className={`px-3 py-1.5 rounded-lg text-[10px] font-mono-data transition-all ${confirmReset
               ? 'bg-red-500/20 text-red-400 animate-pulse'
@@ -127,7 +227,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
         </div>
 
         {status && (
-          <div className="text-[10px] text-white/40 font-mono-data p-2 rounded-lg bg-white/5 animate-in fade-in">
+          <div role="status" aria-live="polite" className="text-[10px] text-white/40 font-mono-data p-2 rounded-lg bg-white/5 animate-in fade-in">
             {status}
           </div>
         )}

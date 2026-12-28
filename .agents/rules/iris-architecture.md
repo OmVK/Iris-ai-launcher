@@ -3,7 +3,7 @@ trigger: model_decision
 description: "IRIS launcher architecture reference: stores, hooks, utils, components/pages, native Java services, AI/copilot pipeline, data flow, tests. Read when modifying cross-module behavior."
 ---
 
-# IRIS v6.9.1 Architecture Reference
+# IRIS v6.9.2 Architecture Reference
 
 ## Entry and routing
 - `src/main.jsx`: storage bridge (localStorage to Capacitor Preferences, quota handling, protected keys), idle setup.
@@ -30,7 +30,7 @@ description: "IRIS launcher architecture reference: stores, hooks, utils, compon
 
 ## Utils (`src/utils/`)
 - AI: `AIProviderManager.js`, `aiQueryBridge.js`, `modelResolver.js`, `irisToolAgent.js`, `aiAgentTools.js`, `memoryVault.js` (long-term facts + rolling history).
-- Offline: `OfflineCommandEngine.js` (regex + RiveScript rules), `offlineSideEffects.js`, `safeMath.js`.
+- Offline: `OfflineCommandEngine.js` (regex rules), `offlineSideEffects.js`, `safeMath.js`.
 - System: `PowerSaveManager.js` (4 tiers, poll intervals), `WallpaperManager.js`, `wallpaperBlobUrl.js`, `BackupManager.js`, `DataStore.js`.
 - Security: `secureStorage.js` (AES-GCM non-extractable IndexedDB key), `PermissionManager.js`.
 - Copilot/skills: `skillMacros.js`, `copilotTaskSync.js`, `unreadDigestUtils.js`, `notificationColor.js`.

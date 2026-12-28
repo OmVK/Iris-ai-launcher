@@ -1,3 +1,3 @@
 export const BUILTIN_APPS = []
 
-export const APP_VERSION = '6.9.1'
+export const APP_VERSION = '6.9.2'

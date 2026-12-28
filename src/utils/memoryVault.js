@@ -13,7 +13,7 @@ export function getLongTermMemories() {
     const raw = localStorage.getItem(MEMORY_FACTS_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.filter(Boolean) : []
+    return Array.isArray(parsed) ? parsed.filter(f => typeof f === 'string' && f.trim()) : []
   } catch {
     return []
   }
@@ -44,7 +44,28 @@ export function saveLongTermMemoryFacts(facts = [], skipNativeSync = false) {
 }
 
 export function saveLongTermMemoryFact(fact) {
-  saveLongTermMemoryFacts([fact], false)
+  return saveLongTermMemoryFacts([fact], false)
+}
+
+export function deleteLongTermMemoryFact(index) {
+  try {
+    const current = getLongTermMemories()
+    if (index < 0 || index >= current.length) return current
+    const next = current.filter((_, i) => i !== index)
+    localStorage.setItem(MEMORY_FACTS_KEY, JSON.stringify(next))
+    syncMemoryToNative(next, null)
+    return next
+  } catch {
+    return getLongTermMemories()
+  }
+}
+
+export function clearLongTermMemories() {
+  try {
+    localStorage.setItem(MEMORY_FACTS_KEY, JSON.stringify([]))
+    syncMemoryToNative([], null)
+  } catch {}
+  return []
 }
 
 export function extractAndStoreMemoriesFromTurn(userText, aiResponse = '', skipNativeSync = false) {

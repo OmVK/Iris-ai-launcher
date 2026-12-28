@@ -153,7 +153,9 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
           if (task.id === id) {
             if (action === 'MARK_DONE') return { ...task, done: true, alarmTriggered: true }
             if (action === 'SNOOZE_15') {
-              const ct = new Date(task.time).getTime()
+              const rawIso = task.rawTime || (typeof task.time === 'string' ? task.time.replace(' @ ', 'T') : '')
+              const parsedMs = rawIso ? new Date(rawIso).getTime() : NaN
+              const ct = Number.isNaN(parsedMs) ? Date.now() : parsedMs
               const nt = new Date(ct + 15 * 60000)
               const localIso = new Date(nt.getTime() - (nt.getTimezoneOffset() * 60000)).toISOString().slice(0, 16)
               return { ...task, done: false, alarmTriggered: false, time: localIso }

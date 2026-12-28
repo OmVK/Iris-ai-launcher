@@ -143,6 +143,16 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
             {checkingUpdate ? 'CHECKING...' : 'CHECK FOR UPDATES'}
           </button>
 
+          {onTriggerFeatureTour && (
+            <button
+              type="button"
+              onClick={onTriggerFeatureTour}
+              className="w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/75 text-[10px] font-bold tracking-wider uppercase transition-all"
+            >
+              REPLAY FEATURE TOUR
+            </button>
+          )}
+
           {updateStatus && (
             <p className="text-[9.5px] text-white/75 leading-snug">{updateStatus}</p>
           )}

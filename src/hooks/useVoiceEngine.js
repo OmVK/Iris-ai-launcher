@@ -72,6 +72,7 @@ export default function useVoiceEngine() {
   const { isAppActive, setActivePage } = useAppStore()
 
   const lastTtsTextRef = useRef('')
+  const ttsRequestIdRef = useRef(0)
   const isListeningRef = useRef(false)
   const isLiveVoiceRef = useRef(false)
   const isSpeakingRef = useRef(false)
@@ -112,7 +113,7 @@ export default function useVoiceEngine() {
       }
     })
     return () => {
-      if (typeof partialListener?.then === 'function') partialListener.then(l => l.remove())
+      if (typeof partialListener?.then === 'function') partialListener.then(l => l.remove()).catch(() => {})
       else partialListener?.remove?.()
     }
   }, [setActiveUserTranscript, setTextPrompt])
@@ -245,6 +246,7 @@ export default function useVoiceEngine() {
   }, [setIsSpeaking])
 
   const stopSpeaking = useCallback((abortGeneration = true) => {
+    ttsRequestIdRef.current += 1
     lastTtsTextRef.current = ''
     window.speechSynthesis?.cancel()
     stopCartesiaAudio()
@@ -275,6 +277,7 @@ export default function useVoiceEngine() {
     if (text === lastTtsTextRef.current && isSpeakingRef.current) return
 
     stopSpeaking(false)
+    const requestId = ttsRequestIdRef.current
     lastTtsTextRef.current = text
     isSpeakingRef.current = true
     setIsSpeaking(true)
@@ -285,16 +288,19 @@ export default function useVoiceEngine() {
 
     const { voiceEngineProvider: currentProvider, cartesiaKey: storeKey } = useAIStore.getState()
     const activeKey = storeKey || await getCartesiaKey()
+    if (ttsRequestIdRef.current !== requestId || !mountedRef.current) return
 
     // 1. PROVIDER: CARTESIA
     if (currentProvider === 'CARTESIA' && activeKey) {
       try {
         const ok = await speakCartesia(text, voiceTimbre, activeKey)
+        if (ttsRequestIdRef.current !== requestId || !mountedRef.current) return
         if (ok) {
           finishSpeaking()
           return
         }
       } catch (e) {
+        if (ttsRequestIdRef.current !== requestId || !mountedRef.current) return
         console.warn("[IRIS Cartesia Exception]", e)
       }
     }
@@ -302,6 +308,7 @@ export default function useVoiceEngine() {
     // 2. PROVIDER: PIPER
     if (currentProvider === 'PIPER') {
       const piperSuccess = await speakPiper(text, voiceTimbre)
+      if (ttsRequestIdRef.current !== requestId || !mountedRef.current) return
       if (piperSuccess) {
         finishSpeaking()
         return
@@ -317,9 +324,11 @@ export default function useVoiceEngine() {
       try {
         if (setVoiceSettingsNative) setVoiceSettingsNative(voicePitch, voiceRate, voiceTimbre)
         await speakTextNative(text)
+        if (ttsRequestIdRef.current !== requestId || !mountedRef.current) return
         finishSpeaking()
         return
       } catch (e) {
+        if (ttsRequestIdRef.current !== requestId || !mountedRef.current) return
         console.warn('[IRIS] Native TTS speak failed, falling back to Web Speech:', e)
       }
     }
@@ -441,7 +450,7 @@ export default function useVoiceEngine() {
     return () => {
       window.removeEventListener('iris-activate-assistant', onCustomActivate)
       if (handle && typeof handle.remove === 'function') handle.remove()
-      else if (handle && typeof handle.then === 'function') handle.then(h => h?.remove?.())
+      else if (handle && typeof handle.then === 'function') handle.then(h => h?.remove?.()).catch(() => {})
     }
   }, [activateAssistant, setActivePage])
 
@@ -608,7 +617,7 @@ export default function useVoiceEngine() {
       isWakeLoopRunningRef.current = false
       if (partialDebounceTimer) clearTimeout(partialDebounceTimer)
       if (activateTimer) clearTimeout(activateTimer)
-      if (typeof wakePartialListener?.then === 'function') wakePartialListener.then(l => l.remove())
+      if (typeof wakePartialListener?.then === 'function') wakePartialListener.then(l => l.remove()).catch(() => {})
       else wakePartialListener?.remove?.()
       if (!isListeningRef.current && !isLiveVoiceRef.current && !window.__iris_offline_assistant_active) {
         NativeLauncher.stopOfflineSpeech().catch(() => {})
@@ -643,7 +652,11 @@ export default function useVoiceEngine() {
     setLlmBackend(liveSetupEngine)
     if (liveSetupEngine === 'GEMINI') await SecureStorage.setItem('gemini_api_key', liveSetupKey.trim())
     else if (liveSetupEngine === 'GROQ') await SecureStorage.setItem('groq_api_key', liveSetupKey.trim())
-    else if (liveSetupEngine === 'NVIDIA') await SecureStorage.setItem('nvidia_api_key', liveSetupKey.trim())
+    else if (liveSetupEngine === 'NVIDIA') {
+      const trimmed = liveSetupKey.trim()
+      await SecureStorage.setItem('nvidia_api_key', trimmed)
+      localStorage.setItem('iris_has_nvidia_key', trimmed ? 'true' : 'false')
+    }
     if (liveSetupEngine === 'GEMINI') useAIStore.getState().setGeminiKey(liveSetupKey.trim())
     else if (liveSetupEngine === 'GROQ') useAIStore.getState().setGroqKey(liveSetupKey.trim())
     setShowLiveConfigModal(false)

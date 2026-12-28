@@ -64,12 +64,15 @@ export default function TaskAlarmOverlay({ setActivePage }) {
   }
 
   useEffect(() => {
+    let speakTimer = null
     const handleTrigger = (e) => {
       const task = e.detail
       setActiveTask(task)
       
       playAlertTone()
-      setTimeout(() => {
+      if (speakTimer) clearTimeout(speakTimer)
+      speakTimer = setTimeout(() => {
+        speakTimer = null
         speakTextNative(`Reminder for task: ${task.text}`)
       }, 600)
 
@@ -82,6 +85,7 @@ export default function TaskAlarmOverlay({ setActivePage }) {
     window.addEventListener('TRIGGER_TASK_ALARM', handleTrigger)
     return () => {
       window.removeEventListener('TRIGGER_TASK_ALARM', handleTrigger)
+      if (speakTimer) clearTimeout(speakTimer)
       if (timeoutRef.current) clearTimeout(timeoutRef.current)
       if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
         audioCtxRef.current.close().catch(() => {})

@@ -13,6 +13,7 @@ import {
   checkAndRequestPermission,
   requestStorageAccess,
   requestDefaultLauncher,
+  getAssistantAndHomeRoleStatus,
   requestIgnoreBatteryOptimizations,
   openOemBatterySettings
 } from './LauncherPlugin'
@@ -157,7 +158,12 @@ export default function SetupWizard({ onComplete }) {
         try {
           await requestDefaultLauncher()
         } catch {}
-        setTimeout(() => setPermissionsGranted((p) => ({ ...p, defaultLauncher: true })), 1500)
+        setTimeout(async () => {
+          try {
+            const roleStatus = await getAssistantAndHomeRoleStatus()
+            setPermissionsGranted((p) => ({ ...p, defaultLauncher: Boolean(roleStatus?.isDefaultHome) }))
+          } catch {}
+        }, 1500)
       } else if (type === 'notifications') {
         try {
           await checkAndRequestPermission('POST_NOTIFICATIONS')

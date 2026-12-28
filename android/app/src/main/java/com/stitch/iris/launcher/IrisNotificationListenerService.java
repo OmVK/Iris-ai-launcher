@@ -383,11 +383,14 @@ public class IrisNotificationListenerService extends NotificationListenerService
         if (prefs == null) return;
         String safeJson = (jsonStr == null || jsonStr.isEmpty()) ? "[]" : jsonStr;
         String enc = "[]".equals(safeJson) ? "[]" : IrisKeystorePlugin.encryptNative(safeJson);
-        String toStore = (enc != null && !enc.isEmpty()) ? enc : safeJson;
+        if (!"[]".equals(safeJson) && (enc == null || enc.isEmpty())) {
+            Log.w(TAG, "Skipping notification archive write: keystore encryption unavailable");
+            return;
+        }
         if (syncCommit) {
-            prefs.edit().putString(KEY_NOTIFICATION_ARCHIVE, toStore).commit();
+            prefs.edit().putString(KEY_NOTIFICATION_ARCHIVE, enc).commit();
         } else {
-            prefs.edit().putString(KEY_NOTIFICATION_ARCHIVE, toStore).apply();
+            prefs.edit().putString(KEY_NOTIFICATION_ARCHIVE, enc).apply();
         }
     }
 

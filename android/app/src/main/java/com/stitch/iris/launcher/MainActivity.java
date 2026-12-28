@@ -46,7 +46,8 @@ public class MainActivity extends BridgeActivity {
         if (bridge != null && bridge.getWebView() != null) {
             android.webkit.WebView webView = bridge.getWebView();
             try {
-                android.webkit.WebView.setWebContentsDebuggingEnabled(LauncherPlugin.isDeveloperDebugActive());
+                boolean isDebuggable = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+                android.webkit.WebView.setWebContentsDebuggingEnabled(isDebuggable && LauncherPlugin.isDeveloperDebugActive());
             } catch (Exception ignored) {}
             webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -76,7 +77,6 @@ public class MainActivity extends BridgeActivity {
                                 String mime = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? "image/webp" : "image/png";
                                 java.util.Map<String, String> headers = new java.util.HashMap<>();
                                 headers.put("Cache-Control", "public, max-age=604800, immutable");
-                                headers.put("Access-Control-Allow-Origin", "*");
                                 return new android.webkit.WebResourceResponse(
                                     mime,
                                     null,
@@ -91,7 +91,6 @@ public class MainActivity extends BridgeActivity {
                             if (wpBytes != null && wpBytes.length > 0) {
                                 java.util.Map<String, String> headers = new java.util.HashMap<>();
                                 headers.put("Cache-Control", "public, max-age=3600");
-                                headers.put("Access-Control-Allow-Origin", "*");
                                 return new android.webkit.WebResourceResponse(
                                     "image/jpeg",
                                     null,
@@ -215,7 +214,6 @@ public class MainActivity extends BridgeActivity {
         super.onTrimMemory(level);
         if (level >= TRIM_MEMORY_UI_HIDDEN) {
             LauncherPlugin.trimMemoryCaches();
-            restartKeepAliveService();
             if (bridge != null && bridge.getWebView() != null) {
                 runOnUiThread(() -> {
                     try {
@@ -232,7 +230,6 @@ public class MainActivity extends BridgeActivity {
     public void onLowMemory() {
         super.onLowMemory();
         LauncherPlugin.trimMemoryCaches();
-        restartKeepAliveService();
     }
 
     private void restartKeepAliveService() {
