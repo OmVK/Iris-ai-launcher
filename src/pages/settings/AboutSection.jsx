@@ -1,3 +1,4 @@
+/* global __IRIS_BUILD_TIME__ */
 import { useState, useEffect, useRef, useCallback } from 'react'
 import SettingsSection from './SettingsSection'
 import {
@@ -70,12 +71,15 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
         })
         if (res.ok) json = await res.json()
       }
-      const parsed = parseGithubRelease(json, APP_VERSION)
+      const buildTime = typeof __IRIS_BUILD_TIME__ !== 'undefined' ? __IRIS_BUILD_TIME__ : ''
+      const parsed = parseGithubRelease(json, APP_VERSION, buildTime)
       if (!parsed) {
         setUpdateStatus('Unable to check updates right now.')
       } else if (parsed.hasUpdate) {
         setUpdateInfo(parsed)
-        setUpdateStatus(`Update available: v${parsed.latestVersion}`)
+        setUpdateStatus(parsed.isPatch
+          ? `Patch update available for v${parsed.latestVersion}`
+          : `Update available: v${parsed.latestVersion}`)
       } else {
         setUpdateStatus(`You are up to date (v${APP_VERSION})`)
       }
@@ -183,7 +187,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
                 disabled={downloadProgress !== null}
                 className="w-full py-1.5 px-3 rounded-lg bg-primary-fixed text-black text-[10px] font-bold uppercase tracking-wider hover:bg-primary-fixed/90 transition-all disabled:opacity-50"
               >
-                {downloadProgress !== null ? `DOWNLOADING ${downloadProgress}%` : 'DOWNLOAD & INSTALL APK'}
+                {downloadProgress !== null ? `DOWNLOADING ${downloadProgress}%` : (updateInfo.isPatch ? 'DOWNLOAD & INSTALL PATCH' : 'DOWNLOAD & INSTALL APK')}
               </button>
             </div>
           )}

@@ -35,4 +35,27 @@ test('parseGithubRelease extracts APK asset, size, and update availability', () 
 
   const same = parseGithubRelease(release, '6.10.0')
   assert.equal(same.hasUpdate, false)
+  assert.equal(same.isPatch, false)
+})
+
+test('parseGithubRelease detects same-version patch update via asset updated_at', () => {
+  const release = {
+    tag_name: 'v6.9.3',
+    assets: [
+      {
+        name: 'iris-v6.9.3.apk',
+        browser_download_url: 'https://github.com/OmVK/Iris-ai-launcher/releases/download/v6.9.3/iris-v6.9.3.apk',
+        size: 17 * 1024 * 1024,
+        updated_at: '2026-12-29T02:40:00Z'
+      }
+    ]
+  }
+
+  const patch = parseGithubRelease(release, '6.9.3', '2026-12-29T02:00:00Z')
+  assert.equal(patch.hasUpdate, true)
+  assert.equal(patch.isPatch, true)
+
+  const fresh = parseGithubRelease(release, '6.9.3', '2026-12-29T02:39:00Z')
+  assert.equal(fresh.hasUpdate, false)
+  assert.equal(fresh.isPatch, false)
 })

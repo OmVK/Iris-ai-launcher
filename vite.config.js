@@ -9,7 +9,8 @@ export default defineConfig(({ mode }) => ({
     'process.platform': JSON.stringify('browser'),
     'process.version': JSON.stringify(''),
     'process.browser': true,
-    'global': 'globalThis'
+    'global': 'globalThis',
+    '__IRIS_BUILD_TIME__': JSON.stringify(new Date().toISOString())
   },
   build: {
     sourcemap: false,

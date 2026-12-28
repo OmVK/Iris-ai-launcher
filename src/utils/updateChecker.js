@@ -22,7 +22,9 @@ export function compareSemver(a, b) {
   return 0
 }
 
-export function parseGithubRelease(release, currentVersion) {
+const PATCH_GRACE_MS = 2 * 60 * 1000
+
+export function parseGithubRelease(release, currentVersion, buildTimeIso = '') {
   if (!release || typeof release !== 'object') return null
   const tag = String(release.tag_name || '').trim()
   const latestVersion = tag.replace(/^v/i, '')
@@ -37,10 +39,17 @@ export function parseGithubRelease(release, currentVersion) {
 
   const sizeBytes = Number(apkAsset?.size || 0)
   const apkSizeMb = sizeBytes > 0 ? `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB` : ''
+  const cmp = compareSemver(latestVersion, currentVersion)
+  const assetUpdatedAt = String(apkAsset?.updated_at || '')
+  const assetMs = assetUpdatedAt ? Date.parse(assetUpdatedAt) : NaN
+  const buildMs = buildTimeIso ? Date.parse(buildTimeIso) : NaN
+  const isPatch = cmp === 0 && Number.isFinite(assetMs) && Number.isFinite(buildMs) && (assetMs - buildMs > PATCH_GRACE_MS)
 
   return {
     latestVersion,
-    hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
+    hasUpdate: cmp > 0 || isPatch,
+    isPatch,
+    assetUpdatedAt,
     apkUrl: apkAsset?.browser_download_url || '',
     apkName: apkAsset?.name || '',
     apkSizeMb,
