@@ -402,7 +402,10 @@ export default function Drawer({
   }, [setInstalledApps, setToastText])
 
   return (
-    <div ref={drawerRootRef} data-no-arc className="relative flex-1 flex flex-col h-[100lvh] min-h-0 overflow-hidden bg-transparent select-none">
+    <div ref={drawerRootRef} data-no-arc className="relative flex-1 flex flex-col h-[100lvh] min-h-0 overflow-hidden bg-[#020617]/75 rounded-t-[28px] border-t border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] select-none">
+      <div className="shrink-0 flex justify-center pt-3 pb-1 pointer-events-none">
+        <div className="w-10 h-1 rounded-full bg-white/25" />
+      </div>
       {toastText && (
         <div role="status" aria-live="polite" className="fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 pointer-events-none">
           <div className="glass-surface border border-primary-fixed-dim/40 px-5 py-2.5 rounded-lg flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(var(--primary-rgb),0.4)] animate-in zoom-in-95 duration-200 bg-[#020617]/95">
@@ -412,10 +415,10 @@ export default function Drawer({
         </div>
       )}
 
-      <div className="shrink-0 pt-12 pb-3 px-margin z-40">
-        <div className="max-w-xl mx-auto space-y-4">
+      <div className="shrink-0 pt-3 pb-3 px-margin z-40">
+        <div className="max-w-xl mx-auto space-y-3">
           {showDrawerSearch && (
-            <div className="glass-chip glass-border rounded-xl px-4 py-2.5 flex items-center gap-3 shadow-[0_0_15px_rgba(var(--primary-rgb),0.15)]">
+            <div className="glass-surface rounded-full px-4 py-2.5 flex items-center gap-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_8px_24px_rgba(0,0,0,0.28)]">
               <span className="material-symbols-outlined text-primary-fixed-dim">search</span>
               <input
                 value={searchQuery}
@@ -447,15 +450,15 @@ export default function Drawer({
             </div>
           )}
 
-          <div data-category-bar className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-[8px] font-label-caps tracking-wider">
+          <div data-category-bar className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-[10px] font-label-caps tracking-wider">
             {['ALL', 'COMMUNICATION', 'MEDIA', 'GAMES', 'SYSTEM', 'PRODUCTIVITY', 'FINANCE', 'SHOPPING', 'TRAVEL', 'HEALTH', 'OTHER'].map(cat => (
               <button
                 key={cat}
                 onClick={() => setActiveCategory(cat)}
-                className={`px-2 py-0.5 rounded-full border transition-all shrink-0 ${
+                className={`px-3 py-1 rounded-full border transition-colors shrink-0 ${
                   activeCategory === cat
-                    ? 'bg-primary-fixed-dim/20 text-primary-fixed-dim border-primary-fixed-dim/50 shadow-[0_0_8px_rgba(var(--primary-rgb),0.2)] font-bold'
-                    : 'border-outline-variant/20 text-on-surface-variant/40 hover:text-white hover:border-white/20'
+                    ? 'bg-primary-fixed-dim/20 text-primary-fixed-dim border-primary-fixed-dim/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] font-bold'
+                    : 'border-white/10 text-on-surface-variant/70 hover:text-white hover:border-white/25'
                 }`}
               >
                 {cat}
@@ -464,7 +467,7 @@ export default function Drawer({
           </div>
 
 
-          <div className="flex gap-2 justify-center pt-1 flex-wrap items-center">
+          <div className="flex gap-2 justify-center pt-0.5 flex-wrap items-center">
             {[
               { id: 'GRID', label: 'Grid', icon: 'grid_view' },
               { id: 'MESH', label: 'Mesh', icon: 'hub' },
@@ -474,14 +477,14 @@ export default function Drawer({
               <button
                 key={layout.id}
                 onClick={() => setDrawerLayout(layout.id)}
-                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg glass-chip border text-[8px] font-bold font-label-caps tracking-widest active:scale-95 transition-all ${
+                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full glass-chip border text-[10px] font-bold font-label-caps tracking-wider active:scale-95 transition-colors ${
                   drawerLayout === layout.id
-                    ? 'bg-primary-fixed-dim/20 text-primary-fixed-dim border-primary-fixed-dim/40 shadow-[0_0_8px_rgba(var(--primary-rgb),0.2)]'
-                    : 'border-outline-variant/30 text-on-surface-variant/50 hover:text-white hover:border-white/10'
+                    ? 'bg-primary-fixed-dim/20 text-primary-fixed-dim border-primary-fixed-dim/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+                    : 'border-white/10 text-on-surface-variant/70 hover:text-white hover:border-white/20'
                 }`}
                 title={layout.label}
               >
-                <span className="material-symbols-outlined text-[11px]">{layout.icon}</span>
+                <span className="material-symbols-outlined text-[13px]">{layout.icon}</span>
                 <span>{layout.label}</span>
               </button>
             ))}
@@ -490,7 +493,7 @@ export default function Drawer({
               value={sortBy}
               aria-label="Sort apps"
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-primary-fixed-dim/10 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[8px] font-bold tracking-widest rounded-lg px-2 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70 font-label-caps cursor-pointer"
+              className="bg-primary-fixed-dim/10 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[10px] font-bold tracking-wider rounded-full px-2.5 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70 font-label-caps cursor-pointer"
             >
               <option value="A-Z" className="bg-[#020617]">SORT: A-Z</option>
               <option value="Z-A" className="bg-[#020617]">SORT: Z-A</option>

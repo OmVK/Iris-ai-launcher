@@ -521,19 +521,19 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
                   className={`flex flex-col items-center justify-center py-1 w-14 rounded-lg transition-all duration-200 active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/80 ${
                     isActive
                       ? 'text-primary-fixed-dim scale-110'
-                      : 'text-on-surface-variant/50 hover:text-primary-fixed/80'
+                      : 'text-on-surface-variant/65 hover:text-primary-fixed/90'
                   }`}
                 >
                   <span
                     className="material-symbols-outlined text-2xl"
                     style={{ 
                       fontVariationSettings: (isActive && tab.filled) ? "'FILL' 1" : "'FILL' 0",
-                      textShadow: isActive ? '0 0 10px rgba(0, 242, 255, 0.4)' : 'none'
+                      textShadow: isActive ? '0 0 10px rgba(0, 219, 231, 0.45)' : 'none'
                     }}
                   >
                     {tab.icon}
                   </span>
-                  <span className={`font-label-caps text-[9px] mt-1 tracking-wider transition-all ${isActive ? 'text-primary-fixed-dim drop-shadow-[0_0_4px_rgba(0,242,255,0.8)] font-bold' : 'text-on-surface-variant/40'}`}>
+                  <span className={`font-label-caps text-[10px] mt-1 tracking-wider transition-colors ${isActive ? 'text-primary-fixed-dim font-bold' : 'text-on-surface-variant/65'}`}>
                     {showAppLabels ? tab.label : <div className="h-1.5 w-1.5 rounded-full bg-current opacity-30 mt-1" />}
                   </span>
                 </button>

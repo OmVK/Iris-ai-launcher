@@ -759,7 +759,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
       >
         {/* Search Header Bar */}
         <div className="flex flex-col gap-2">
-          <div className="bg-[#0a0e1a]/95 rounded-2xl p-2 flex items-center shadow-lg border border-primary-fixed/25">
+          <div className="bg-[#0F131C]/90 rounded-[28px] p-2 flex items-center shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_12px_36px_rgba(0,0,0,0.45)] border border-white/[0.14]">
             <span className="material-symbols-outlined text-primary-fixed px-3">search</span>
             <input
               ref={inputRef}
