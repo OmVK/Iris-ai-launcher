@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { motion } from 'motion/react'
 import FolderModal from '../components/FolderModal'
 import { useAppContextMenu } from '../hooks/useAppContextMenu'
 import AppContextMenu from '../components/AppContextMenu'
@@ -451,19 +452,30 @@ export default function Drawer({
           )}
 
           <div data-category-bar className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-[10px] font-label-caps tracking-wider">
-            {['ALL', 'COMMUNICATION', 'MEDIA', 'GAMES', 'SYSTEM', 'PRODUCTIVITY', 'FINANCE', 'SHOPPING', 'TRAVEL', 'HEALTH', 'OTHER'].map(cat => (
-              <button
-                key={cat}
-                onClick={() => setActiveCategory(cat)}
-                className={`px-3 py-1 rounded-full border transition-colors shrink-0 ${
-                  activeCategory === cat
-                    ? 'bg-primary-fixed-dim/20 text-primary-fixed-dim border-primary-fixed-dim/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] font-bold'
-                    : 'border-white/10 text-on-surface-variant/70 hover:text-white hover:border-white/25'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+            {['ALL', 'COMMUNICATION', 'MEDIA', 'GAMES', 'SYSTEM', 'PRODUCTIVITY', 'FINANCE', 'SHOPPING', 'TRAVEL', 'HEALTH', 'OTHER'].map(cat => {
+              const active = activeCategory === cat
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setActiveCategory(cat)}
+                  className={`relative px-3 py-1 rounded-full border transition-colors shrink-0 ${
+                    active
+                      ? 'text-primary-fixed-dim border-primary-fixed-dim/50 font-bold'
+                      : 'border-white/10 text-on-surface-variant/70 hover:text-white hover:border-white/25'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="drawer-active-cat"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-full bg-primary-fixed-dim/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] -z-10"
+                    />
+                  )}
+                  {cat}
+                </button>
+              )
+            })}
           </div>
 
 
@@ -473,21 +485,32 @@ export default function Drawer({
               { id: 'MESH', label: 'Mesh', icon: 'hub' },
               { id: 'LIST', label: 'List', icon: 'view_list' },
               { id: 'CATEGORIES', label: 'Folders', icon: 'folder_open' }
-            ].map(layout => (
-              <button
-                key={layout.id}
-                onClick={() => setDrawerLayout(layout.id)}
-                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full glass-chip border text-[10px] font-bold font-label-caps tracking-wider active:scale-95 transition-colors ${
-                  drawerLayout === layout.id
-                    ? 'bg-primary-fixed-dim/20 text-primary-fixed-dim border-primary-fixed-dim/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
-                    : 'border-white/10 text-on-surface-variant/70 hover:text-white hover:border-white/20'
-                }`}
-                title={layout.label}
-              >
-                <span className="material-symbols-outlined text-[13px]">{layout.icon}</span>
-                <span>{layout.label}</span>
-              </button>
-            ))}
+            ].map(layout => {
+              const active = drawerLayout === layout.id
+              return (
+                <button
+                  key={layout.id}
+                  type="button"
+                  onClick={() => setDrawerLayout(layout.id)}
+                  className={`relative flex items-center gap-1 px-2.5 py-1.5 rounded-full glass-chip border text-[10px] font-bold font-label-caps tracking-wider active:scale-95 transition-colors ${
+                    active
+                      ? 'text-primary-fixed-dim border-primary-fixed-dim/40'
+                      : 'border-white/10 text-on-surface-variant/70 hover:text-white hover:border-white/20'
+                  }`}
+                  title={layout.label}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="drawer-active-layout"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-full bg-primary-fixed-dim/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] -z-10"
+                    />
+                  )}
+                  <span className="material-symbols-outlined text-[13px]">{layout.icon}</span>
+                  <span>{layout.label}</span>
+                </button>
+              )
+            })}
 
             <select
               value={sortBy}

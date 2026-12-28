@@ -18,6 +18,11 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
     setFullscreen(fullscreenActive)
 
     if (isNative) {
+      import('@capacitor/status-bar').then(({ StatusBar, Style }) => {
+        StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {})
+        StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
+        StatusBar.setBackgroundColor({ color: '#00000000' }).catch(() => {})
+      }).catch(() => {})
       let backHandle, stateHandle
       let isMounted = true
       import('@capacitor/app').then(({ App: CapacitorApp }) => {
