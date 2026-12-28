@@ -174,7 +174,9 @@ export default function Assistant({
       }
     }
     check()
-    const interval = setInterval(check, 5 * 60 * 1000)
+    const interval = setInterval(() => {
+      if (!document.hidden) check()
+    }, 5 * 60 * 1000)
     return () => { mounted = false; clearInterval(interval) }
   }, [_effectiveAppActive])
 

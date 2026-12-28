@@ -1,0 +1,40 @@
+name: Bug Report
+description: Report a crash, visual glitch, or unexpected behavior in IRIS AI Launcher.
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: IRIS Version
+      placeholder: e.g. 6.9.1 (270)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android Version
+      placeholder: e.g. Pixel 8 / Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See error
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Crash Log (optional)
+      description: Paste output from the ErrorBoundary COPY LOG button or logcat. Never paste API keys.
+      render: text

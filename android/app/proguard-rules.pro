@@ -26,8 +26,7 @@
     @com.getcapacitor.annotation.PermissionCallback <methods>;
 }
 
-# AndroidX
--keep class androidx.** { *; }
+# AndroidX (rely on library consumer rules; keep biometric explicitly)
 -keep class androidx.biometric.** { *; }
 
 # Cordova/Capacitor plugins

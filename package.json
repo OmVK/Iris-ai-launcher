@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "postinstall": "patch-package",
-    "deploy:android": "npm run build && npx cap sync android && cd android && .\\gradlew.bat assembleRelease",
+    "deploy:android": "node scripts/deploy-android.mjs",
     "lint": "eslint src/ --ext .js,.jsx"
   },
   "dependencies": {
@@ -23,11 +23,9 @@
     "@capacitor/preferences": "^8.0.1",
     "@capgo/capacitor-native-biometric": "^8.4.5",
     "@mintplex-labs/piper-tts-web": "^1.0.5",
-    "convert-units": "^2.3.4",
     "jszip": "^3.10.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "rivescript": "^2.2.1",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

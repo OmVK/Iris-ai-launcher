@@ -6,6 +6,7 @@ import InteractiveWallpaper from './components/InteractiveWallpaper'
 import TaskAlarmOverlay from './components/TaskAlarmOverlay'
 import LiveVoiceFAB from './components/LiveVoiceFAB'
 import GracefulDegradation from './components/GracefulDegradation'
+import { ErrorBoundary } from './ErrorBoundary'
 import PowerSaveManager from './utils/PowerSaveManager'
 import WallpaperManager from './utils/WallpaperManager'
 import Home from './pages/Home'
@@ -455,9 +456,11 @@ export default function App() {
         <InteractiveWallpaper mode={activeLiveWallpaper} activePage={activePage} isAppActive={isAppActive} />
       )}
       {hasOpenedArcSearch && (
-        <Suspense fallback={null}>
-          <ArcSearch isOpen={showArcSearch} onClose={() => setShowArcSearch(false)} installedApps={installedApps} launchApp={handleLaunchApp} activePage={activePage} setActivePage={setActivePage} globalIconTheme={globalIconTheme} />
-        </Suspense>
+        <ErrorBoundary scope="ArcSearch" compact onReset={() => setShowArcSearch(false)}>
+          <Suspense fallback={null}>
+            <ArcSearch isOpen={showArcSearch} onClose={() => setShowArcSearch(false)} installedApps={installedApps} launchApp={handleLaunchApp} activePage={activePage} setActivePage={setActivePage} globalIconTheme={globalIconTheme} />
+          </Suspense>
+        </ErrorBoundary>
       )}
       <TaskAlarmOverlay setActivePage={setActivePage} />
       <TopAppBar title={activePage === 'home' ? 'IRIS-SYSTEM-OS' : `IRIS // ${activePage.toUpperCase()}`} activePage={activePage} use24HourClock={use24HourClock} isAppActive={isAppActive} powerSaveMode={powerSaveMode} onNavigate={setActivePage} />
@@ -491,9 +494,11 @@ export default function App() {
               '--page-transition-easing': pageTransitionEasing === 'SMOOTH' ? 'cubic-bezier(0.25, 1, 0.5, 1)' : pageTransitionEasing === 'CRISP' ? 'cubic-bezier(0, 0, 0.2, 1)' : pageTransitionEasing === 'SPRING' ? 'cubic-bezier(0.32, 1.28, 0.42, 1)' : 'cubic-bezier(0.25, 1, 0.5, 1)'
             }}
           >
-            <Suspense fallback={null}>
-              <Widgets isAppActive={isAppActive && activePage === 'widgets'} activePage={activePage} powerSaveMode={powerSaveMode} />
-            </Suspense>
+            <ErrorBoundary scope="Widgets" compact onReset={() => setActivePage('home')}>
+              <Suspense fallback={null}>
+                <Widgets isAppActive={isAppActive && activePage === 'widgets'} activePage={activePage} powerSaveMode={powerSaveMode} />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         )}
         {(warmPages.assistant || activePage === 'assistant') && (
@@ -505,31 +510,35 @@ export default function App() {
               '--page-transition-easing': pageTransitionEasing === 'SMOOTH' ? 'cubic-bezier(0.25, 1, 0.5, 1)' : pageTransitionEasing === 'CRISP' ? 'cubic-bezier(0, 0, 0.2, 1)' : pageTransitionEasing === 'SPRING' ? 'cubic-bezier(0.32, 1.28, 0.42, 1)' : 'cubic-bezier(0.25, 1, 0.5, 1)'
             }}
           >
-            <Suspense fallback={null}>
-              <Assistant
-                autoTriggerLive={false}
-                setAutoTriggerLive={() => {}}
-                onNavigate={setActivePage}
-                startVoiceInput={voiceEngine.startVoiceInput}
-                stopVoiceInput={voiceEngine.stopVoiceInput}
-                speakText={voiceEngine.speakText}
-                stopSpeaking={voiceEngine.stopSpeaking}
-                submitPrompt={aiBackend.submitPrompt}
-                stopGeneration={aiBackend.stopGeneration}
-                handleSaveLiveConfig={voiceEngine.handleSaveLiveConfig}
-                handleOpenLiveMode={voiceEngine.handleOpenLiveMode}
-                handleExitLiveModeOnly={voiceEngine.handleExitLiveModeOnly}
-                handleStopLiveModeCompletely={voiceEngine.handleStopLiveModeCompletely}
-                isAppActive={isAppActive && activePage === 'assistant'}
-              />
-            </Suspense>
+            <ErrorBoundary scope="Assistant" compact onReset={() => setActivePage('home')}>
+              <Suspense fallback={null}>
+                <Assistant
+                  autoTriggerLive={false}
+                  setAutoTriggerLive={() => {}}
+                  onNavigate={setActivePage}
+                  startVoiceInput={voiceEngine.startVoiceInput}
+                  stopVoiceInput={voiceEngine.stopVoiceInput}
+                  speakText={voiceEngine.speakText}
+                  stopSpeaking={voiceEngine.stopSpeaking}
+                  submitPrompt={aiBackend.submitPrompt}
+                  stopGeneration={aiBackend.stopGeneration}
+                  handleSaveLiveConfig={voiceEngine.handleSaveLiveConfig}
+                  handleOpenLiveMode={voiceEngine.handleOpenLiveMode}
+                  handleExitLiveModeOnly={voiceEngine.handleExitLiveModeOnly}
+                  handleStopLiveModeCompletely={voiceEngine.handleStopLiveModeCompletely}
+                  isAppActive={isAppActive && activePage === 'assistant'}
+                />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         )}
         {!isHomeOrDrawer && activePage !== 'widgets' && activePage !== 'assistant' && (
           <div key={activePage} className={`page-transition-container effect-${PowerSaveManager.shouldDisable('pageTransitions') ? 'none' : pageTransitionEffect.toLowerCase()}`} style={{ '--page-transition-duration': `${pageTransitionSpeed}ms`, '--page-transition-easing': pageTransitionEasing === 'SMOOTH' ? 'cubic-bezier(0.25, 1, 0.5, 1)' : pageTransitionEasing === 'CRISP' ? 'cubic-bezier(0, 0, 0.2, 1)' : pageTransitionEasing === 'SPRING' ? 'cubic-bezier(0.32, 1.28, 0.42, 1)' : 'cubic-bezier(0.25, 1, 0.5, 1)' }}>
-            <Suspense fallback={null}>
-              {renderSecondaryPage()}
-            </Suspense>
+            <ErrorBoundary scope={activePage} compact onReset={() => setActivePage('home')}>
+              <Suspense fallback={null}>
+                {renderSecondaryPage()}
+              </Suspense>
+            </ErrorBoundary>
           </div>
         )}
       </main>
@@ -555,17 +564,19 @@ export default function App() {
           isAppActive={isAppActive}
         />
       </div>
-      <Suspense fallback={null}>
-        {showVoiceOverlay && (
-          <IrisVoiceOverlay
-            isVisible={showVoiceOverlay}
-            onClose={() => setShowVoiceOverlay(false)}
-            appsList={installedApps}
-            isAppActive={isAppActive}
-            onNavigate={setActivePage}
-          />
-        )}
-      </Suspense>
+      <ErrorBoundary scope="VoiceOverlay" compact onReset={() => setShowVoiceOverlay(false)}>
+        <Suspense fallback={null}>
+          {showVoiceOverlay && (
+            <IrisVoiceOverlay
+              isVisible={showVoiceOverlay}
+              onClose={() => setShowVoiceOverlay(false)}
+              appsList={installedApps}
+              isAppActive={isAppActive}
+              onNavigate={setActivePage}
+            />
+          )}
+        </Suspense>
+      </ErrorBoundary>
       <BottomNavBar activePage={activePage} setActivePage={setActivePage} showAppLabels={showAppLabels} />
       <Suspense fallback={null}>
         {showChronoLock && <ChronoPinLock onUnlockSuccess={handleUnlockSuccess} onClose={() => setShowChronoLock(false)} source={chronoTarget} />}

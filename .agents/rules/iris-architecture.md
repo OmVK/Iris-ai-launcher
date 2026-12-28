@@ -3,7 +3,7 @@ trigger: model_decision
 description: "IRIS launcher architecture reference: stores, hooks, utils, components/pages, native Java services, AI/copilot pipeline, data flow, tests. Read when modifying cross-module behavior."
 ---
 
-# IRIS v6.9.0 Architecture Reference
+# IRIS v6.9.1 Architecture Reference
 
 ## Entry and routing
 - `src/main.jsx`: storage bridge (localStorage to Capacitor Preferences, quota handling, protected keys), idle setup.
@@ -47,7 +47,7 @@ description: "IRIS launcher architecture reference: stores, hooks, utils, compon
 - `IrisFloatingCopilot.java`: native floating copilot overlay, keyboard bar, reply/rewrite/compose prompts, tone/length filters, saved tasks, LLM direct calls (`callGeminiDirect`, `callGroqDirect`), profile-aware app launch.
 - `CopilotTextAnalyzer.java`: tone/length directives (`recommendedMaxTokens`, detailed mode >= 1400), OTP detection, reminder extraction.
 - `AppProfileKey.java`: encode/decode `package__u<serial>` profile keys.
-- Services: `IrisAccessibilityService` (window/screenshot events), `IrisNotificationListenerService` (PII-redacted notifications), `IrisKeepAliveService`, `IrisGenAIPlugin` (on-device GenAI), `SilentCameraHelper`/`SilentVideoHelper`/`SilentAudioHelper` (vault-gated capture), `IrisVoiceInteractionService`, `IrisVoiceSessionService`, `IrisRecognitionService`, `IrisAssistActivity`, `IrisKeystorePlugin`, `PermissionManager`, `PackageChangeReceiver`, `BootReceiver`, `LauncherTileService`.
+- Services: `IrisAccessibilityService` (window/screenshot events), `IrisNotificationListenerService` (PII-redacted notifications), `IrisKeepAliveService`, `IrisGenAIPlugin` (on-device GenAI), `IrisVoiceInteractionService`, `IrisVoiceSessionService`, `IrisRecognitionService`, `IrisAssistActivity`, `IrisKeystorePlugin`, `PermissionManager`, `PackageChangeReceiver`, `BootReceiver`, `LauncherTileService`.
 
 ## Tests
 - JS: `tests/*.test.mjs` with `node --test` (appsStore clone/reset, gesture/task sync, skill macros/digest, wallpaper/perf). Pure helpers are extracted for testing.

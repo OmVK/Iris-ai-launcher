@@ -9,14 +9,14 @@ npm run dev
 npm run build
 npm run lint
 node --test tests/*.test.mjs          # JS unit tests (node:test)
-cd android; .\gradlew.bat :app:testReleaseUnitTest   # Android JUnit tests
-npm run deploy:android                # build + cap sync + assembleRelease
+cd android && ./gradlew :app:testReleaseUnitTest     # Android JUnit tests (Unix)
+npm run deploy:android                # cross-platform build + cap sync + assembleRelease
 ```
 
 ADB: `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`
 
 ## Project
-- Version 6.9.0 (web `src/utils/constants.js`, native `versionCode 269` / `versionName "6.9.0"`).
+- Version 6.9.1 (web `src/utils/constants.js` & `package.json`, native `versionCode 270` / `versionName "6.9.1"`).
 - App ID `com.stitch.iris.launcher`; Android launcher (Capacitor 8, minSdk 26, targetSdk 36).
 - Stack: React 18, Zustand 5, Tailwind 3, Vite 5, Android Java.
 - Size: ~182 JS/JSX files (~37k lines), 23 Java files (~17k lines).

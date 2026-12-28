@@ -3,7 +3,7 @@ import HapticFeedback from '../utils/HapticFeedback'
 import { HUD_SVG_PATHS, HUD_COLOR } from '../components/drawer/drawerMeshData'
 import { buildClusters, getColor, LONG_PRESS_MS } from '../components/drawer/drawerMeshUtils'
 
-export default function useDrawerMeshEngine({ filteredApps, showAppLabels, drawerIconSize = 100, globalIconTheme = 'DEFAULT', onAppClick, onContextMenu, isActive = true }) {
+export default function useDrawerMeshEngine({ filteredApps, showAppLabels: _showAppLabels, drawerIconSize = 100, globalIconTheme = 'DEFAULT', onAppClick, onContextMenu, isActive = true }) {
   const canvasRef = useRef(null)
   const nodesRef = useRef([])
   const edgesRef = useRef([])

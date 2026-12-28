@@ -19,7 +19,7 @@ const launchApp = async (packageId, label) => {
 }
 
 export default function useOfflineAssistantCommand({
-  pendingContext, setPendingContext,
+  pendingContext: _pendingContext, setPendingContext,
   pendingContextRef, pendingSuggestionsRef, pendingUninstallAppRef,
   pendingReminderTextRef, speechInterruptRef, conversationHistoryRef,
   mountedRef, timeoutsRef, isVisibleRef,

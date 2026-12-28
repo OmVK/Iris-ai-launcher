@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { APP_VERSION } from './constants'
+import { encryptBackupPayload, decryptBackupPayload } from './encryptedBackup'
 
 const BACKUP_VERSION = 1
 
@@ -97,7 +98,41 @@ export async function exportBackup(filename) {
   }
 }
 
-export async function importBackup(filePathOrJson) {
+export async function exportEncryptedBackup(password, filename) {
+  try {
+    const bundle = await createBackupBundle()
+    const envelope = await encryptBackupPayload(bundle, password)
+    const json = JSON.stringify(envelope, null, 2)
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const name = filename || `iris-backup-encrypted-${timestamp}.json`
+
+    if (Capacitor.isNativePlatform()) {
+      await Filesystem.writeFile({
+        path: name,
+        data: json,
+        directory: Directory.Documents,
+        encoding: Encoding.UTF8,
+      })
+      return { success: true, path: `Documents/${name}`, size: json.length, encrypted: true }
+    } else {
+      const blob = new Blob([json], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = name
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+      return { success: true, path: name, size: json.length, encrypted: true }
+    }
+  } catch (e) {
+    console.error('Encrypted backup export failed:', e)
+    return { success: false, error: e.message }
+  }
+}
+
+export async function importBackup(filePathOrJson, options = {}) {
   try {
     let json = ''
     if (typeof filePathOrJson === 'string' && filePathOrJson.trim().startsWith('{')) {
@@ -113,7 +148,13 @@ export async function importBackup(filePathOrJson) {
       throw new Error('Invalid backup payload')
     }
 
-    const bundle = JSON.parse(json)
+    let bundle = JSON.parse(json)
+    if (bundle?.format === 'iris-encrypted-backup') {
+      if (!options?.password) {
+        return { success: false, needsPassword: true, error: 'Password required to decrypt backup.' }
+      }
+      bundle = await decryptBackupPayload(bundle, options.password)
+    }
 
     if (!bundle.version || bundle.version > BACKUP_VERSION) {
       return { success: false, error: `Incompatible backup version: ${bundle.version}` }
@@ -182,6 +223,15 @@ export async function getBackupInfo(filePath) {
     }
 
     const bundle = JSON.parse(json)
+    if (bundle?.format === 'iris-encrypted-backup') {
+      return {
+        version: bundle.version,
+        encrypted: true,
+        cipher: bundle.cipher,
+        kdf: bundle.kdf,
+        size: json.length,
+      }
+    }
     return {
       version: bundle.version,
       createdAt: bundle.createdAt,

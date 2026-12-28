@@ -27,7 +27,9 @@ export default function GracefulDegradation() {
 
   useEffect(() => {
     loadSummary()
-    const interval = setInterval(loadSummary, 60000)
+    const interval = setInterval(() => {
+      if (!document.hidden) loadSummary()
+    }, 60000)
     const handleOpen = () => {
       loadSummary()
       setShowPanel(true)

@@ -15,7 +15,7 @@ const LOG_LIST_TEMPLATE = [
 ]
 
 export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
-  const [currentTime, setCurrentTime] = useState(new Date())
+  const [, setCurrentTime] = useState(new Date())
   const [pinInput, setPinInput] = useState('')
   const [logs, setLogs] = useState([])
   const [statusState, setStatusState] = useState('AWAITING_PASSKEY') // 'AWAITING_PASSKEY' | 'VALIDATING' | 'GRANTED' | 'DENIED'

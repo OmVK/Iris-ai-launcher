@@ -1,4 +1,3 @@
-import { Filesystem, Directory } from '@capacitor/filesystem'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { usePowerStore } from '../stores/powerStore'
 
