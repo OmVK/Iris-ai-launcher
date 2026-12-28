@@ -2,6 +2,11 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [6.9.3] - 2026-12-29
+- **120Hz Spring Restoration**: Fixed the `v6.9.2` `prefers-reduced-motion` rule that disabled all interactive springs and CSS transitions on Android battery-saver/OEM modes; only infinite decorative loops calm down automatically while explicit reduced-motion stays opt-in.
+- **Liquid Glass & Genie Drawer Motion**: Added `genie`, `dockBounce`, and `morph` spring presets; upgraded Drawer drag, open, and close to coordinated origin-anchored GPU `translate3d` + `scale3d` physics with zero frame-1 pop.
+- **Drawer Lag Fix**: Removed scroll-jittering `contentVisibility: 'auto'` from `DrawerGrid`, softened stacked `backdrop-filter` blur (`12px → 8px`) with crisp Liquid Glass specular rims, and fixed `.island-morph` `will-change: transform`.
+
 ## [6.9.2] - 2026-12-29
 - **Stability & Security**: Fixed AI/TTS abort race conditions, listener/timer leaks, release WebView debug gate, fail-closed notification archive encryption, API 34+ foreground-service restart guard, and `BIND_RECOGNITION_SERVICE` permission hardening.
 - **Real Native Security Tools**: Replaced mock `WifiInspector` and heuristic `AppPermissionAuditor` with live Android `WifiManager` / `LinkProperties` / `PackageManager.GET_PERMISSIONS` telemetry.

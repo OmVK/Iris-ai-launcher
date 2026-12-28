@@ -15,17 +15,7 @@ const DrawerGridItem = memo(function DrawerGridItem({
 }) {
   return (
     <div
-      style={
-        lazy
-          ? {
-              width: widthPercent,
-              contentVisibility: 'auto',
-              containIntrinsicSize: '0 84px',
-            }
-          : {
-              width: widthPercent,
-            }
-      }
+      style={{ width: widthPercent }}
       className="p-1 box-border shrink-0"
     >
       <div

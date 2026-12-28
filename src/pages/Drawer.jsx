@@ -11,6 +11,7 @@ import { routeAppClick } from '../utils/appClickRouter'
 import { getPredictedApps } from '../utils/predictiveRanker'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppsStore } from '../stores/appsStore'
+import { animateSpring, SPRING_PRESETS } from '../utils/springPhysics'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 
 const CATEGORY_PATTERNS = {
@@ -195,32 +196,88 @@ export default function Drawer({
 
   useEffect(() => {
     const rootEl = drawerRootRef.current
+    const sheetNode = drawerSheetRef?.current
     if (!rootEl) return
 
+    let cancelCloseSpring = null
+    const stopCloseSpring = () => {
+      if (cancelCloseSpring) {
+        cancelCloseSpring()
+        cancelCloseSpring = null
+      }
+      if (typeof window !== 'undefined' && window.__irisCancelDrawerClose === stopCloseSpring) {
+        window.__irisCancelDrawerClose = null
+      }
+    }
     const triggerSmoothClose = () => {
+      if (cancelCloseSpring) return
       swipeStartPos.current = null
-      const { pageTransitionEasing, pageTransitionSpeed } = useThemeStore.getState()
-      const ease = pageTransitionEasing === 'SPRING'
-        ? 'cubic-bezier(0.32, 1.28, 0.42, 1)'
-        : pageTransitionEasing === 'CRISP'
-          ? 'cubic-bezier(0, 0, 0.2, 1)'
-          : 'cubic-bezier(0.22, 1, 0.36, 1)'
-      const closeSpeed = Math.max(150, Math.round((Number(pageTransitionSpeed) || 260) * 0.85))
-      if (drawerSheetRef?.current) {
-        drawerSheetRef.current.dataset.drawerOpen = 'false'
-        drawerSheetRef.current.style.transition = `transform ${closeSpeed}ms ${ease}`
-        drawerSheetRef.current.style.transform = 'translate3d(0, 100%, 0)'
-        drawerSheetRef.current.style.pointerEvents = 'none'
-      }
-      if (mainRef?.current) {
-        mainRef.current.dataset.fadedOnSwipe = 'false'
-        mainRef.current.style.transition = 'opacity 140ms ease-out'
-        mainRef.current.style.opacity = '1'
-        mainRef.current.style.pointerEvents = 'auto'
-      }
-      setTimeout(() => {
+      const sheetEl = drawerSheetRef?.current
+      const mainEl = mainRef?.current
+      const vh = window.innerHeight || 800
+      if (!sheetEl) {
         onNavigateRef.current('home')
-      }, closeSpeed + 5)
+        return
+      }
+      sheetEl.dataset.drawerOpen = 'false'
+      sheetEl.style.transition = 'none'
+      sheetEl.style.transformOrigin = 'bottom center'
+      sheetEl.style.pointerEvents = 'none'
+      if (mainEl) {
+        mainEl.dataset.fadedOnSwipe = 'false'
+        mainEl.style.transition = 'none'
+        mainEl.style.pointerEvents = 'auto'
+      }
+      let closedSync = false
+      if (typeof window !== 'undefined') {
+        window.__irisCancelDrawerClose = stopCloseSpring
+      }
+      const stop = animateSpring({
+        from: 0,
+        to: vh,
+        velocity: 420,
+        ...SPRING_PRESETS.genie,
+        onUpdate: (y) => {
+          if (sheetEl.dataset.drawerOpen === 'true') {
+            stopCloseSpring()
+            return
+          }
+          const clamped = Math.max(0, Math.min(vh, y))
+          const p = Math.max(0, Math.min(1, 1 - clamped / vh))
+          const sx = 0.9 + p * 0.1
+          const sy = 0.92 + p * 0.08
+          sheetEl.style.transform = `translate3d(0, ${clamped.toFixed(2)}px, 0) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`
+          if (mainEl) {
+            const ms = 0.94 + (1 - p) * 0.06
+            mainEl.style.transform = `scale3d(${ms.toFixed(4)}, ${ms.toFixed(4)}, 1)`
+            mainEl.style.opacity = Math.max(0, 1 - p).toFixed(3)
+          }
+        },
+        onComplete: () => {
+          closedSync = true
+          if (sheetEl.dataset.drawerOpen === 'true') {
+            cancelCloseSpring = null
+            if (typeof window !== 'undefined' && window.__irisCancelDrawerClose === stopCloseSpring) {
+              window.__irisCancelDrawerClose = null
+            }
+            return
+          }
+          sheetEl.style.transform = 'translate3d(0, 100%, 0)'
+          sheetEl.style.transformOrigin = ''
+          if (mainEl) {
+            mainEl.style.transform = ''
+            mainEl.style.opacity = '1'
+          }
+          cancelCloseSpring = null
+          if (typeof window !== 'undefined' && window.__irisCancelDrawerClose === stopCloseSpring) {
+            window.__irisCancelDrawerClose = null
+          }
+          onNavigateRef.current('home')
+        },
+      })
+      if (!closedSync) {
+        cancelCloseSpring = stop
+      }
     }
 
     const onTouchStart = (e) => {
@@ -284,6 +341,10 @@ export default function Drawer({
     rootEl.addEventListener('touchend', onTouchEnd, { passive: true })
     rootEl.addEventListener('touchcancel', onTouchEnd, { passive: true })
     return () => {
+      stopCloseSpring()
+      if (sheetNode) {
+        sheetNode.style.transformOrigin = ''
+      }
       rootEl.removeEventListener('touchstart', onTouchStart)
       rootEl.removeEventListener('touchmove', onTouchMove)
       rootEl.removeEventListener('touchend', onTouchEnd)

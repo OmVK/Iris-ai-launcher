@@ -272,8 +272,12 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
               if (!sheetEl) return
               const currentTranslate = Math.max(0, vh + deltaY)
               const progress = Math.max(0, Math.min(1, 1 - currentTranslate / vh))
+              const sx = 0.9 + progress * 0.1
+              const sy = 0.92 + progress * 0.08
+              if (typeof window !== 'undefined') window.__irisCancelDrawerClose?.()
               sheetEl.style.transition = 'none'
-              sheetEl.style.transform = `translate3d(0, ${currentTranslate}px, 0)`
+              sheetEl.style.transformOrigin = 'bottom center'
+              sheetEl.style.transform = `translate3d(0, ${currentTranslate}px, 0) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`
               if (mainRef?.current) {
                 const bgScale = 1 - progress * 0.06
                 const bgOpacity = Math.max(0.2, 1 - progress * 0.85)
@@ -325,11 +329,13 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
       if (isFromBottomSystemNav) {
         // If gesture originated in the bottom system navigation zone, ensure drawer stays closed
         drawerSheetRef.current.style.transition = 'none'
+        drawerSheetRef.current.style.transformOrigin = ''
         drawerSheetRef.current.style.transform = 'translate3d(0, 100%, 0)'
         drawerSheetRef.current.style.pointerEvents = 'none'
         if (mainRef?.current) {
           mainRef.current.dataset.fadedOnSwipe = 'false'
           mainRef.current.style.transition = 'opacity 120ms ease-out'
+          mainRef.current.style.transform = ''
           mainRef.current.style.opacity = '1'
           mainRef.current.style.pointerEvents = 'auto'
         }
@@ -349,20 +355,24 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
             const mainEl = mainRef?.current
             if (opening) {
               HapticFeedback.light()
+              if (typeof window !== 'undefined') window.__irisCancelDrawerClose?.()
               sheetEl.dataset.drawerOpen = 'true'
               sheetEl.style.transition = 'none'
+              sheetEl.style.transformOrigin = 'bottom center'
               sheetEl.style.pointerEvents = 'auto'
               if (mainEl) mainEl.style.pointerEvents = 'none'
               cancelDrawerSpringRef.current = animateSpring({
                 from: currentTranslate,
                 to: 0,
                 velocity: -velocity * 1000,
-                ...SPRING_PRESETS.sheet,
+                ...SPRING_PRESETS.genie,
                 onUpdate: (y) => {
                   const clamped = Math.max(0, y)
-                  sheetEl.style.transform = `translate3d(0, ${clamped.toFixed(2)}px, 0)`
+                  const p = Math.max(0, Math.min(1, 1 - clamped / vh))
+                  const sx = 0.9 + p * 0.1
+                  const sy = 0.92 + p * 0.08
+                  sheetEl.style.transform = `translate3d(0, ${clamped.toFixed(2)}px, 0) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`
                   if (mainEl) {
-                    const p = Math.max(0, Math.min(1, 1 - clamped / vh))
                     const s = 1 - p * 0.06
                     mainEl.style.transform = `scale3d(${s.toFixed(4)}, ${s.toFixed(4)}, 1)`
                     mainEl.style.opacity = Math.max(0, 1 - p).toFixed(3)
@@ -370,6 +380,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
                 },
                 onComplete: () => {
                   sheetEl.style.transform = 'translate3d(0, 0, 0)'
+                  sheetEl.style.transformOrigin = ''
                   if (mainEl) {
                     mainEl.style.transform = ''
                     mainEl.style.opacity = '0'

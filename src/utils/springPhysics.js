@@ -1,9 +1,20 @@
 export const SPRING_PRESETS = {
-  snappy: { stiffness: 320, damping: 24, mass: 1 },
-  liquid: { stiffness: 220, damping: 16, mass: 1 },
-  bouncy: { stiffness: 280, damping: 14, mass: 1 },
-  sheet: { stiffness: 290, damping: 26, mass: 1 },
+  snappy: { stiffness: 340, damping: 26, mass: 1 },
+  liquid: { stiffness: 220, damping: 18, mass: 1 },
+  bouncy: { stiffness: 290, damping: 15, mass: 1 },
+  sheet: { stiffness: 310, damping: 28, mass: 1 },
+  genie: { stiffness: 260, damping: 22, mass: 0.92 },
+  dockBounce: { stiffness: 380, damping: 19, mass: 0.85 },
+  morph: { stiffness: 280, damping: 24, mass: 1, precision: 0.002, velocityPrecision: 0.01 },
   rubberBand: { stiffness: 260, damping: 22, mass: 1 },
+}
+
+function isUserReducedMotionEnabled() {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem('iris_reduce_motion') === 'true'
+  } catch {
+    return false
+  }
 }
 
 export function animateSpring({
@@ -18,11 +29,7 @@ export function animateSpring({
   onUpdate,
   onComplete,
 }) {
-  if (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  ) {
+  if (isUserReducedMotionEnabled()) {
     if (onUpdate) onUpdate(to, 0)
     if (onComplete) onComplete()
     return () => {}
