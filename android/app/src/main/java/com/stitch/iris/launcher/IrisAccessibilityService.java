@@ -137,8 +137,7 @@ public class IrisAccessibilityService extends AccessibilityService {
                 | AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED;
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC;
         info.flags = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-                | AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-                | AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
+                | AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
         info.notificationTimeout = 100;
         setServiceInfo(info);
 
@@ -161,6 +160,23 @@ public class IrisAccessibilityService extends AccessibilityService {
 
     public static IrisAccessibilityService getInstance() {
         return instance;
+    }
+
+    public static void setCopilotOverlayOpen(boolean open) {
+        IrisAccessibilityService svc = instance;
+        if (svc == null) return;
+        try {
+            AccessibilityServiceInfo info = svc.getServiceInfo();
+            if (info == null) return;
+            int flag = AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS;
+            int desired = open ? (info.flags | flag) : (info.flags & ~flag);
+            if (desired != info.flags) {
+                info.flags = desired;
+                svc.setServiceInfo(info);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Failed updating accessibility flags", e);
+        }
     }
 
     public IrisFloatingCopilot.ScreenContextData getCurrentScreenData() {

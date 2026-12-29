@@ -753,7 +753,10 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
         ref={cardRef}
         onClick={e => e.stopPropagation()}
         style={{
-          willChange: 'transform, opacity'
+          willChange: 'transform, opacity',
+          transform: animIn ? 'translate3d(0, 0, 0) scale3d(1, 1, 1)' : 'translate3d(0, 18px, 0) scale3d(0.94, 0.94, 1)',
+          opacity: animIn ? 1 : 0,
+          transition: 'transform 280ms cubic-bezier(0.22, 1.25, 0.36, 1), opacity 180ms ease-out'
         }}
         className="w-full max-w-2xl relative z-10 flex flex-col gap-3 max-h-[82vh] overflow-y-auto scroll-container"
       >

@@ -12,6 +12,7 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
   const [collapsed, setCollapsed] = useState(false)
   const collapseTimer = useRef(null)
   const navRef = useRef(null)
+  const pillBgRef = useRef(null)
   const collapsedLayerRef = useRef(null)
   const expandedLayerRef = useRef(null)
   const holdTimerRef = useRef(null)
@@ -145,10 +146,12 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
       const clampedSx = Math.max(0.82, Math.min(1.22, s.sx))
       const clampedSy = Math.max(0.82, Math.min(1.25, s.sy))
 
-      el.style.width = `${clampedW.toFixed(2)}px`
-      el.style.height = `${clampedH.toFixed(2)}px`
-      el.style.borderRadius = `${clampedR.toFixed(2)}px`
-      el.style.transform = `translate3d(0, ${s.ty.toFixed(2)}px, 0) scale3d(${clampedSx.toFixed(4)}, ${clampedSy.toFixed(4)}, 1)`
+      const gpuScaleX = (clampedW / expWidth) * clampedSx
+      const gpuScaleY = (clampedH / expHeight) * clampedSy
+      if (pillBgRef.current) {
+        pillBgRef.current.style.transform = `translate3d(0, ${s.ty.toFixed(2)}px, 0) scale3d(${gpuScaleX.toFixed(4)}, ${gpuScaleY.toFixed(4)}, 1)`
+        pillBgRef.current.style.borderRadius = `${clampedR.toFixed(2)}px`
+      }
 
       const spanH = Math.max(1, expHeight - colHeight)
       const progress = Math.max(0, Math.min(1, (clampedH - colHeight) / spanH))
@@ -191,10 +194,12 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
         s.vsx = 0
         s.vsy = 0
         s.vty = 0
-        el.style.width = `${s.targetW}px`
-        el.style.height = `${s.targetH}px`
-        el.style.borderRadius = `${s.targetR}px`
-        el.style.transform = 'translate3d(0, 0px, 0) scale3d(1, 1, 1)'
+        if (pillBgRef.current) {
+          const finalSx = s.targetW / expWidth
+          const finalSy = s.targetH / expHeight
+          pillBgRef.current.style.transform = `translate3d(0, 0px, 0) scale3d(${finalSx.toFixed(4)}, ${finalSy.toFixed(4)}, 1)`
+          pillBgRef.current.style.borderRadius = `${s.targetR}px`
+        }
         s.rafId = null
         s.lastTime = 0
       } else {
@@ -407,43 +412,53 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
           onTouchStart={e => { e.stopPropagation(); handleTouchStart(e) }}
           onTouchMove={e => { e.stopPropagation(); handleTouchMove(e) }}
           onTouchEnd={e => { e.stopPropagation(); handleTouchEnd(e) }}
-          className={`pointer-events-auto relative flex items-center justify-center overflow-hidden island-morph ${
+          className="pointer-events-none relative flex items-end justify-center"
+          style={{
+            width: `${expWidth}px`,
+            height: `${expHeight}px`,
+          }}
+        >
+        <div
+          ref={pillBgRef}
+          className={`pointer-events-none absolute bottom-0 left-0 right-0 overflow-hidden island-morph ${
             collapsed ? 'is-collapsed' : ''
           } ${isAiActive ? 'animate-aurora-dock-breathe' : ''}`}
           style={{
-          ...getDockBgStyle(),
-          transformOrigin: 'bottom center',
-          border: isAiActive
-            ? '1.5px solid rgba(var(--primary-rgb), 0.95)'
-            : (activeGlow
-              ? `1px solid ${activeGlow.color}`
-              : (dockBackground === 'none' ? 'none' : '1px solid rgba(255, 255, 255, 0.1)')),
-          boxShadow: isAiActive
-            ? '0 -10px 38px rgba(var(--primary-rgb), 0.95), 0 -20px 72px rgba(168, 85, 247, 0.82), 0 -32px 104px rgba(236, 72, 153, 0.55), inset 0 1px 18px rgba(var(--primary-rgb), 0.85)'
-            : (activeGlow
-              ? `0 -4px 30px ${activeGlow.glow}, 0 0 16px ${activeGlow.color}`
-              : (dockBackground === 'none' ? 'none' : (collapsed
-                ? '0 -2px 10px rgba(0, 0, 0, 0.4)'
-                : '0 -6px 24px rgba(0, 0, 0, 0.6)'))),
-          width: `${springStateRef.current.w}px`,
-          height: `${springStateRef.current.h}px`,
-          borderRadius: `${springStateRef.current.r}px`,
-          transform: `translate3d(0, ${springStateRef.current.ty}px, 0) scale3d(${springStateRef.current.sx}, ${springStateRef.current.sy}, 1)`,
-        }}
-      >
-        {activeGlow && (
-          <div 
-            className="absolute top-0 left-0 right-0 h-[2px] animate-pulse z-10" 
-            style={{ 
-              backgroundColor: activeGlow.color, 
-              boxShadow: `0 0 16px ${activeGlow.color}` 
-            }} 
-          />
-        )}
+            ...getDockBgStyle(),
+            width: `${expWidth}px`,
+            height: `${expHeight}px`,
+            transformOrigin: 'bottom center',
+            willChange: 'transform',
+            border: isAiActive
+              ? '1.5px solid rgba(var(--primary-rgb), 0.95)'
+              : (activeGlow
+                ? `1px solid ${activeGlow.color}`
+                : (dockBackground === 'none' ? 'none' : '1px solid rgba(255, 255, 255, 0.1)')),
+            boxShadow: isAiActive
+              ? '0 -10px 38px rgba(var(--primary-rgb), 0.95), 0 -20px 72px rgba(168, 85, 247, 0.82), 0 -32px 104px rgba(236, 72, 153, 0.55), inset 0 1px 18px rgba(var(--primary-rgb), 0.85)'
+              : (activeGlow
+                ? `0 -4px 30px ${activeGlow.glow}, 0 0 16px ${activeGlow.color}`
+                : (dockBackground === 'none' ? 'none' : (collapsed
+                  ? '0 -2px 10px rgba(0, 0, 0, 0.4)'
+                  : '0 -6px 24px rgba(0, 0, 0, 0.6)'))),
+            borderRadius: `${springStateRef.current.r}px`,
+            transform: `translate3d(0, ${springStateRef.current.ty}px, 0) scale3d(${((springStateRef.current.w / expWidth) * springStateRef.current.sx).toFixed(4)}, ${((springStateRef.current.h / expHeight) * springStateRef.current.sy).toFixed(4)}, 1)`,
+          }}
+        >
+          {activeGlow && (
+            <div 
+              className="absolute top-0 left-0 right-0 h-[2px] animate-pulse z-10" 
+              style={{ 
+                backgroundColor: activeGlow.color, 
+                boxShadow: `0 0 16px ${activeGlow.color}` 
+              }} 
+            />
+          )}
+        </div>
         {/* Collapsed State */}
         <div
           ref={collapsedLayerRef}
-          className={`absolute inset-0 flex items-center justify-center island-content-layer ${
+          className={`absolute bottom-0 left-0 right-0 h-[32px] flex items-center justify-center island-content-layer ${
             collapsed ? 'opacity-100 scale-100 pointer-events-auto' : 'opacity-0 scale-95 pointer-events-none'
           }`}
         >

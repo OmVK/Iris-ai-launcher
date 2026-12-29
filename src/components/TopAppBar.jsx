@@ -628,10 +628,10 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
       const clampedSx = Math.max(0.82, Math.min(1.22, s.sx))
       const clampedSy = Math.max(0.82, Math.min(1.25, s.sy))
 
-      el.style.width = `${clampedW.toFixed(2)}px`
-      el.style.height = `${clampedH.toFixed(2)}px`
+      const gpuSx = (clampedW / Math.max(1, s.targetW)) * clampedSx
+      const gpuSy = (clampedH / Math.max(1, s.targetH)) * clampedSy
       el.style.borderRadius = `${clampedR.toFixed(2)}px`
-      el.style.transform = `translate3d(0, ${s.ty.toFixed(2)}px, 0) scale3d(${clampedSx.toFixed(4)}, ${clampedSy.toFixed(4)}, 1)`
+      el.style.transform = `translate3d(0, ${s.ty.toFixed(2)}px, 0) scale3d(${gpuSx.toFixed(4)}, ${gpuSy.toFixed(4)}, 1)`
 
       const settled =
         Math.abs(s.w - s.targetW) < 0.2 &&
@@ -705,8 +705,10 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
               : expanded
                 ? '0 12px 36px rgba(0, 0, 0, 0.65)'
                 : '0 4px 14px rgba(0, 0, 0, 0.45)',
-          width: `${springStateRef.current.w}px`,
-          height: `${springStateRef.current.h}px`,
+          transformOrigin: 'top center',
+          willChange: 'transform',
+          width: `${activeWidth}px`,
+          height: `${activeHeight}px`,
           borderRadius: `${springStateRef.current.r}px`,
           transform: `translate3d(0, ${springStateRef.current.ty}px, 0) scale3d(${springStateRef.current.sx}, ${springStateRef.current.sy}, 1)`,
         }}

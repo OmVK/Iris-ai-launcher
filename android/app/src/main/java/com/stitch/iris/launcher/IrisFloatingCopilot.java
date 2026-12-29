@@ -198,6 +198,7 @@ public class IrisFloatingCopilot {
     private boolean isCardAttached = false;
     private boolean hasActiveDraft = false;
     private String currentPackage = "";
+    private String currentContactName = "";
     private String lastForegroundAppPackage = "";
     private long lastSystemUiOverlayTimestamp = 0L;
     private String currentAppLabel = "";
@@ -2448,6 +2449,7 @@ public class IrisFloatingCopilot {
         ensureCardViewCreated();
         if (cardView != null && cardView.getParent() == null) {
             try {
+                IrisAccessibilityService.setCopilotOverlayOpen(true);
                 refreshContext();
                 DisplayMetrics dm = service.getResources().getDisplayMetrics();
                 int screenH = dm.heightPixels > 0 ? dm.heightPixels : 2200;
@@ -2468,15 +2470,18 @@ public class IrisFloatingCopilot {
                 target.setAlpha(0.15f);
                 windowManager.addView(cardView, cardParams);
                 isCardAttached = true;
+                syncAccessibilityViewFlag();
                 runCardConnectedSpring(true, null);
                 // Zero-extra-tap intelligence: immediately run the primary action for this screen
                 runContextualDefaultAction();
             } catch (Exception e) {
                 isCardAttached = cardView.getParent() != null;
+                syncAccessibilityViewFlag();
                 Log.e(TAG, "Error adding card view", e);
             }
         } else if (cardView != null) {
             isCardAttached = true;
+            syncAccessibilityViewFlag();
             runCardConnectedSpring(true, null);
         }
     }
@@ -2494,6 +2499,7 @@ public class IrisFloatingCopilot {
                     try {
                         windowManager.removeView(cardView);
                         isCardAttached = false;
+                        syncAccessibilityViewFlag();
                     } catch (Exception e) {
                         Log.e(TAG, "Error removing card view", e);
                     }
@@ -2501,6 +2507,10 @@ public class IrisFloatingCopilot {
             });
         }
         scheduleAutoHide();
+    }
+
+    private void syncAccessibilityViewFlag() {
+        IrisAccessibilityService.setCopilotOverlayOpen(isCardAttached || isKbBarAttached || isAuroraAttached);
     }
 
     private void cleanup() {
@@ -2520,6 +2530,7 @@ public class IrisFloatingCopilot {
             try { windowManager.removeViewImmediate(pillView); } catch (Exception ignored) {}
             isPillAttached = false;
         }
+        IrisAccessibilityService.setCopilotOverlayOpen(false);
         lastTargetInputNode = null;
         lastSendButtonNode = null;
         if (clipboardListener != null) {
@@ -2664,15 +2675,18 @@ public class IrisFloatingCopilot {
                 kbBarView.setTranslationY(dpToPx(6));
                 windowManager.addView(kbBarView, kbBarParams);
                 isKbBarAttached = true;
+                syncAccessibilityViewFlag();
                 kbBarView.animate().alpha(1f).translationY(0f).setDuration(150L).start();
             } catch (Exception e) {
                 isKbBarAttached = kbBarView.getParent() != null;
+                syncAccessibilityViewFlag();
                 kbBarView.setAlpha(1f);
                 kbBarView.setTranslationY(0f);
                 Log.e(TAG, "Failed to attach kbBarView", e);
             }
         } else {
             isKbBarAttached = true;
+            syncAccessibilityViewFlag();
             if (kbBarView.getAlpha() < 0.95f) {
                 kbBarView.animate().alpha(1f).translationY(0f).setDuration(110L).start();
             }
@@ -2695,9 +2709,11 @@ public class IrisFloatingCopilot {
                 try { windowManager.removeView(kbBarView); } catch (Exception ignored) {}
             } finally {
                 isKbBarAttached = false;
+                syncAccessibilityViewFlag();
             }
         } else {
             isKbBarAttached = false;
+            syncAccessibilityViewFlag();
         }
     }
 
@@ -2841,6 +2857,9 @@ public class IrisFloatingCopilot {
         final String draftText = data.currentDraft != null ? data.currentDraft.trim() : "";
         final CopilotTextAnalyzer.ChatProfile chatProfile = CopilotTextAnalyzer.analyzeChat(allTurns, draftText);
         this.lastChatProfile = chatProfile;
+        this.currentContactName = (data.partnerName != null && !data.partnerName.trim().isEmpty())
+                ? data.partnerName.trim()
+                : (data.lastSenderName != null ? data.lastSenderName.trim() : "");
 
         if (draftText.length() >= 3) {
             String draftKey = "DRAFT|" + draftText + "|" + chatProfile.detectedLanguageLabel;
@@ -3759,6 +3778,7 @@ public class IrisFloatingCopilot {
         hideKeyboardBar();
         hideInlineNotifBanner();
         lastAuroraShownAtMs = System.currentTimeMillis();
+        IrisAccessibilityService.setCopilotOverlayOpen(true);
         // Snapshot the current screen immediately before showing the Top Bar Island
         lastAuroraScreenContext = extractScreenContext();
         lastAuroraDraftReply = "";
@@ -3814,9 +3834,11 @@ public class IrisFloatingCopilot {
                 try { windowManager.removeView(auroraOverlayRoot); } catch (Exception ignored) {}
             } finally {
                 isAuroraAttached = false;
+                syncAccessibilityViewFlag();
             }
         } else {
             isAuroraAttached = false;
+            syncAccessibilityViewFlag();
         }
         mainHandler.removeCallbacks(idleTtsShutdownRunnable);
         mainHandler.postDelayed(idleTtsShutdownRunnable, 180_000L);
@@ -5006,7 +5028,12 @@ public class IrisFloatingCopilot {
 
         // SUPERPOWER 4: Update & Load Per-Contact Relationship Dossier
         if (ctx.partnerName != null && !ctx.partnerName.isEmpty()) {
+            this.currentContactName = ctx.partnerName.trim();
             updateContactDossier(ctx.partnerName, ctx.detectedWritingDna, ctx.activeCurrentTopic);
+        } else if (ctx.lastSenderName != null && !ctx.lastSenderName.trim().isEmpty()) {
+            this.currentContactName = ctx.lastSenderName.trim();
+        } else {
+            this.currentContactName = "";
         }
         final String contactDossierBlock = loadContactDossierBlock(ctx.partnerName);
 
@@ -6020,37 +6047,7 @@ public class IrisFloatingCopilot {
     }
 
     private String fetchWikipediaFacts(String queryText) {
-        try {
-            String cleaned = queryText.replaceAll("[^a-zA-Z0-9\\s]", " ").trim();
-            String[] words = cleaned.split("\\s+");
-            StringBuilder qSb = new StringBuilder();
-            for (int i = Math.max(0, words.length - 8); i < words.length; i++) {
-                if (words[i].length() > 2) qSb.append(words[i]).append(" ");
-            }
-            String q = qSb.toString().trim();
-            if (q.isEmpty()) return "";
-            String urlStr = "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch="
-                    + URLEncoder.encode(q, "UTF-8") + "&utf8=&format=json";
-            HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-            conn.setConnectTimeout(3500);
-            conn.setReadTimeout(3500);
-            if (conn.getResponseCode() == 200) {
-                JSONObject json = new JSONObject(readStream(conn.getInputStream()));
-                JSONObject queryObj = json.optJSONObject("query");
-                JSONArray searchArr = queryObj != null ? queryObj.optJSONArray("search") : null;
-                if (searchArr != null && searchArr.length() > 0) {
-                    StringBuilder facts = new StringBuilder("\n[Live Web Encyclopedia Reference]:\n");
-                    for (int i = 0; i < Math.min(2, searchArr.length()); i++) {
-                        JSONObject item = searchArr.getJSONObject(i);
-                        String title = item.optString("title", "");
-                        String snippet = item.optString("snippet", "").replaceAll("<[^>]*>", "");
-                        facts.append("- ").append(title).append(": ").append(snippet).append("\n");
-                    }
-                    return facts.toString();
-                }
-            }
-        } catch (Exception ignored) {}
-        return "";
+        return CopilotWebHelper.fetchWikipediaFacts(queryText);
     }
 
     private void performVisionScan(final String scanMode) {
@@ -6332,6 +6329,8 @@ public class IrisFloatingCopilot {
                 String liveFingerprintLine = (!toneSpec.overrideShortHabit && lastChatProfile != null && !lastChatProfile.meStyleFingerprint.isEmpty())
                         ? ("\n" + lastChatProfile.meStyleFingerprint + "\n")
                         : "";
+                String contactToneHint = CopilotToneMemory.buildToneHint(service, currentPackage, currentContactName);
+                String contactToneSuffix = contactToneHint.isEmpty() ? "" : (" " + contactToneHint);
                 int requestedMaxTokens = toneSpec.recommendedMaxTokens;
                 String systemPrompt = "Analyze the active Android app screen context. Respond directly, concisely, and naturally without self-introductions or filler words." + styleDir + lenDir;
                 String userPrompt = "";
@@ -6391,7 +6390,7 @@ public class IrisFloatingCopilot {
                             + "2. SPEAKER DIRECTION: [ME] is the phone owner sending this message. [PARTNER] is the other person. Answer [PARTNER]'s questions/comments from [ME]'s point of view. If [ME] sent the very last message on screen, write a natural follow-up from [ME] (do NOT answer [ME]'s own message as if you were [PARTNER]).\n"
                             + "3. TOPIC BOUNDARY ISOLATION: Focus 100% on the [ACTIVE CURRENT TOPIC] and the >>> LATEST ACTIVE TURN TO RESPOND TO <<<. Completely ignore any finished discussions inside [OLDER RESOLVED TOPIC — ENDED EARLIER]. Never mix old resolved topics with the new active topic.\n"
                             + "4. " + langLockRule + "\n"
-                            + "5. TONE & LENGTH: " + toneSpec.promptDirective + styleDir + liveFingerprintLine
+                            + "5. TONE & LENGTH: " + toneSpec.promptDirective + contactToneSuffix + styleDir + liveFingerprintLine
                             + "\nReturn ONLY a valid JSON array of 3 strings: [\"reply1\", \"reply2\", \"reply3\"]. No markdown wrapper, no explanation.";
                     userPrompt = effectiveContext + "\nGhostwrite 3 ready-to-send replies from [ME] for the active current topic now:";
                 } else if ("SCAM_CHECK".equals(action)) {
@@ -6429,7 +6428,7 @@ public class IrisFloatingCopilot {
                             : lastExtractedContext;
                     systemPrompt = "You are ghostwriting strictly AS the human user [ME]. Take [ME]'s Current Draft in Input Box (or [ME]'s latest message if no draft) and generate 3 improved 1st-person alternatives that fit the [ACTIVE CURRENT TOPIC].\n"
                             + "1. " + langLockRule + "\n"
-                            + "2. TONE & LENGTH: " + toneSpec.promptDirective + styleDir + liveFingerprintLine
+                            + "2. TONE & LENGTH: " + toneSpec.promptDirective + contactToneSuffix + styleDir + liveFingerprintLine
                             + "\nNEVER mention Iris Copilot or sound like an AI. Return ONLY a JSON array of 3 strings: [\"version1\", \"version2\", \"version3\"].";
                     userPrompt = effectiveContext + "\nRewrite [ME]'s draft:";
                 } else if (action.startsWith("REFINE_SHORT:")) {
@@ -6453,7 +6452,7 @@ public class IrisFloatingCopilot {
                             : lastExtractedContext;
                     systemPrompt = "You are a 1st-Person Human Ghostwriter composing a message strictly AS [ME] (the phone owner) to [PARTNER]. Based on [ME]'s instruction and the [ACTIVE CURRENT TOPIC]:\n"
                             + "1. " + langLockRule + "\n"
-                            + "2. TONE & LENGTH: " + toneSpec.promptDirective + styleDir + liveFingerprintLine
+                            + "2. TONE & LENGTH: " + toneSpec.promptDirective + contactToneSuffix + styleDir + liveFingerprintLine
                             + "\nNEVER speak as an AI or mention Iris Copilot. Return ONLY a JSON array of 3 strings: [\"draft1\", \"draft2\", \"draft3\"]. No markdown wrapper, no filler.";
                     userPrompt = effectiveContext + "\nGhostwrite 3 messages from [ME] for this instruction: " + instruction;
                 } else if (action.startsWith("ASK:")) {
@@ -7298,17 +7297,7 @@ public class IrisFloatingCopilot {
     }
 
     private String readStream(InputStream is) {
-        if (is == null) return "";
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(is, "UTF-8"))) {
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sb.append(line).append("\n");
-            }
-            return sb.toString();
-        } catch (Exception e) {
-            return "";
-        }
+        return CopilotWebHelper.readStream(is);
     }
 
     private String resolveAppLabel(String pkg) {
