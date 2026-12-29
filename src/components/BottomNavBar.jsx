@@ -305,7 +305,7 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
       case 'none': return { background: 'transparent' }
       case 'solid': return { background: 'rgba(12, 16, 28, 1)' }
       case 'gradient': return {
-        background: 'linear-gradient(135deg, rgba(0, 242, 255, 0.14), rgba(6, 10, 20, 0.68))',
+        background: 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.14), rgba(6, 10, 20, 0.68))',
         backdropFilter: 'blur(14px) saturate(165%)',
         WebkitBackdropFilter: 'blur(14px) saturate(165%)',
       }
@@ -414,12 +414,12 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
           ...getDockBgStyle(),
           transformOrigin: 'bottom center',
           border: isAiActive
-            ? '1.5px solid rgba(0, 242, 255, 0.95)'
+            ? '1.5px solid rgba(var(--primary-rgb), 0.95)'
             : (activeGlow
               ? `1px solid ${activeGlow.color}`
               : (dockBackground === 'none' ? 'none' : '1px solid rgba(255, 255, 255, 0.1)')),
           boxShadow: isAiActive
-            ? '0 -10px 38px rgba(0, 242, 255, 0.95), 0 -20px 72px rgba(168, 85, 247, 0.82), 0 -32px 104px rgba(236, 72, 153, 0.55), inset 0 1px 18px rgba(0, 242, 255, 0.85)'
+            ? '0 -10px 38px rgba(var(--primary-rgb), 0.95), 0 -20px 72px rgba(168, 85, 247, 0.82), 0 -32px 104px rgba(236, 72, 153, 0.55), inset 0 1px 18px rgba(var(--primary-rgb), 0.85)'
             : (activeGlow
               ? `0 -4px 30px ${activeGlow.glow}, 0 0 16px ${activeGlow.color}`
               : (dockBackground === 'none' ? 'none' : (collapsed
@@ -460,9 +460,9 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
                   fontSize: activePage === tab.id ? 16 : 13,
                   fontVariationSettings: (activePage === tab.id && tab.filled) ? "'FILL' 1" : "'FILL' 0",
                   color: activePage === tab.id
-                    ? 'rgba(0, 242, 255, 0.9)'
+                    ? 'rgba(var(--primary-rgb), 0.9)'
                     : 'rgba(255, 255, 255, 0.3)',
-                  textShadow: activePage === tab.id ? '0 0 8px rgba(0, 242, 255, 0.5)' : 'none'
+                  textShadow: activePage === tab.id ? '0 0 8px rgba(var(--primary-rgb), 0.5)' : 'none'
                 }}
               >
                 {tab.icon}
@@ -494,8 +494,8 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
                     onClick={() => handleNavClick(tab.id)}
                     className={`flex items-center justify-center p-3.5 rounded-full transition-all duration-300 scale-100 active:scale-90 relative focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/80 ${
                       isActive
-                        ? 'bg-primary-fixed-dim/30 text-primary-fixed-dim shadow-[0_0_24px_rgba(0,242,255,0.6)] border border-primary-fixed-dim/40'
-                        : 'bg-surface-container-high/40 text-on-surface-variant/70 border border-outline-variant/30 hover:text-primary-fixed hover:border-primary-fixed-dim/30 hover:shadow-[0_0_12px_rgba(0,242,255,0.3)]'
+                        ? 'bg-primary-fixed-dim/30 text-primary-fixed-dim shadow-[0_0_24px_rgba(var(--primary-rgb),0.6)] border border-primary-fixed-dim/40'
+                        : 'bg-surface-container-high/40 text-on-surface-variant/70 border border-outline-variant/30 hover:text-primary-fixed hover:border-primary-fixed-dim/30 hover:shadow-[0_0_12px_rgba(var(--primary-rgb),0.3)]'
                     }`}
                   >
                     {isActive && (
@@ -528,7 +528,7 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
                     className="material-symbols-outlined text-2xl"
                     style={{ 
                       fontVariationSettings: (isActive && tab.filled) ? "'FILL' 1" : "'FILL' 0",
-                      textShadow: isActive ? '0 0 10px rgba(0, 219, 231, 0.45)' : 'none'
+                      textShadow: isActive ? '0 0 10px rgba(var(--primary-rgb), 0.45)' : 'none'
                     }}
                   >
                     {tab.icon}

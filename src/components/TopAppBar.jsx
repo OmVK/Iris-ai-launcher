@@ -466,8 +466,8 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
     _glowColor = activeGlow.glow
     borderColor = activeGlow.color
   } else if (isListening) {
-    _glowColor = 'rgba(0, 242, 255, 0.9)'
-    borderColor = 'rgba(0, 242, 255, 0.95)'
+    _glowColor = 'rgba(var(--primary-rgb), 0.9)'
+    borderColor = 'rgba(var(--primary-rgb), 0.95)'
   } else if (isSpeaking) {
     _glowColor = 'rgba(168, 85, 247, 0.85)'
     borderColor = 'rgba(168, 85, 247, 0.9)'
@@ -697,9 +697,9 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
           background: isAiActive ? 'rgba(6, 10, 20, 0.72)' : 'rgba(6, 9, 18, 0.96)',
           backdropFilter: isAiActive ? 'blur(14px)' : 'none',
           WebkitBackdropFilter: isAiActive ? 'blur(14px)' : 'none',
-          border: isAiActive ? '1.5px solid rgba(0, 242, 255, 0.95)' : `1px solid ${borderColor}`,
+          border: isAiActive ? '1.5px solid rgba(var(--primary-rgb), 0.95)' : `1px solid ${borderColor}`,
           boxShadow: isAiActive
-            ? '0 0 32px rgba(0, 242, 255, 0.95), 0 0 64px rgba(168, 85, 247, 0.8), 0 0 92px rgba(236, 72, 153, 0.55), inset 0 0 18px rgba(0, 242, 255, 0.85)'
+            ? '0 0 32px rgba(var(--primary-rgb), 0.95), 0 0 64px rgba(168, 85, 247, 0.8), 0 0 92px rgba(236, 72, 153, 0.55), inset 0 0 18px rgba(var(--primary-rgb), 0.85)'
             : isPoppingNotif && activeGlow
               ? `0 10px 28px ${activeGlow.glow}`
               : expanded
@@ -1105,7 +1105,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                   type="button"
                   onClick={(e) => { e.stopPropagation(); setExpandedTab('telemetry'); HapticFeedback.light() }}
                   className={`py-1 px-1.5 rounded-lg font-mono-data text-[8.5px] font-bold tracking-wider transition-colors truncate ${expandedTab === 'telemetry'
-                    ? 'bg-primary-fixed-dim/30 text-primary-fixed-dim border border-primary-fixed-dim/40 shadow-[0_0_8px_rgba(0,242,255,0.25)]'
+                    ? 'bg-primary-fixed-dim/30 text-primary-fixed-dim border border-primary-fixed-dim/40 shadow-[0_0_8px_rgba(var(--primary-rgb),0.25)]'
                     : 'text-white/45 hover:text-white/75'
                     }`}
                 >

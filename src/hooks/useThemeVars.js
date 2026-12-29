@@ -13,6 +13,7 @@ export default function useThemeVars({ themeColor, glassOpacity, darkGlassTheme 
   useEffect(() => {
     const [rgb, hex, hexSec] = COLOR_MAP[themeColor] || COLOR_MAP.cyan
     document.documentElement.style.setProperty('--primary-rgb', rgb)
+    document.documentElement.style.setProperty('--primary-rgb-space', rgb.replace(/,\s*/g, ' '))
     document.documentElement.style.setProperty('--primary-color', hex)
     document.documentElement.style.setProperty('--primary-color-secondary', hexSec)
   }, [themeColor])

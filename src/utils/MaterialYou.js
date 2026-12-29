@@ -99,6 +99,7 @@ function applyDynamicColors(colors) {
   const root = document.documentElement
   if (colors.primaryRgb) {
     root.style.setProperty('--primary-rgb', colors.primaryRgb)
+    root.style.setProperty('--primary-rgb-space', colors.primaryRgb.replace(/,\s*/g, ' '))
   }
   if (colors.primary) {
     root.style.setProperty('--primary-color', colors.primary)

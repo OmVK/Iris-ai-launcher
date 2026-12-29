@@ -8,6 +8,7 @@
   --primary-color: #00dbe7;
   --primary-color-secondary: #00f2ff;
   --primary-rgb: 0, 219, 231;
+  --primary-rgb-space: 0 219 231;
   --wallpaper-bg: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
   --spring-expand: cubic-bezier(0.22, 1.38, 0.36, 1);
   --spring-collapse: cubic-bezier(0.22, 1.18, 0.36, 1);
