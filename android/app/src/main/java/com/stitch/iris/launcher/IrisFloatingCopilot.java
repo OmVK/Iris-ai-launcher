@@ -6461,7 +6461,8 @@ public class IrisFloatingCopilot {
                     userPrompt = lastExtractedContext + prevContext + "\nUser Question: " + question;
                 }
 
-                String response = queryLLMDirect(systemPrompt, userPrompt, null, requestedMaxTokens);
+                boolean includeHistory = action.startsWith("ASK:") || action.startsWith("INTERVIEW_");
+                String response = queryLLMDirect(systemPrompt, userPrompt, null, requestedMaxTokens, includeHistory);
                 lastAiResponse = response != null ? response : "";
                 mainHandler.post(() -> {
                     setSkeletonVisible(false);
@@ -6856,10 +6857,13 @@ public class IrisFloatingCopilot {
             JSONArray arr = new JSONArray(raw);
             if (arr.length() == 0) return "";
             StringBuilder sb = new StringBuilder("\n[PERSISTENT LONG-TERM USER MEMORY VAULT — FACTS YOU REMEMBER ABOUT THE USER]:\n");
-            for (int i = 0; i < arr.length(); i++) {
+            int start = Math.max(0, arr.length() - 10);
+            int num = 1;
+            for (int i = start; i < arr.length(); i++) {
                 String fact = arr.optString(i, "").trim();
                 if (!fact.isEmpty()) {
-                    sb.append(i + 1).append(". ").append(fact).append("\n");
+                    if (fact.length() > 200) fact = fact.substring(0, 200) + "...";
+                    sb.append(num++).append(". ").append(fact).append("\n");
                 }
             }
             return sb.toString();
@@ -6953,6 +6957,10 @@ public class IrisFloatingCopilot {
     }
 
     private String queryLLMDirect(String systemPrompt, String userPrompt, String cleanUserTurnForHistory, int maxTokens) throws Exception {
+        return queryLLMDirect(systemPrompt, userPrompt, cleanUserTurnForHistory, maxTokens, true);
+    }
+
+    private String queryLLMDirect(String systemPrompt, String userPrompt, String cleanUserTurnForHistory, int maxTokens, boolean includeHistory) throws Exception {
         final int effectiveMaxTokens = Math.max(256, Math.min(2048, maxTokens));
         String memoryBlock = loadNativeMemoryBlock();
         String enrichedSystemPrompt = systemPrompt + (memoryBlock.isEmpty() ? "" : ("\n" + memoryBlock));
@@ -7012,7 +7020,7 @@ public class IrisFloatingCopilot {
         if ("GROQ".equalsIgnoreCase(effectiveBackend)) {
             String groqModel = prefs.getString(KEY_GROQ_MODEL, "llama-3.3-70b-versatile");
             try {
-                rawResult = callGroqDirect(effectiveKey.trim(), groqModel, enrichedSystemPrompt, userPrompt, effectiveMaxTokens);
+                rawResult = callGroqDirect(effectiveKey.trim(), groqModel, enrichedSystemPrompt, userPrompt, effectiveMaxTokens, includeHistory);
             } catch (Exception firstErr) {
                 if (isNonRetryableAuthOrQuotaError(firstErr.getMessage())) {
                     throw firstErr;
@@ -7020,7 +7028,7 @@ public class IrisFloatingCopilot {
                 String fallback = discoverActiveGroqModel(effectiveKey.trim(), groqModel);
                 if (fallback != null && !fallback.equals(groqModel)) {
                     prefs.edit().putString(KEY_GROQ_MODEL, fallback).apply();
-                    rawResult = callGroqDirect(effectiveKey.trim(), fallback, enrichedSystemPrompt, userPrompt, effectiveMaxTokens);
+                    rawResult = callGroqDirect(effectiveKey.trim(), fallback, enrichedSystemPrompt, userPrompt, effectiveMaxTokens, includeHistory);
                 } else {
                     throw firstErr;
                 }
@@ -7031,7 +7039,7 @@ public class IrisFloatingCopilot {
                 prefs.edit().putString(KEY_MODEL, cleanModel).apply();
             }
             try {
-                rawResult = callGeminiDirect(effectiveKey.trim(), cleanModel, enrichedSystemPrompt, userPrompt, effectiveMaxTokens);
+                rawResult = callGeminiDirect(effectiveKey.trim(), cleanModel, enrichedSystemPrompt, userPrompt, effectiveMaxTokens, includeHistory);
             } catch (Exception firstErr) {
                 if (isNonRetryableAuthOrQuotaError(firstErr.getMessage())) {
                     throw firstErr;
@@ -7050,7 +7058,7 @@ public class IrisFloatingCopilot {
                 String recovered = null;
                 for (String fbModel : fallbackCandidates) {
                     try {
-                        recovered = callGeminiDirect(effectiveKey.trim(), fbModel, enrichedSystemPrompt, userPrompt, effectiveMaxTokens);
+                        recovered = callGeminiDirect(effectiveKey.trim(), fbModel, enrichedSystemPrompt, userPrompt, effectiveMaxTokens, includeHistory);
                         prefs.edit().putString(KEY_MODEL, fbModel).apply();
                         break;
                     } catch (Exception fbErr) {
@@ -7071,7 +7079,7 @@ public class IrisFloatingCopilot {
         return rawResult;
     }
 
-    private String callGroqDirect(String apiKey, String modelId, String systemPrompt, String userPrompt, int maxTokens) throws Exception {
+    private String callGroqDirect(String apiKey, String modelId, String systemPrompt, String userPrompt, int maxTokens, boolean includeHistory) throws Exception {
         HttpURLConnection conn = null;
         try {
             URL url = new URL("https://api.groq.com/openai/v1/chat/completions");
@@ -7087,15 +7095,17 @@ public class IrisFloatingCopilot {
             body.put("model", modelId);
             JSONArray messages = new JSONArray();
             messages.put(new JSONObject().put("role", "system").put("content", systemPrompt));
-            JSONArray history = loadNativeConversationHistory();
-            int histStart = Math.max(0, history.length() - 10);
-            for (int i = histStart; i < history.length(); i++) {
-                JSONObject turn = history.optJSONObject(i);
-                if (turn != null) {
-                    String r = turn.optString("role", "");
-                    String t = turn.optString("text", "");
-                    if (("user".equals(r) || "assistant".equals(r)) && !t.isEmpty()) {
-                        messages.put(new JSONObject().put("role", r).put("content", t));
+            if (includeHistory) {
+                JSONArray history = loadNativeConversationHistory();
+                int histStart = Math.max(0, history.length() - 4);
+                for (int i = histStart; i < history.length(); i++) {
+                    JSONObject turn = history.optJSONObject(i);
+                    if (turn != null) {
+                        String r = turn.optString("role", "");
+                        String t = turn.optString("text", "");
+                        if (("user".equals(r) || "assistant".equals(r)) && !t.isEmpty()) {
+                            messages.put(new JSONObject().put("role", r).put("content", t));
+                        }
                     }
                 }
             }
@@ -7122,7 +7132,7 @@ public class IrisFloatingCopilot {
         }
     }
 
-    private String callGeminiDirect(String apiKey, String modelId, String systemPrompt, String userPrompt, int maxTokens) throws Exception {
+    private String callGeminiDirect(String apiKey, String modelId, String systemPrompt, String userPrompt, int maxTokens, boolean includeHistory) throws Exception {
         HttpURLConnection conn = null;
         try {
             URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/" + modelId + ":generateContent");
@@ -7136,8 +7146,6 @@ public class IrisFloatingCopilot {
 
             JSONObject body = new JSONObject();
             JSONArray contents = new JSONArray();
-            JSONArray history = loadNativeConversationHistory();
-            int histStart = Math.max(0, history.length() - 10);
             boolean isGemma = modelId != null && modelId.toLowerCase().contains("gemma");
             if (isGemma) {
                 String combinedPrompt = "[System Instructions]:\n" + systemPrompt + "\n\n[User Request]:\n" + userPrompt;
@@ -7146,22 +7154,26 @@ public class IrisFloatingCopilot {
             } else {
                 // Guarantee strict user/model alternation starting with "user" so Gemini never returns HTTP 400
                 String lastRole = "";
-                for (int i = histStart; i < history.length(); i++) {
-                    JSONObject turn = history.optJSONObject(i);
-                    if (turn != null) {
-                        String r = turn.optString("role", "");
-                        String t = turn.optString("text", "");
-                        if (!t.isEmpty() && ("user".equals(r) || "assistant".equals(r))) {
-                            String gemRole = "user".equals(r) ? "user" : "model";
-                            if (contents.length() == 0 && "model".equals(gemRole)) continue;
-                            if (gemRole.equals(lastRole)) continue;
-                            contents.put(new JSONObject().put("role", gemRole).put("parts", new JSONArray().put(new JSONObject().put("text", t))));
-                            lastRole = gemRole;
+                if (includeHistory) {
+                    JSONArray history = loadNativeConversationHistory();
+                    int histStart = Math.max(0, history.length() - 4);
+                    for (int i = histStart; i < history.length(); i++) {
+                        JSONObject turn = history.optJSONObject(i);
+                        if (turn != null) {
+                            String r = turn.optString("role", "");
+                            String t = turn.optString("text", "");
+                            if (!t.isEmpty() && ("user".equals(r) || "assistant".equals(r))) {
+                                String gemRole = "user".equals(r) ? "user" : "model";
+                                if (contents.length() == 0 && "model".equals(gemRole)) continue;
+                                if (gemRole.equals(lastRole)) continue;
+                                contents.put(new JSONObject().put("role", gemRole).put("parts", new JSONArray().put(new JSONObject().put("text", t))));
+                                lastRole = gemRole;
+                            }
                         }
                     }
-                }
-                if ("user".equals(lastRole) && contents.length() > 0) {
-                    contents.remove(contents.length() - 1);
+                    if ("user".equals(lastRole) && contents.length() > 0) {
+                        contents.remove(contents.length() - 1);
+                    }
                 }
                 contents.put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", userPrompt))));
                 body.put("contents", contents);
