@@ -195,12 +195,22 @@ public class IrisAccessibilityService extends AccessibilityService {
         boolean isUp = "up".equalsIgnoreCase(direction) || "backward".equalsIgnoreCase(direction);
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root != null) {
-            AccessibilityNodeInfo scrollable = findScrollableNode(root);
-            if (scrollable != null) {
-                int act = isUp
-                        ? AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-                        : AccessibilityNodeInfo.ACTION_SCROLL_FORWARD;
-                if (scrollable.performAction(act)) return true;
+            AccessibilityNodeInfo scrollable = null;
+            try {
+                scrollable = findScrollableNode(root);
+                if (scrollable != null) {
+                    int act = isUp
+                            ? AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                            : AccessibilityNodeInfo.ACTION_SCROLL_FORWARD;
+                    if (scrollable.performAction(act)) return true;
+                }
+            } finally {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    if (scrollable != null && scrollable != root) {
+                        try { scrollable.recycle(); } catch (Exception ignored) {}
+                    }
+                    try { root.recycle(); } catch (Exception ignored) {}
+                }
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

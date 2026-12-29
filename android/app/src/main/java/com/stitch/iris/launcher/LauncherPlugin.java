@@ -5898,7 +5898,6 @@ public class LauncherPlugin extends Plugin {
     }
 
     @PluginMethod
-    @SuppressWarnings("deprecation")
     public void getWifiDiagnostics(PluginCall call) {
         networkExecutor.execute(() -> {
             try {
@@ -5907,110 +5906,7 @@ public class LauncherPlugin extends Plugin {
                     call.reject("Context unavailable");
                     return;
                 }
-                android.net.ConnectivityManager cm = (android.net.ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
-                android.net.Network active = cm != null ? cm.getActiveNetwork() : null;
-                android.net.NetworkCapabilities caps = (cm != null && active != null) ? cm.getNetworkCapabilities(active) : null;
-                boolean isWifi = caps != null && caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI);
-                boolean isConnected = active != null && caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
-
-                String ip = "Unavailable";
-                String gateway = "Unavailable";
-                JSArray dnsList = new JSArray();
-                if (cm != null && active != null) {
-                    android.net.LinkProperties lp = cm.getLinkProperties(active);
-                    if (lp != null) {
-                        for (android.net.LinkAddress la : lp.getLinkAddresses()) {
-                            java.net.InetAddress addr = la.getAddress();
-                            if (addr instanceof java.net.Inet4Address && !addr.isLoopbackAddress()) {
-                                ip = addr.getHostAddress();
-                                break;
-                            }
-                        }
-                        for (android.net.RouteInfo ri : lp.getRoutes()) {
-                            if (ri.isDefaultRoute() && ri.getGateway() instanceof java.net.Inet4Address) {
-                                String gw = ri.getGateway().getHostAddress();
-                                if (gw != null && !"0.0.0.0".equals(gw)) {
-                                    gateway = gw;
-                                    break;
-                                }
-                            }
-                        }
-                        for (java.net.InetAddress dns : lp.getDnsServers()) {
-                            if (dns != null && dns.getHostAddress() != null) {
-                                dnsList.put(dns.getHostAddress());
-                            }
-                        }
-                    }
-                }
-
-                String ssid = isWifi ? "Hidden (Grant Location)" : "Not on Wi-Fi";
-                String bssid = "Restricted";
-                int rssi = 0;
-                int linkSpeedMbps = 0;
-                int frequencyMhz = 0;
-                if (isWifi) {
-                    android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-                    android.net.wifi.WifiInfo info = wm != null ? wm.getConnectionInfo() : null;
-                    if (info != null) {
-                        String rawSsid = info.getSSID();
-                        if (rawSsid != null && !rawSsid.isEmpty() && !"<unknown ssid>".equalsIgnoreCase(rawSsid)) {
-                            ssid = rawSsid.replaceAll("^\"|\"$", "");
-                        }
-                        String rawBssid = info.getBSSID();
-                        if (rawBssid != null && !rawBssid.isEmpty() && !"02:00:00:00:00:00".equals(rawBssid)) {
-                            bssid = rawBssid;
-                        }
-                        rssi = info.getRssi();
-                        linkSpeedMbps = info.getLinkSpeed();
-                        frequencyMhz = info.getFrequency();
-                    }
-                }
-
-                long latencyMs = -1;
-                if (isWifi && !"Unavailable".equals(gateway)) {
-                    int[] probePorts = { 80, 443, 53 };
-                    for (int p : probePorts) {
-                        long t0 = System.currentTimeMillis();
-                        try (java.net.Socket s = new java.net.Socket()) {
-                            s.connect(new java.net.InetSocketAddress(gateway, p), 600);
-                            latencyMs = Math.max(1, System.currentTimeMillis() - t0);
-                            break;
-                        } catch (Exception ignored) {}
-                    }
-                }
-
-                JSArray portsScanned = new JSArray();
-                if (isWifi && !"Unavailable".equals(gateway)) {
-                    int[] ports = { 80, 443, 22, 23, 8080 };
-                    String[] services = { "HTTP (Router Admin)", "HTTPS Admin", "SSH", "Telnet (Unencrypted)", "Alt-Web Console" };
-                    for (int i = 0; i < ports.length; i++) {
-                        String status = "CLOSED";
-                        try (java.net.Socket s = new java.net.Socket()) {
-                            s.connect(new java.net.InetSocketAddress(gateway, ports[i]), 350);
-                            status = "OPEN";
-                        } catch (Exception ignored) {}
-                        JSObject entry = new JSObject();
-                        entry.put("port", ports[i]);
-                        entry.put("service", services[i]);
-                        entry.put("status", status);
-                        portsScanned.put(entry);
-                    }
-                }
-
-                JSObject ret = new JSObject();
-                ret.put("isConnected", isConnected);
-                ret.put("isWifi", isWifi);
-                ret.put("ssid", ssid);
-                ret.put("bssid", bssid);
-                ret.put("ip", ip);
-                ret.put("gateway", gateway);
-                ret.put("dnsServers", dnsList);
-                ret.put("signalStrength", rssi);
-                ret.put("linkSpeedMbps", linkSpeedMbps);
-                ret.put("frequencyMhz", frequencyMhz);
-                ret.put("latencyMs", latencyMs);
-                ret.put("portsScanned", portsScanned);
-                call.resolve(ret);
+                call.resolve(NetworkDiagnosticsHelper.collectWifiDiagnostics(ctx));
             } catch (Exception e) {
                 call.reject("Wi-Fi diagnostics failed: " + e.getMessage());
             }

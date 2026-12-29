@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useShallow } from 'zustand/react/shallow'
 import TopAppBar from './components/TopAppBar'
 import BottomNavBar from './components/BottomNavBar'
@@ -579,15 +580,23 @@ export default function App() {
       </ErrorBoundary>
       <BottomNavBar activePage={activePage} setActivePage={setActivePage} showAppLabels={showAppLabels} />
       <Suspense fallback={null}>
-        {showChronoLock && <ChronoPinLock onUnlockSuccess={handleUnlockSuccess} onClose={() => setShowChronoLock(false)} source={chronoTarget} />}
-        {showVaultExplorer && (
-          <VaultExplorer
-            vaultTab={vaultTab} setVaultTab={setVaultTab} lockedApps={lockedApps} installedApps={installedApps}
-            isVaultUnlocked={isVaultUnlocked} onToggleAppLock={toggleAppLock}
-            onTriggerUnlock={(t) => { setChronoTarget(t); setShowChronoLock(true) }}
-            onClose={() => setShowVaultExplorer(false)} onUnlock={setIsVaultUnlocked} onLaunchApp={handleLaunchApp}
-          />
-        )}
+        <AnimatePresence>
+          {showChronoLock && (
+            <motion.div key="chrono-lock" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ type: 'spring', stiffness: 320, damping: 28 }} className="fixed inset-0 z-50">
+              <ChronoPinLock onUnlockSuccess={handleUnlockSuccess} onClose={() => setShowChronoLock(false)} source={chronoTarget} />
+            </motion.div>
+          )}
+          {showVaultExplorer && (
+            <motion.div key="vault-explorer" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ type: 'spring', stiffness: 320, damping: 28 }} className="fixed inset-0 z-40">
+              <VaultExplorer
+                vaultTab={vaultTab} setVaultTab={setVaultTab} lockedApps={lockedApps} installedApps={installedApps}
+                isVaultUnlocked={isVaultUnlocked} onToggleAppLock={toggleAppLock}
+                onTriggerUnlock={(t) => { setChronoTarget(t); setShowChronoLock(true) }}
+                onClose={() => setShowVaultExplorer(false)} onUnlock={setIsVaultUnlocked} onLaunchApp={handleLaunchApp}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
         {showLiveConfigModal && (
           <LiveConfigModal
             liveSetupEngine={liveSetupEngine} setLiveSetupEngine={setLiveSetupEngine}
