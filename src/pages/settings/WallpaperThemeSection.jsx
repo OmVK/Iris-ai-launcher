@@ -130,13 +130,20 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
       <div className="space-y-2">
         <p className="text-[7.5px] text-on-surface-variant/40 uppercase">THEME PRESETS</p>
         <div className="grid grid-cols-2 gap-2">
-          {Object.values(presets).map(preset => (
-            <button key={preset.id} onClick={() => handleApplyPreset(preset)}
-              className="p-2 rounded border border-white/10 bg-black/20 text-left hover:bg-white/5 transition-all active:scale-95">
-              <span className="text-[9px] text-white/80 font-bold block">{preset.name}</span>
-              <span className="text-[7px] text-white/40">{preset.description}</span>
-            </button>
-          ))}
+          {Object.values(presets).map(preset => {
+            const isActive = preset.themeColor === themeColor && preset.wallpaper === wallpaper && preset.activeLiveWallpaper === activeLiveWallpaper
+            return (
+              <button key={preset.id} type="button" onClick={() => handleApplyPreset(preset)}
+                className={`p-2 rounded border text-left transition-colors active:scale-95 ${
+                  isActive
+                    ? 'border-primary-fixed-dim/70 bg-primary-fixed-dim/15'
+                    : 'border-white/10 bg-black/20 hover:bg-white/5'
+                }`}>
+                <span className={`text-[9px] font-bold block ${isActive ? 'text-primary-fixed-dim' : 'text-white/80'}`}>{preset.name}</span>
+                <span className="text-[7px] text-white/45">{preset.description}</span>
+              </button>
+            )
+          })}
         </div>
       </div>
 

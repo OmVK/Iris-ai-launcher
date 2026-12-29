@@ -32,7 +32,7 @@ export default function TransitionsSection({ expandedSections, toggleSection, gl
           <div className="space-y-2 pt-1 border-t border-transparent">
             <p className="text-[7.5px] text-on-surface-variant/40 uppercase">CHOOSE EFFECT EASING SPEED-CURVE</p>
             <div className="grid grid-cols-3 gap-2">
-              {[{ id: 'SMOOTH', label: 'Smooth (Ease-Out)', desc: 'decelerating bezier' }, { id: 'CRISP', label: 'Crisp (Linear)', desc: 'constant acceleration' }, { id: 'SPRING', label: 'Spring (Elastic)', desc: 'dynamic bouncy spring' }].map(curve => (
+              {[{ id: 'SMOOTH', label: 'Smooth (Ease-Out)', desc: 'decelerating bezier' }, { id: 'CRISP', label: 'Crisp (Snappy)', desc: 'fast ease-out' }, { id: 'SPRING', label: 'Spring (Elastic)', desc: 'dynamic bouncy spring' }].map(curve => (
                 <button key={curve.id} onClick={() => setPageTransitionEasing(curve.id)} className={`p-2 rounded border text-left transition-all active:scale-95 flex flex-col justify-between h-14 ${pageTransitionEasing === curve.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
                   <span className="font-bold text-[8.5px] truncate">{curve.label}</span>
                   <span className="text-[6px] text-on-surface-variant/45 truncate uppercase">{curve.desc}</span>
