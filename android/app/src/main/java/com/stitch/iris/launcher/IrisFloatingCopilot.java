@@ -97,6 +97,7 @@ public class IrisFloatingCopilot {
     public static final String KEY_USER_STYLE = "copilot_user_style";
     public static final String KEY_PERSONA_MODE = "copilot_persona_mode";
     public static final String KEY_USER_BIO = "copilot_user_bio";
+    public static final String KEY_USER_NAME = "copilot_user_name";
     public static final String KEY_CLIPBOARD_TRIGGER = "copilot_clipboard_trigger";
     public static final String KEY_COPILOT_STYLE = "copilot_display_style";
     private static final String KEY_BACKEND = "copilot_backend";
@@ -151,6 +152,7 @@ public class IrisFloatingCopilot {
     private String userStyle = "NATURAL";
     private String personaMode = "AUTO";
     private String userBio = "";
+    private String userName = "";
     private static final android.graphics.Typeface TYPEFACE_REGULAR =
             android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL);
     private static final android.graphics.Typeface TYPEFACE_MEDIUM =
@@ -577,6 +579,7 @@ public class IrisFloatingCopilot {
         this.userStyle = prefs.getString(KEY_USER_STYLE, "NATURAL");
         this.personaMode = prefs.getString(KEY_PERSONA_MODE, "AUTO");
         this.userBio = prefs.getString(KEY_USER_BIO, "");
+        this.userName = prefs.getString(KEY_USER_NAME, "");
         this.clipboardTrigger = prefs.getBoolean(KEY_CLIPBOARD_TRIGGER, true);
         String rawStyle = prefs.getString(KEY_COPILOT_STYLE, "KEYBOARD_BAR");
         this.copilotStyle = "SIDE_PILL".equalsIgnoreCase(rawStyle) ? "EDGE_HANDLE" : rawStyle;
@@ -6040,10 +6043,18 @@ public class IrisFloatingCopilot {
     }
 
     private String getUserBioDirective() {
-        if (userBio != null && !userBio.trim().isEmpty()) {
-            return "\nUser Resume / Study Profile Context: \"" + userBio.trim() + "\"\n";
+        String cleanName = userName != null ? userName.trim() : "";
+        String cleanBio = userBio != null ? userBio.trim() : "";
+        if (cleanName.isEmpty() && cleanBio.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder("\n[USER IDENTITY — WHO [ME] IS]: ");
+        if (!cleanName.isEmpty()) {
+            sb.append("Name/Aliases: \"").append(cleanName).append("\". ");
         }
-        return "";
+        if (!cleanBio.isEmpty()) {
+            sb.append("Role/Profile: \"").append(cleanBio).append("\".");
+        }
+        sb.append("\n");
+        return sb.toString();
     }
 
     private String fetchWikipediaFacts(String queryText) {
@@ -6389,10 +6400,11 @@ public class IrisFloatingCopilot {
                             + "1. IDENTITY: Write strictly in the first person (\"I\", \"me\", \"my\") as the human user [ME]. NEVER identify as an AI, NEVER mention \"Iris\" or \"Iris Copilot\", and NEVER sound like a customer-service bot.\n"
                             + "2. SPEAKER DIRECTION: [ME] is the phone owner sending this message. [PARTNER] is the other person. Answer [PARTNER]'s questions/comments from [ME]'s point of view. If [ME] sent the very last message on screen, write a natural follow-up from [ME] (do NOT answer [ME]'s own message as if you were [PARTNER]).\n"
                             + "3. TOPIC BOUNDARY ISOLATION: Focus 100% on the [ACTIVE CURRENT TOPIC] and the >>> LATEST ACTIVE TURN TO RESPOND TO <<<. Completely ignore any finished discussions inside [OLDER RESOLVED TOPIC — ENDED EARLIER]. Never mix old resolved topics with the new active topic.\n"
+                            + "3b. @MENTIONS & BLAME GUARD: Write strictly from [ME]'s own name/role. If a message @tags or addresses another person by name (not [ME]), do NOT reply on their behalf or claim their task—stay in [ME]'s role (acknowledge, coordinate, or ask them for an update). Do NOT automatically apologize or accept personal blame for team/group issues unless the chat clearly shows [ME] is personally responsible.\n"
                             + "4. " + langLockRule + "\n"
                             + "5. TONE & LENGTH: " + toneSpec.promptDirective + contactToneSuffix + styleDir + liveFingerprintLine
                             + "\nReturn ONLY a valid JSON array of 3 strings: [\"reply1\", \"reply2\", \"reply3\"]. No markdown wrapper, no explanation.";
-                    userPrompt = effectiveContext + "\nGhostwrite 3 ready-to-send replies from [ME] for the active current topic now:";
+                    userPrompt = bioDir + effectiveContext + "\nGhostwrite 3 ready-to-send replies from [ME] for the active current topic now:";
                 } else if ("SCAM_CHECK".equals(action)) {
                     requestedMaxTokens = 950;
                     systemPrompt = "You are an elite Cybersecurity & Anti-Phishing Analyst protecting the phone user. Analyze the messages, sender cues, pressure tactics, payment/OTP requests, and URLs visible on this screen.\n"
@@ -6430,7 +6442,7 @@ public class IrisFloatingCopilot {
                             + "1. " + langLockRule + "\n"
                             + "2. TONE & LENGTH: " + toneSpec.promptDirective + contactToneSuffix + styleDir + liveFingerprintLine
                             + "\nNEVER mention Iris Copilot or sound like an AI. Return ONLY a JSON array of 3 strings: [\"version1\", \"version2\", \"version3\"].";
-                    userPrompt = effectiveContext + "\nRewrite [ME]'s draft:";
+                    userPrompt = bioDir + effectiveContext + "\nRewrite [ME]'s draft:";
                 } else if (action.startsWith("REFINE_SHORT:")) {
                     String orig = action.substring("REFINE_SHORT:".length());
                     systemPrompt = "Rewrite the user's 1st-person message in 2 shorter, punchier human variations in the exact same language without losing its meaning. Return ONLY a JSON array of 2 strings: [\"short1\", \"short2\"].";
@@ -6454,7 +6466,7 @@ public class IrisFloatingCopilot {
                             + "1. " + langLockRule + "\n"
                             + "2. TONE & LENGTH: " + toneSpec.promptDirective + contactToneSuffix + styleDir + liveFingerprintLine
                             + "\nNEVER speak as an AI or mention Iris Copilot. Return ONLY a JSON array of 3 strings: [\"draft1\", \"draft2\", \"draft3\"]. No markdown wrapper, no filler.";
-                    userPrompt = effectiveContext + "\nGhostwrite 3 messages from [ME] for this instruction: " + instruction;
+                    userPrompt = bioDir + effectiveContext + "\nGhostwrite 3 messages from [ME] for this instruction: " + instruction;
                 } else if (action.startsWith("ASK:")) {
                     String question = action.substring("ASK:".length());
                     String prevContext = !lastAiResponse.isEmpty() ? "\nPrevious Copilot Response:\n" + lastAiResponse + "\n" : "";

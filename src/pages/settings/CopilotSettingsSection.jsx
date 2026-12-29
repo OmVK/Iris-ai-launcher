@@ -48,6 +48,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
     userStyle: 'NATURAL',
     personaMode: 'AUTO',
     userBio: '',
+    userName: '',
     clipboardTrigger: true,
     copilotStyle: 'KEYBOARD_BAR',
     serviceRunning: true,
@@ -71,7 +72,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
   }
 
   const handleSaveBio = () => {
-    applySetting({ userBio: settings.userBio })
+    applySetting({ userName: (settings.userName || '').trim(), userBio: settings.userBio })
     setBioSaved(true)
     setTimeout(() => setBioSaved(false), 2000)
   }
@@ -161,7 +162,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <p className="text-[10px]">Resume / Study Profile Context</p>
+            <p className="text-[10px]">About Me / Role &amp; @Mentions</p>
             <button
               type="button"
               onClick={handleSaveBio}
@@ -170,11 +171,18 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
               {bioSaved ? 'SAVED!' : 'SAVE PROFILE'}
             </button>
           </div>
+          <input
+            type="text"
+            value={settings.userName || ''}
+            onChange={(e) => setSettings((prev) => ({ ...prev, userName: e.target.value }))}
+            placeholder="Your name or @mention aliases (e.g. Om, Alex)"
+            className="w-full bg-black/40 border border-outline-variant/30 rounded px-2.5 py-1.5 text-[9.5px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim font-mono-data"
+          />
           <textarea
             rows={2}
             value={settings.userBio || ''}
             onChange={(e) => setSettings((prev) => ({ ...prev, userBio: e.target.value }))}
-            placeholder="e.g. Full-Stack React & Android Dev, 3 yrs exp, built custom OS launcher (Used by Interview & Student modes)"
+            placeholder="e.g. Manager handling server workgroup — stay calm, coordinate/delegate, don't take blame for team issues (Used by Replies, Interview & Student modes)"
             className="w-full bg-black/40 border border-outline-variant/30 rounded px-2.5 py-1.5 text-[9.5px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim font-mono-data"
           />
         </div>
