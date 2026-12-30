@@ -252,9 +252,9 @@ export default function App() {
   }, [loadNativeApps])
 
   useEffect(() => {
-    const needsPan = !showArcSearch && (activePage === 'assistant' || activePage === 'settings' || activePage === 'private' || activePage === 'iris_tools')
+    const needsRoom = !showArcSearch && (activePage === 'assistant' || activePage === 'settings' || activePage === 'private' || activePage === 'iris_tools')
     import('./components/LauncherPlugin').then(({ setSoftInputMode }) => {
-      setSoftInputMode(needsPan ? 'adjustPan' : 'adjustNothing')
+      setSoftInputMode(needsRoom ? 'adjustResize' : 'adjustNothing')
     }).catch(() => {})
   }, [activePage, showArcSearch])
 

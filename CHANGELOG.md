@@ -3,6 +3,7 @@
 All notable changes to IRIS AI Launcher are documented here.
 
 ## [1.4.0] - 2026-12-30
+- **Patch, build 301, keyboard fix**: Opening the keyboard in Settings, Iris AI, IRIS Tools or the Private Vault no longer leaves a blank gray area on the screen.
 - **Patch, build 300, glass you control**: The top bar now has the same blurred glass as the dock. Settings > Display has two new sliders, Top Bar & Dock Opacity and Blur Strength, and Card Glass Opacity now also works in Iris AI, opened tools and the search boxes.
 - **Patch, build 299, smooth blur**: The blur behind Search now fades in with the movement instead of appearing at the end. The dock keeps its glass look while pages change, and its bounce runs on the graphics chip.
 - **Patch, build 298, smoother motion**: Search, the app drawer, pages and folders now move on the phone's graphics chip, so they stay smooth even when the phone is busy. Blur waits until things stop moving, and the drawer opens without a pause when you let go.
