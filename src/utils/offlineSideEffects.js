@@ -1,4 +1,4 @@
-import { LocalNotifications } from '@capacitor/local-notifications'
+import { addReminder, canShowReminders } from './reminderScheduler'
 import { usePowerStore } from '../stores/powerStore'
 
 export async function handleSideEffect(effect, deps) {
@@ -237,24 +237,10 @@ export async function handleSideEffect(effect, deps) {
         if (effect.params.unit?.startsWith('hour')) secs *= 3600
 
         const triggerTime = new Date(Date.now() + secs * 1000)
-        const hour = triggerTime.getHours()
-        const minutes = triggerTime.getMinutes()
-
-        await LocalNotifications.requestPermissions()
-        await LocalNotifications.schedule({
-          notifications: [
-            {
-              title: "Iris Reminder",
-              body: effect.params.task,
-              id: Math.floor((Date.now() % 2000000000) + Math.floor(Math.random() * 10000)),
-              schedule: { at: triggerTime }
-            }
-          ]
-        })
-
-        try {
-          await LauncherPlugin.setAlarm({ hour, minutes, message: effect.params.task })
-        } catch (_) {}
+        addReminder(effect.params.task, triggerTime.getTime())
+        if (!(await canShowReminders({ ask: true }))) {
+          await LauncherPlugin.setAlarm({ hour: triggerTime.getHours(), minutes: triggerTime.getMinutes(), message: effect.params.task })
+        }
       } catch (e) {
         responseText = "I couldn't set the reminder."
       }

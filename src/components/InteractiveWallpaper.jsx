@@ -110,11 +110,11 @@ export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home
       const targetFps = Math.max(15, PowerSaveManager.getFeature('wallpaperFps') || 60)
       const targetInterval = 1000 / targetFps
 
-      if (targetFps < 60 && elapsed < targetInterval) {
+      if (elapsed < targetInterval - 2) {
         return
       }
 
-      lastTime = now - (elapsed % targetInterval)
+      lastTime = now - Math.min(2, elapsed % targetInterval)
 
       // Fetch dynamic theme color every 60 frames to prevent layout thrashing
       if (!ctx.primaryRgb || Math.random() < 0.02) {
@@ -209,7 +209,7 @@ export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home
           const dx = p.x - m.x
           const dy = p.y - m.y
           const dist = Math.sqrt(dx * dx + dy * dy)
-          if (dist < 130) {
+          if (dist > 0 && dist < 130) {
             const force = (130 - dist) / 130
             p.x += (dx / dist) * force * 1.8
             p.y += (dy / dist) * force * 1.8
@@ -218,7 +218,7 @@ export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home
           // Draw particle
           ctx.beginPath()
           ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2)
-          ctx.fillStyle = 'rgba(0, 219, 231, 0.45)'
+          ctx.fillStyle = `rgba(${themeRgb}, 0.45)`
           ctx.fill()
 
           // Draw connector links to other particles
@@ -260,8 +260,9 @@ export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home
       if (now - lastOrientationTime < 16) return
       lastOrientationTime = now
       if (e.gamma != null) {
-        mouseRef.current.targetX = Math.max(0, Math.min(window.innerWidth, window.innerWidth / 2 + e.gamma * 3))
-        mouseRef.current.targetY = Math.max(0, Math.min(window.innerHeight, window.innerHeight / 2 + (e.beta || 0) * 3))
+        const scale = canvas.width / getW()
+        mouseRef.current.targetX = Math.max(0, Math.min(canvas.width, canvas.width / 2 + e.gamma * 3 * scale))
+        mouseRef.current.targetY = Math.max(0, Math.min(canvas.height, canvas.height / 2 + (e.beta || 0) * 3 * scale))
       }
     }
     window.addEventListener('deviceorientation', handleOrientation)

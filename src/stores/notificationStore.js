@@ -349,3 +349,14 @@ export const useNotificationStore = create((set, get) => ({
 }))
 
 export default useNotificationStore
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('IRIS_SECURE_VAULT_HYDRATED', () => {
+    const saved = loadSavedHistory()
+    if (saved.length === 0) return
+    useNotificationStore.setState((s) => {
+      const known = new Set(s.history.map((n) => n.id))
+      return { history: [...s.history, ...saved.filter((n) => n && !known.has(n.id))].slice(0, MAX_HISTORY) }
+    })
+  }, { once: true })
+}

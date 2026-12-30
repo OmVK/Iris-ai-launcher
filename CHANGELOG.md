@@ -2,6 +2,16 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.0.3] - 2026-12-30
+- **Reminders**: They now arrive as Android notifications, also when another app is open. Before, they only appeared while IRIS was on screen.
+- **Reminders**: "Remind me to ... in 10 minutes" asked through the AI assistant now goes off. You can also say "at 6pm" or "tomorrow at 9".
+- **Reminders**: Snooze always moves the reminder 15 minutes ahead, and a reminder you miss is no longer marked as done by itself.
+- **Your data**: Saving a task or note from the Copilot could erase your other tasks or notes after a restart. IRIS now waits until your saved data is unlocked.
+- **Stability**: Fixed crashes when no clock app is installed, when volume is blocked by Do Not Disturb, and when Android refuses to start the background service.
+- **Battery prompt**: IRIS asks about battery optimization once, not every time it starts.
+- **Speed**: Several app updates in a row reload the app list once. Clock and signal widgets stop while hidden, startup saves less data, and live wallpapers draw at most 60 times per second.
+- **Wallpaper**: Particles follow your theme color, and tilt is centered correctly.
+
 ## [1.0.2] - 2026-12-30
 - **Name**: The app is now called IRIS AI Launcher everywhere.
 - **Wording**: Setup, settings, widgets and the vault use plain words instead of sci-fi terms.

@@ -1,14 +1,10 @@
-import React, { useState, useEffect, memo } from 'react'
+import React, { useState, memo } from 'react'
 import { useThemeStore } from '../../stores/themeStore'
+import useVisibleClock from '../../hooks/useVisibleClock'
 
 export const ClockWidget = memo(function ClockWidget({ size = 'medium' }) {
-  const [time, setTime] = useState(new Date())
+  const time = useVisibleClock()
   const use24HourClock = useThemeStore((s) => s.use24HourClock)
-
-  useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000)
-    return () => clearInterval(timer)
-  }, [])
 
   const hours = use24HourClock ? time.getHours() : time.getHours() % 12 || 12
   const minutes = time.getMinutes().toString().padStart(2, '0')
@@ -34,12 +30,7 @@ export const ClockWidget = memo(function ClockWidget({ size = 'medium' }) {
 })
 
 export const AnalogClockWidget = memo(function AnalogClockWidget({ size = 120 }) {
-  const [time, setTime] = useState(new Date())
-
-  useEffect(() => {
-    const timer = setInterval(() => setTime(new Date()), 1000)
-    return () => clearInterval(timer)
-  }, [])
+  const time = useVisibleClock()
 
   const seconds = time.getSeconds()
   const minutes = time.getMinutes()

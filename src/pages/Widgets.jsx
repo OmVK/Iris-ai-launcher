@@ -167,9 +167,8 @@ export default function Widgets() {
   const [tasks, setTasks] = useState(() => {
     try {
       const saved = localStorage.getItem('iris_day_tasks')
-      return saved
-        ? JSON.parse(saved)
-        : []
+      const parsed = saved ? JSON.parse(saved) : []
+      return Array.isArray(parsed) ? parsed : []
     } catch {
       return []
     }
@@ -201,7 +200,8 @@ export default function Widgets() {
   const [customWidgets, setCustomWidgets] = useState(() => {
     try {
       const saved = localStorage.getItem('iris_custom_widgets')
-      return saved ? JSON.parse(saved) : []
+      const parsed = saved ? JSON.parse(saved) : []
+      return Array.isArray(parsed) ? parsed : []
     } catch {
       return []
     }
@@ -589,7 +589,7 @@ export default function Widgets() {
 
   const toggleTask = useCallback((id) => {
     setTasks((prev) => {
-      const next = prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t))
+      const next = prev.map((t) => (t.id === id ? { ...t, done: !t.done, completed: !t.done } : t))
       localStorage.setItem('iris_day_tasks', JSON.stringify(next))
       return next
     })

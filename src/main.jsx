@@ -8,6 +8,7 @@ import { Preferences } from '@capacitor/preferences'
 import { useAIStore } from './stores/aiStore'
 import { isProtectedKey } from './utils/secureStorage'
 import { encryptExistingMedia } from './utils/vaultMedia'
+import { TASKS_CHANGED_EVENT } from './utils/taskReminders'
 
 window.useGlobalHudIcons = localStorage.getItem('use_global_hud_icons') !== 'false'
 
@@ -22,6 +23,7 @@ function setupStorageBridge() {
       try { originalSetItem.apply(this, arguments) } catch (e) { if (e.name !== 'QuotaExceededError' && e.code !== 22 && e.code !== 1014) console.warn('CapacitorStorage setItem error:', e) }
       return
     }
+    if (key === 'iris_day_tasks') window.dispatchEvent(new CustomEvent(TASKS_CHANGED_EVENT))
     try { originalSetItem.apply(this, arguments) } catch (e) { if (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014) console.warn('LocalStorage Quota Exceeded:', e) }
     if (key !== 'custom_wallpaper' && !isProtectedKey(key)) {
       Preferences.set({ key, value: String(value) }).catch(console.error)
@@ -65,7 +67,7 @@ async function hydrateAsyncState() {
       ...toRemove.map(key => Preferences.remove({ key }).catch(() => {})),
       ...toFetch.map(async (key) => {
         const { value } = await Preferences.get({ key })
-        if (value !== null) {
+        if (value !== null && value !== localStorage.getItem(key)) {
           try { localStorage.setItem(key, value) } catch (e) { if (e.name !== 'QuotaExceededError') console.warn(`Failed to sync ${key}`, e) }
         }
       }),
@@ -93,7 +95,7 @@ async function deferBackgroundSync() {
 
     await Promise.all(keysToSync.map(async (key) => {
       const { value } = await Preferences.get({ key })
-      if (value !== null) {
+      if (value !== null && value !== localStorage.getItem(key)) {
         try { localStorage.setItem(key, value) } catch (e) { /* quota */ }
       }
     }))

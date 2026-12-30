@@ -99,6 +99,10 @@ export function isProtectedKey(key) {
   return PROTECTED_DATA_KEYS.has(key) || (typeof key === 'string' && (key.startsWith(OLD_PREFIX) || key.startsWith(KS_PREFIX)))
 }
 
+export const secureDataReady = new Promise((resolve) => {
+  window.addEventListener('IRIS_SECURE_VAULT_HYDRATED', () => resolve(), { once: true })
+})
+
 const memoryVault = new Map()
 const rawGetItem = Storage.prototype.getItem.bind(localStorage)
 const rawSetItem = Storage.prototype.setItem.bind(localStorage)

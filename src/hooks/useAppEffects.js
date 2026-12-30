@@ -7,6 +7,9 @@ import useBadgeStore from '../stores/badgeStore'
 import { useNotificationStore } from '../stores/notificationStore'
 import { closeOpenPicker } from '../utils/openPicker'
 import { normalizeCopilotSavedTask } from '../utils/copilotTaskSync'
+import { TASKS_CHANGED_EVENT, collectDueTasks, nextDueMs, snoozeTask } from '../utils/taskReminders'
+import { secureDataReady } from '../utils/secureStorage'
+import { canShowReminders, readDayTasks, syncTaskReminders } from '../utils/reminderScheduler'
 
 export default function useAppEffects({ isAppActive, setIsAppActive, setShowChronoLock, setShowVaultExplorer, setIsVaultUnlocked, setShowLiveConfigModal, setActivePage, loadNativeApps, lockedApps, fullscreenActive, isVaultUnlocked, powerSaveMode }) {
   useEffect(() => { setVaultPackages(lockedApps) }, [lockedApps])
@@ -69,10 +72,13 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
   // Package installation/uninstallation live sync
   useEffect(() => {
     if (!isNative) return
+    let reloadTimer = null
     const pkgListener = addPackageChangeListener(() => {
-      loadNativeApps()
+      clearTimeout(reloadTimer)
+      reloadTimer = setTimeout(loadNativeApps, 600)
     })
     return () => {
+      clearTimeout(reloadTimer)
       if (pkgListener && typeof pkgListener.remove === 'function') pkgListener.remove()
       else if (pkgListener && typeof pkgListener.then === 'function') pkgListener.then(h => h?.remove?.()).catch(() => {})
     }
@@ -90,36 +96,54 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
   }, [isAppActive, powerSaveMode])
 
   useEffect(() => {
-    if (!isAppActive) return
-    let lastCheckedMinute = -1
-    const checkTasks = () => {
-      const now = new Date()
-      if (now.getMinutes() === lastCheckedMinute) return
-      try {
-        const cached = localStorage.getItem('iris_day_tasks')
-        if (!cached) return
-        let tasks = JSON.parse(cached)
-        let changed = false
-        tasks.forEach(task => {
-          if (!task.done && task.time !== "ALL_DAY // DIRECTIVE" && !task.alarmTriggered) {
-            const rawIso = task.rawTime || (typeof task.time === 'string' ? task.time.replace(' @ ', 'T') : '')
-            const taskTime = rawIso ? new Date(rawIso).getTime() : NaN
-            if (!isNaN(taskTime) && Date.now() >= taskTime && Date.now() < taskTime + 120000) {
-              task.alarmTriggered = true; changed = true
-              window.dispatchEvent(new CustomEvent('TRIGGER_TASK_ALARM', { detail: task }))
-            }
-          }
-        })
-        if (changed) {
-          localStorage.setItem('iris_day_tasks', JSON.stringify(tasks))
-          window.dispatchEvent(new CustomEvent('TASKS_SYNCED_GLOBALLY'))
-        }
-      } catch (e) { console.warn('[IRIS] Task check failed:', e) }
-      lastCheckedMinute = now.getMinutes()
+    let debounce = null
+    const queueSync = () => {
+      clearTimeout(debounce)
+      debounce = setTimeout(syncTaskReminders, 400)
     }
-    const interval = setInterval(() => { if (!document.hidden) checkTasks() }, PowerSaveManager.getPollingInterval('taskCheckPollMs'))
-    return () => clearInterval(interval)
-  }, [isAppActive, powerSaveMode])
+    queueSync()
+    secureDataReady.then(() => window.dispatchEvent(new CustomEvent('TASKS_SYNCED_GLOBALLY')))
+    window.addEventListener(TASKS_CHANGED_EVENT, queueSync)
+    return () => {
+      clearTimeout(debounce)
+      window.removeEventListener(TASKS_CHANGED_EVENT, queueSync)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isAppActive) return
+    let timer = null
+    let cancelled = false
+    const run = async () => {
+      clearTimeout(timer)
+      await secureDataReady
+      if (cancelled) return
+      const { late } = collectDueTasks(readDayTasks())
+      const alreadyNotified = late.length > 0 && await canShowReminders()
+      if (cancelled) return
+      const now = Date.now()
+      const tasks = readDayTasks()
+      const due = collectDueTasks(tasks, now)
+      const handled = new Set([...due.fresh, ...due.late].map(t => t.id))
+      const shown = alreadyNotified ? due.fresh : [...due.late, ...due.fresh]
+      if (handled.size > 0) {
+        localStorage.setItem('iris_day_tasks', JSON.stringify(tasks.map(t => t && handled.has(t.id) ? { ...t, alarmTriggered: true } : t)))
+        window.dispatchEvent(new CustomEvent('TASKS_SYNCED_GLOBALLY'))
+        shown.forEach(task => window.dispatchEvent(new CustomEvent('TRIGGER_TASK_ALARM', { detail: task })))
+      }
+      clearTimeout(timer)
+      const next = nextDueMs(tasks, now)
+      if (next !== null) timer = setTimeout(run, Math.min(next - now + 50, 3600000))
+    }
+    const rerun = () => { clearTimeout(timer); timer = setTimeout(run, 250) }
+    run()
+    window.addEventListener(TASKS_CHANGED_EVENT, rerun)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+      window.removeEventListener(TASKS_CHANGED_EVENT, rerun)
+    }
+  }, [isAppActive])
 
   useEffect(() => {
     if (!isVaultUnlocked) return
@@ -159,15 +183,8 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
         let tasks = JSON.parse(cached)
         tasks = tasks.map(task => {
           if (task.id === id) {
-            if (action === 'MARK_DONE') return { ...task, done: true, alarmTriggered: true }
-            if (action === 'SNOOZE_15') {
-              const rawIso = task.rawTime || (typeof task.time === 'string' ? task.time.replace(' @ ', 'T') : '')
-              const parsedMs = rawIso ? new Date(rawIso).getTime() : NaN
-              const ct = Number.isNaN(parsedMs) ? Date.now() : parsedMs
-              const nt = new Date(ct + 15 * 60000)
-              const localIso = new Date(nt.getTime() - (nt.getTimezoneOffset() * 60000)).toISOString().slice(0, 16)
-              return { ...task, done: false, alarmTriggered: false, time: localIso }
-            }
+            if (action === 'MARK_DONE') return { ...task, done: true, completed: true, alarmTriggered: true }
+            if (action === 'SNOOZE_15') return snoozeTask(task)
           }
           return task
         })
@@ -182,6 +199,7 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
   useEffect(() => {
     const syncFromNative = async () => {
       try {
+        await secureDataReady
         const archived = await getArchivedNotifications()
         if (Array.isArray(archived) && archived.length > 0) {
           const installed = useAppsStore?.getState?.()?.installedApps || []

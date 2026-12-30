@@ -126,7 +126,8 @@ function Drawer({
   const [customFolders, setCustomFolders] = useState(() => {
     try {
       const cached = localStorage.getItem('iris_custom_folders')
-      return cached ? JSON.parse(cached) : []
+      const parsed = cached ? JSON.parse(cached) : []
+      return Array.isArray(parsed) ? parsed : []
     } catch (e) { return [] }
   })
 

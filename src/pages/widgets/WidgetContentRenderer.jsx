@@ -190,7 +190,7 @@ const WidgetContentRenderer = memo(function WidgetContentRenderer({
         />
       )
     case 'signal':
-      return <SignalWidget />
+      return <SignalWidget isAppActive={isAppActive} />
     case 'screentime':
       return <ScreenTimeWidget isAppActive={isAppActive} />
     case 'clock':

@@ -32,11 +32,15 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         
         // Start keep-alive foreground service to prevent process death
-        Intent keepAlive = new Intent(this, IrisKeepAliveService.class);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(keepAlive);
-        } else {
-            startService(keepAlive);
+        try {
+            Intent keepAlive = new Intent(this, IrisKeepAliveService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(keepAlive);
+            } else {
+                startService(keepAlive);
+            }
+        } catch (Exception e) {
+            android.util.Log.w("IrisMain", "Keep-alive service could not start", e);
         }
 
         // Request battery optimization exemption so the OS doesn't kill us
@@ -197,7 +201,9 @@ public class MainActivity extends BridgeActivity {
     private void requestBatteryOptimizationExemption() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+            android.content.SharedPreferences prefs = getSharedPreferences("iris_main_prefs", MODE_PRIVATE);
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName()) && !prefs.getBoolean("battery_prompt_shown", false)) {
+                prefs.edit().putBoolean("battery_prompt_shown", true).apply();
                 try {
                     Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
                     intent.setData(Uri.parse("package:" + getPackageName()));

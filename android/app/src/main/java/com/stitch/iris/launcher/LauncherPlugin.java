@@ -62,6 +62,7 @@ public class LauncherPlugin extends Plugin {
     private Runnable developerDebugAutoOffRunnable = null;
     private static volatile long developerDebugUntilMs = 0L;
     private volatile boolean callMonitorRegistered = false;
+    private Object callStateListener = null;
     private android.content.pm.LauncherApps.Callback launcherAppsCallback = null;
     private static final int MAX_ICON_MEMORY_CACHE_ENTRIES = 60;
     private static final java.util.Map<String, byte[]> iconMemoryCache = java.util.Collections.synchronizedMap(
@@ -335,14 +336,18 @@ public class LauncherPlugin extends Plugin {
             android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) getContext().getSystemService(Context.TELEPHONY_SERVICE);
             if (tm == null) return;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                tm.registerTelephonyCallback(getContext().getMainExecutor(), new IrisCallStateCallback());
+                IrisCallStateCallback callback = new IrisCallStateCallback();
+                tm.registerTelephonyCallback(getContext().getMainExecutor(), callback);
+                callStateListener = callback;
             } else {
-                tm.listen(new android.telephony.PhoneStateListener() {
+                android.telephony.PhoneStateListener listener = new android.telephony.PhoneStateListener() {
                     @Override
                     public void onCallStateChanged(int state, String phoneNumber) {
                         emitCallState(state);
                     }
-                }, android.telephony.PhoneStateListener.LISTEN_CALL_STATE);
+                };
+                tm.listen(listener, android.telephony.PhoneStateListener.LISTEN_CALL_STATE);
+                callStateListener = listener;
             }
             callMonitorRegistered = true;
         } catch (Exception e) {
@@ -356,6 +361,22 @@ public class LauncherPlugin extends Plugin {
         public void onCallStateChanged(int state) {
             emitCallState(state);
         }
+    }
+
+    private void unregisterCallStateMonitor() {
+        if (callStateListener == null) return;
+        try {
+            android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) getContext().getSystemService(Context.TELEPHONY_SERVICE);
+            if (tm != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    tm.unregisterTelephonyCallback((android.telephony.TelephonyCallback) callStateListener);
+                } else {
+                    tm.listen((android.telephony.PhoneStateListener) callStateListener, android.telephony.PhoneStateListener.LISTEN_NONE);
+                }
+            }
+        } catch (Exception ignored) {}
+        callStateListener = null;
+        callMonitorRegistered = false;
     }
 
     private void emitCallState(int state) {
@@ -454,7 +475,10 @@ public class LauncherPlugin extends Plugin {
             } catch (Exception ignored) {}
             launcherAppsCallback = null;
         }
-        instance = null;
+        unregisterCallStateMonitor();
+        networkExecutor.shutdown();
+        vaultReadExecutor.shutdown();
+        if (instance == this) instance = null;
         super.handleOnDestroy();
     }
 
@@ -1778,8 +1802,12 @@ public class LauncherPlugin extends Plugin {
             .putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, false);
 
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        getContext().startActivity(intent);
-        call.resolve();
+        try {
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("No clock app could set the alarm: " + e.getMessage());
+        }
     }
 
     @PluginMethod
@@ -1914,7 +1942,12 @@ public class LauncherPlugin extends Plugin {
         intent.setType("image/*");
         intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        startActivityForResult(call, intent, "handlePickVaultMediaResult");
+        try {
+            startActivityForResult(call, intent, "handlePickVaultMediaResult");
+        } catch (Exception e) {
+            suppressNextStopVaultRevoke = false;
+            call.reject("No file picker is available: " + e.getMessage());
+        }
     }
 
     @com.getcapacitor.annotation.ActivityCallback
@@ -2045,8 +2078,12 @@ public class LauncherPlugin extends Plugin {
     @PluginMethod
     public void encryptVaultMedia(PluginCall call) {
         new Thread(() -> {
-            VaultMedia.protectExisting(getContext());
-            call.resolve();
+            try {
+                VaultMedia.protectExisting(getContext());
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Failed to protect vault media: " + e.getMessage());
+            }
         }).start();
     }
 
@@ -2327,8 +2364,12 @@ public class LauncherPlugin extends Plugin {
             } else {
                 Intent intent = new Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(intent);
-                call.resolve(new JSObject().put("message", "Requires DND permissions"));
+                try {
+                    getContext().startActivity(intent);
+                    call.resolve(new JSObject().put("message", "Requires DND permissions"));
+                } catch (Exception e) {
+                    call.reject("Do Not Disturb settings are not available: " + e.getMessage());
+                }
             }
         } else {
             call.reject("No Notification Manager");
@@ -2388,16 +2429,20 @@ public class LauncherPlugin extends Plugin {
         String direction = call.getString("direction", "up");
         android.media.AudioManager audioManager = (android.media.AudioManager) getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
         if (audioManager != null) {
-            if ("up".equals(direction) || "increase".equals(direction)) {
-                audioManager.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, android.media.AudioManager.FLAG_SHOW_UI);
-            } else if ("down".equals(direction) || "decrease".equals(direction)) {
-                audioManager.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI);
-            } else if ("mute".equals(direction)) {
-                audioManager.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_MUTE, android.media.AudioManager.FLAG_SHOW_UI);
-            } else if ("unmute".equals(direction)) {
-                audioManager.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_UNMUTE, android.media.AudioManager.FLAG_SHOW_UI);
+            try {
+                if ("up".equals(direction) || "increase".equals(direction)) {
+                    audioManager.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, android.media.AudioManager.FLAG_SHOW_UI);
+                } else if ("down".equals(direction) || "decrease".equals(direction)) {
+                    audioManager.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI);
+                } else if ("mute".equals(direction)) {
+                    audioManager.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_MUTE, android.media.AudioManager.FLAG_SHOW_UI);
+                } else if ("unmute".equals(direction)) {
+                    audioManager.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_UNMUTE, android.media.AudioManager.FLAG_SHOW_UI);
+                }
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Volume cannot be changed right now: " + e.getMessage());
             }
-            call.resolve();
         } else {
             call.reject("AudioManager not found");
         }
@@ -2729,8 +2774,12 @@ public class LauncherPlugin extends Plugin {
     public void requestNotificationAccess(PluginCall call) {
         Intent intent = new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        getContext().startActivity(intent);
-        call.resolve();
+        try {
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Notification access settings are not available: " + e.getMessage());
+        }
     }
 
     @PluginMethod

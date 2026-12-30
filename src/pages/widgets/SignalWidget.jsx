@@ -4,7 +4,7 @@ import { getSystemStats, getSignalLevel } from '../../components/LauncherPlugin'
 import PowerSaveManager from '../../utils/PowerSaveManager'
 import { usePowerStore } from '../../stores/powerStore'
 
-const SignalWidget = memo(function SignalWidget() {
+const SignalWidget = memo(function SignalWidget({ isAppActive = true }) {
   const powerSaveMode = usePowerStore((s) => s.powerSaveMode)
   const [battery, setBattery] = useState(null)
   const [isCharging, setIsCharging] = useState(false)
@@ -13,6 +13,7 @@ const SignalWidget = memo(function SignalWidget() {
   const [ram, setRam] = useState({ used: 0, total: 0 })
 
   useEffect(() => {
+    if (!isAppActive) return undefined
     let cancelled = false
 
     const fetchBatteryAndRam = async () => {
@@ -74,7 +75,7 @@ const SignalWidget = memo(function SignalWidget() {
         navigator.connection.removeEventListener('change', updateNetwork)
       }
     }
-  }, [powerSaveMode])
+  }, [powerSaveMode, isAppActive])
 
   const batteryColor = isCharging ? '#22c55e' : battery === null ? '#64748b' : battery > 50 ? '#00dbe7' : battery > 20 ? '#facc15' : '#f43f5e'
   const ramPercent = ram.total > 0 ? Math.round((ram.used / ram.total) * 100) : 0

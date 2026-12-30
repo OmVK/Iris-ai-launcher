@@ -37,6 +37,12 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
     return 'EVENING NOW BRIEF'
   }, [])
 
+  useEffect(() => {
+    const reload = () => setDayTasks(loadPendingTasks())
+    window.addEventListener('TASKS_SYNCED_GLOBALLY', reload)
+    return () => window.removeEventListener('TASKS_SYNCED_GLOBALLY', reload)
+  }, [])
+
   const toggleTaskDone = useCallback((taskId) => {
     HapticFeedback.light()
     setDayTasks(prev => {

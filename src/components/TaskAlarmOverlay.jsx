@@ -78,7 +78,7 @@ export default function TaskAlarmOverlay({ setActivePage }) {
 
       if (timeoutRef.current) clearTimeout(timeoutRef.current)
       timeoutRef.current = setTimeout(() => {
-        handleMarkDone(task.id)
+        dismiss()
       }, 60000)
     }
 
@@ -92,7 +92,7 @@ export default function TaskAlarmOverlay({ setActivePage }) {
         audioCtxRef.current = null
       }
     }
-  }, [handleMarkDone])
+  }, [dismiss])
 
   if (!activeTask) return null
 
@@ -129,7 +129,7 @@ export default function TaskAlarmOverlay({ setActivePage }) {
             onClick={() => handleMarkDone(activeTask.id)}
             className="w-full py-4 bg-error/20 border-2 border-error text-error font-bold font-mono-data tracking-widest rounded-lg hover:bg-error/30 shadow-[0_0_15px_rgba(255,84,73,0.4)] active:scale-95 transition-all"
           >
-            MARKDOWN AS DONE
+            MARK AS DONE
           </button>
         </div>
       </div>

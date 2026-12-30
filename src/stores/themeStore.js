@@ -42,7 +42,8 @@ export const useThemeStore = create((set, get) => ({
   homePages: (() => {
     try {
       const raw = localStorage.getItem('home_pages')
-      return raw ? JSON.parse(raw) : [{ id: 1, pinnedApps: [], pinnedFolders: [] }]
+      const parsed = raw ? JSON.parse(raw) : null
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : [{ id: 1, pinnedApps: [], pinnedFolders: [] }]
     } catch { return [{ id: 1, pinnedApps: [], pinnedFolders: [] }] }
   })(),
   activeHomePage: 1,
@@ -55,7 +56,8 @@ export const useThemeStore = create((set, get) => ({
   homeScreenFolders: (() => {
     try {
       const raw = localStorage.getItem('home_screen_folders')
-      return raw ? JSON.parse(raw) : []
+      const parsed = raw ? JSON.parse(raw) : []
+      return Array.isArray(parsed) ? parsed : []
     } catch { return [] }
   })(),
   wallpaperBlur: getLSNum('wallpaper_blur', 0),

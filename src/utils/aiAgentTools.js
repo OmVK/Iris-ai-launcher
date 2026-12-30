@@ -34,6 +34,8 @@ import {
   toggleQuickSetting,
   launchSplitScreenPair,
 } from '../components/LauncherPlugin'
+import { addReminder } from './reminderScheduler'
+import { parseReminderRequest } from './taskReminders'
 import { useAppsStore } from '../stores/appsStore'
 import { useAppStore } from '../stores/appStore'
 import { useNotificationStore, detectScamRisk } from '../stores/notificationStore'
@@ -128,6 +130,15 @@ if (typeof window !== 'undefined' && !window.__irisUndoListenerAttached) {
 
 
 
+function saveReminder({ text, dueMs }) {
+  addReminder(text, dueMs)
+  const when = new Date(dueMs).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+  return {
+    logs: [`Saved reminder "${text}" for ${when}.`],
+    badges: [{ icon: 'notifications_active', label: `Reminder ${when}`, ok: true }],
+  }
+}
+
 async function executeSingleStep(stepText, stepIndex, totalSteps) {
   const lower = stepText.toLowerCase().trim()
   const logs = []
@@ -137,6 +148,11 @@ async function executeSingleStep(stepText, stepIndex, totalSteps) {
   // NEGATION GUARD ("don't turn on flashlight", "do not call John")
   if (/^(?:don'?t|do\s+not|never|avoid)\s+/i.test(lower)) {
     return { logs, badges, didLaunchExternalApp, stepIndex, totalSteps }
+  }
+
+  if (/^(?:please\s+)?remind\s+me\b/i.test(lower)) {
+    const reminder = parseReminderRequest(stepText)
+    return { ...(reminder ? saveReminder(reminder) : { logs: ['No reminder was set because no time was given. Ask the user when to remind them.'], badges: [] }), didLaunchExternalApp, stepIndex, totalSteps }
   }
 
   // 0. EXPLICIT WAIT / DELAY ("wait 3 seconds")
@@ -959,24 +975,6 @@ async function executeSingleStep(stepText, stepIndex, totalSteps) {
     badges.push({ icon: 'timer', label: `Timer ${val} ${unit}`, ok: true })
   }
 
-  const remindMatch = stepText.match(/\bremind\s+me\s+to\s+(.+?)\s+in\s+(\d+)\s*(minutes?|mins?|hours?|hrs?)\b/i)
-  if (remindMatch && remindMatch[1] && remindMatch[2]) {
-    const taskText = remindMatch[1].trim()
-    const amount = parseInt(remindMatch[2], 10)
-    const unit = remindMatch[3].toLowerCase()
-    const ms = unit.startsWith('h') ? amount * 3600000 : amount * 60000
-    const dueDate = new Date(Date.now() + ms)
-    const dueTime = `${String(dueDate.getHours()).padStart(2, '0')}:${String(dueDate.getMinutes()).padStart(2, '0')}`
-    try {
-      const existing = JSON.parse(localStorage.getItem('iris_day_tasks') || '[]')
-      existing.unshift({ id: Date.now(), text: taskText, time: dueTime, completed: false, notified: false })
-      localStorage.setItem('iris_day_tasks', JSON.stringify(existing))
-      window.dispatchEvent(new CustomEvent('TASKS_SYNCED_GLOBALLY'))
-    } catch {}
-    logs.push(`Scheduled reminder "${taskText}" for ${dueTime}.`)
-    badges.push({ icon: 'notifications_active', label: `Reminder ${dueTime}`, ok: true })
-  }
-
   // 7. FLASHLIGHT
   if (/\b(turn\s+on|enable|activate|switch\s+on)\b.*\b(flashlight|torch|light)\b/.test(lower) || /^flashlight\s+on$/i.test(lower)) {
     await setFlashlight(true)
@@ -1534,6 +1532,14 @@ export async function executeDeviceAgentIntent(prompt, onProgress) {
         return `\n[REAL-TIME DEVICE OS ACTIONS EXECUTED BY IRIS]:\n- ${msg}\nConfirm these completed hardware/OS actions clearly and concisely in your response.`
       }
     } catch {}
+  }
+
+  const wholeReminder = parseReminderRequest(cleanedPrompt)
+  if (wholeReminder?.coversWholeInput && /^(?:(?:in|at|today|tomorrow|tonight)\b.{1,40}?\b)?remind\s+me\b/i.test(cleanedPrompt)) {
+    const { logs, badges } = saveReminder(wholeReminder)
+    emitStepProgress(badges)
+    if (typeof onProgress === 'function') onProgress(badges)
+    return `\n[REAL-TIME DEVICE OS ACTIONS EXECUTED BY IRIS]:\n- ${logs[0]}\nIMPORTANT: Confirm this reminder and its time concisely.`
   }
 
   // MODULE 6: SCHEDULED & DELAYED CONDITIONAL TASKS ("In 10 minutes, turn off flashlight and lock my screen")
