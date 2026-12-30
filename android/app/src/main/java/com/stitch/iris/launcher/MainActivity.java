@@ -29,6 +29,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LauncherPlugin.class);
         registerPlugin(IrisKeystorePlugin.class);
         registerPlugin(IrisGenAIPlugin.class);
+        registerPlugin(IrisWidgetsPlugin.class);
         super.onCreate(savedInstanceState);
         
         // Start keep-alive foreground service to prevent process death
@@ -70,14 +71,18 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebView view, android.webkit.WebResourceRequest request) {
                     if (request != null && request.getUrl() != null) {
+                        android.webkit.WebResourceResponse widgetPicture = IrisWidgetsPlugin.respond(MainActivity.this, request.getUrl());
+                        if (widgetPicture != null) return widgetPicture;
                         String path = request.getUrl().getPath();
                         if (path != null && path.startsWith("/__iris_icon__/")) {
                             String pkg = path.substring("/__iris_icon__/".length()).trim();
-                            byte[] iconBytes = LauncherPlugin.getOrCreateAppIconBytes(MainActivity.this, pkg);
+                            String tint = request.getUrl().getQueryParameter("tint");
+                            byte[] themedBytes = tint == null ? null : ThemedIconRenderer.render(MainActivity.this, pkg, tint);
+                            byte[] iconBytes = themedBytes != null ? themedBytes : LauncherPlugin.getOrCreateAppIconBytes(MainActivity.this, pkg);
                             if (iconBytes != null && iconBytes.length > 0) {
-                                String mime = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? "image/webp" : "image/png";
+                                String mime = themedBytes == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? "image/webp" : "image/png";
                                 java.util.Map<String, String> headers = new java.util.HashMap<>();
-                                headers.put("Cache-Control", "public, max-age=604800, immutable");
+                                headers.put("Cache-Control", tint == null ? "public, max-age=604800, immutable" : "public, max-age=3600");
                                 return new android.webkit.WebResourceResponse(
                                     mime,
                                     null,
@@ -188,6 +193,12 @@ public class MainActivity extends BridgeActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
 
         handleAssistIntent(getIntent());
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (IrisWidgetsPlugin.handleActivityResult(requestCode, resultCode)) return;
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     private void handleAssistIntent(Intent intent) {

@@ -1,3 +1,4 @@
+import useIconSrc from './useIconSrc'
 import useBadgeStore from '../stores/badgeStore'
 import { useThemeStore } from '../stores/themeStore'
 import { useRef, useEffect, useCallback, useMemo } from 'react'
@@ -12,6 +13,7 @@ export default function useDrawerMeshEngine({ filteredApps, showAppLabels: _show
   const dragRef = useRef({ active: false, nodeIdx: -1 })
   const pinchRef = useRef({ active: false, lastDist: 0 })
   const cameraRef = useRef({ x: 0, y: 0, zoom: 1, targetX: 0, targetY: 0, targetZoom: 1, velX: 0, velY: 0 })
+  const iconSrc = useIconSrc(globalIconTheme)
   const hoveredRef = useRef(-1)
   const longPressRef = useRef({ timer: null, nodeIdx: -1, startX: 0, startY: 0, fired: false })
   const touchStartRef = useRef({ x: 0, y: 0, time: 0 })
@@ -70,17 +72,18 @@ export default function useDrawerMeshEngine({ filteredApps, showAppLabels: _show
     filteredApps.forEach(app => {
       const pkg = app.packageId
       const iconKey = 'nat_' + pkg
+      const src = iconSrc(app.icon)
       if (app.icon && (typeof app.icon === 'string') && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/'))) {
-        if (!iconImageCache.current[iconKey] || iconImageCache.current[iconKey]._src !== app.icon) {
+        if (!iconImageCache.current[iconKey] || iconImageCache.current[iconKey]._src !== src) {
           const img = new Image()
           img.onload = () => {
             if (mounted) {
-              img._src = app.icon
+              img._src = src
               iconImageCache.current[iconKey] = img
               dirtyRef.current = true
             }
           }
-          img.src = app.icon
+          img.src = src
         }
       } else if (HUD_SVG_PATHS[pkg] && !iconImageCache.current['hud_' + pkg]) {
         const svg = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="' + HUD_SVG_PATHS[pkg] + '" fill="%2300f2ff"/></svg>'
@@ -90,7 +93,7 @@ export default function useDrawerMeshEngine({ filteredApps, showAppLabels: _show
       }
     })
     return () => { mounted = false }
-  }, [filteredApps])
+  }, [filteredApps, iconSrc])
 
   useEffect(() => {
     if (!isActive) return

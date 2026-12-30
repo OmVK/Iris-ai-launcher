@@ -27,6 +27,15 @@ public class NanoErrorsTest {
     }
 
     @Test
+    public void largePhotosAreReadAtASmallerSize() {
+        assertEquals(1, NanoErrors.sampleSize(1000, 1024));
+        assertEquals(1, NanoErrors.sampleSize(1280, 1024));
+        assertEquals(2, NanoErrors.sampleSize(2048, 1024));
+        assertEquals(4, NanoErrors.sampleSize(5000, 1024));
+        assertEquals(1, NanoErrors.sampleSize(-1, 1024));
+    }
+
+    @Test
     public void explainsErrorsInPlainWords() {
         assertTrue(NanoErrors.message(ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED).contains("Try again later"));
         assertTrue(NanoErrors.message(ErrorCode.BACKGROUND_USE_BLOCKED).contains("on screen"));

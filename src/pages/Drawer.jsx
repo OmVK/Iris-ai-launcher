@@ -6,6 +6,8 @@ import { useAppContextMenu } from '../hooks/useAppContextMenu'
 import AppContextMenu from '../components/AppContextMenu'
 import AppMenuDialogs from '../components/AppMenuDialogs'
 import { appMatchesQuery } from '../utils/appNames'
+import { useHomeLayoutStore } from '../stores/homeLayoutStore'
+import { clearHomeLayout } from '../utils/homeWidgets'
 import { placeOnHome } from '../utils/homePlacement'
 import DrawerGrid from '../components/drawer/DrawerGrid'
 import DrawerList from '../components/drawer/DrawerList'
@@ -68,6 +70,7 @@ function Drawer({
 }) {
   const { gridColumns, gridRows, showAppLabels, showDrawerSearch, globalIconTheme, drawerIconSize, drawerTextSize, drawerLayout, setDrawerLayout, iconShape } = useThemeStore(useShallow(s => ({ gridColumns: s.gridColumns, gridRows: s.gridRows, showAppLabels: s.showAppLabels, showDrawerSearch: s.showDrawerSearch, globalIconTheme: s.globalIconTheme, drawerIconSize: s.drawerIconSize, drawerTextSize: s.drawerTextSize, drawerLayout: s.drawerLayout, setDrawerLayout: s.setDrawerLayout, iconShape: s.iconShape })))
   const hasHomeFolders = useThemeStore(s => s.homeScreenFolders.length > 0)
+  const hasHomeWidgets = useHomeLayoutStore(s => s.widgets.length > 0)
   const { hiddenApps, appFrequency, recordAppLaunch } = useAppsStore()
   
   const [searchQuery, setSearchQuery] = useState('')
@@ -314,6 +317,7 @@ function Drawer({
   const handleClearAllHome = useCallback(() => {
     setInstalledApps(prev => prev.map(a => a.isHome ? { ...a, isHome: false } : a))
     useThemeStore.getState().setHomeScreenFolders([])
+    clearHomeLayout()
     setToastText('ALL HOME APPS CLEARED')
   }, [setInstalledApps, setToastText])
 
@@ -451,7 +455,7 @@ function Drawer({
               <span>HIDDEN</span>
             </button>
 
-            {(hasHomeFolders || installedApps.some(a => a.isHome)) && (
+            {(hasHomeFolders || hasHomeWidgets || installedApps.some(a => a.isHome)) && (
               <button
                 onClick={handleClearAllHome}
                 className="flex items-center gap-1 px-2.5 py-1 rounded-lg glass-chip border border-error/30 text-error/70 text-[10px] font-bold font-label-caps tracking-widest active:scale-95 transition-all hover:bg-error/10"

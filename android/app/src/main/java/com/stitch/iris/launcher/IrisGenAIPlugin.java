@@ -1,5 +1,8 @@
 package com.stitch.iris.launcher;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.util.Base64;
 import android.util.Log;
 
 import com.getcapacitor.JSObject;
@@ -15,6 +18,7 @@ import com.google.mlkit.genai.prompt.Candidate;
 import com.google.mlkit.genai.prompt.GenerateContentRequest;
 import com.google.mlkit.genai.prompt.GenerateContentResponse;
 import com.google.mlkit.genai.prompt.Generation;
+import com.google.mlkit.genai.prompt.ImagePart;
 import com.google.mlkit.genai.prompt.SystemInstruction;
 import com.google.mlkit.genai.prompt.TextPart;
 import com.google.mlkit.genai.prompt.java.GenerativeModelFutures;
@@ -37,6 +41,7 @@ public class IrisGenAIPlugin extends Plugin {
     private volatile boolean downloading = false;
     private volatile long downloadedBytes = 0;
     private volatile long totalBytes = 0;
+    private static final int MAX_PHOTO_SIDE = 1024;
 
     private interface Handler<T> {
         void accept(T value) throws Exception;
@@ -184,12 +189,49 @@ public class IrisGenAIPlugin extends Plugin {
         }
     }
 
+    private static Bitmap decodePhoto(String base64) {
+        byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+        int longest = Math.max(options.outWidth, options.outHeight);
+        options.inSampleSize = NanoErrors.sampleSize(longest, MAX_PHOTO_SIDE);
+        options.inJustDecodeBounds = false;
+        Bitmap decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+        if (decoded == null) throw new IllegalArgumentException("Photo could not be decoded");
+        int side = Math.max(decoded.getWidth(), decoded.getHeight());
+        if (side <= MAX_PHOTO_SIDE) return decoded;
+        float scale = MAX_PHOTO_SIDE / (float) side;
+        return Bitmap.createScaledBitmap(decoded,
+            Math.max(1, Math.round(decoded.getWidth() * scale)), Math.max(1, Math.round(decoded.getHeight() * scale)), true);
+    }
+
+    private static GenerateContentRequest.Builder newRequest(String prompt, String system, ImagePart photo) {
+        TextPart text = new TextPart(prompt);
+        if (system == null) {
+            return photo == null ? new GenerateContentRequest.Builder(text) : new GenerateContentRequest.Builder(photo, text);
+        }
+        SystemInstruction instruction = new SystemInstruction(system);
+        return photo == null
+            ? new GenerateContentRequest.Builder(instruction, text)
+            : new GenerateContentRequest.Builder(instruction, photo, text);
+    }
+
     private void generate(PluginCall call, String prompt, String system) {
+        String image = call.getString("image", "");
+        ImagePart photo = null;
+        if (image != null && !image.isEmpty()) {
+            try {
+                photo = new ImagePart(decodePhoto(image));
+            } catch (IllegalArgumentException | OutOfMemoryError error) {
+                Log.w(TAG, "Photo could not be read", error);
+                call.reject(NanoErrors.message(GenAiException.ErrorCode.INVALID_INPUT_IMAGE), "FAILED");
+                return;
+            }
+        }
+        boolean hasPhoto = photo != null;
         try {
-            TextPart text = new TextPart(prompt);
-            GenerateContentRequest.Builder builder = system == null
-                ? new GenerateContentRequest.Builder(text)
-                : new GenerateContentRequest.Builder(new SystemInstruction(system), text);
+            GenerateContentRequest.Builder builder = newRequest(prompt, system, photo);
             double temperature = call.getDouble("temperature", 0.7);
             builder.setTemperature((float) Math.max(0, Math.min(1, temperature)));
             int maxTokens = call.getInt("maxTokens", 0);
@@ -202,7 +244,11 @@ public class IrisGenAIPlugin extends Plugin {
                 resolveAnswer(call, response);
             }, error -> {
                 running = null;
-                reject(call, error);
+                if (hasPhoto && errorCode(error) == GenAiException.ErrorCode.NOT_SUPPORTED) {
+                    call.reject(NanoErrors.PHOTOS_NOT_SUPPORTED, "FAILED");
+                } else {
+                    reject(call, error);
+                }
             });
         } catch (Throwable error) {
             reject(call, error);

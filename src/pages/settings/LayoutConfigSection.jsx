@@ -1,9 +1,13 @@
 import SettingsSection from './SettingsSection'
 import { SettingSlider } from './SettingControls'
 import { useThemeStore } from '../../stores/themeStore'
+import { useHomeLayoutStore } from '../../stores/homeLayoutStore'
 
 export default function LayoutConfigSection({ expandedSections, toggleSection, dpiScale, setDpiScale, gridColumns, setGridColumns, gridRows, setGridRows, layoutStyle, setLayoutStyle, homeIconSize, setHomeIconSize, drawerIconSize, setDrawerIconSize, drawerTextSize, setDrawerTextSize, homeTextSize, setHomeTextSize, drawerLayout, setDrawerLayout, dockColumns, setDockColumns, dockBackground, setDockBackground, homePages, setHomePages }) {
   const { islandProfile, setIslandProfile, islandWidthScale, setIslandWidthScale, islandHeightScale, setIslandHeightScale, islandTopMargin, setIslandTopMargin, textSize, setTextSize } = useThemeStore()
+
+  const homeArranged = useHomeLayoutStore(s => s.layout !== null)
+  const setHomeLayout = useHomeLayoutStore(s => s.setLayout)
 
   return (
     <SettingsSection title="LAYOUT & GRID" icon="grid_goldenratio" sectionKey="layoutConfig" expandedSections={expandedSections} toggleSection={toggleSection}>
@@ -72,6 +76,11 @@ export default function LayoutConfigSection({ expandedSections, toggleSection, d
             </button>
           ))}
         </div>
+        {homeArranged && (
+          <button type="button" onClick={() => setHomeLayout(null)} className="w-full py-2 px-2 rounded border border-primary-fixed-dim/40 bg-primary-fixed-dim/10 text-primary-fixed-dim text-[10.5px] active:scale-95 transition-all">
+            Line up Home apps automatically again
+          </button>
+        )}
       </div>
 
       <div className="space-y-2">

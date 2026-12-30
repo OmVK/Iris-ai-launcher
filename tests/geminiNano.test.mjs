@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildNanoSystem, clipToTokens, estimateTokens, fitNanoPrompt, NANO_INPUT_TOKENS } from '../src/utils/nanoPrompt.js'
-import { buildBackendChain } from '../src/utils/backendChain.js'
+import { buildBackendChain, pickPhotoBackend } from '../src/utils/backendChain.js'
 import { askNano, withNanoNotes } from '../src/utils/nanoClient.js'
 
 const ready = (generateText, extra = {}) => ({
@@ -97,4 +97,22 @@ test('Stop and the time limit cancel the model', async () => {
   await assert.rejects(pending, { name: 'AbortError' })
   await assert.rejects(askNano(nano, { prompt: 'hi', timeoutMs: 5 }), /too long/)
   assert.equal(cancelled, 2)
+})
+
+test('a photo stays on the phone with Gemini Nano, even when online keys are saved', () => {
+  assert.equal(pickPhotoBackend('ONDEVICE', { GEMINI: true, GROQ: true }), 'ONDEVICE')
+  assert.equal(pickPhotoBackend('GROQ', { GEMINI: true, GROQ: true }), 'GROQ')
+  assert.equal(pickPhotoBackend('OLLAMA', { GEMINI: true, GROQ: true }), 'GEMINI')
+  assert.equal(pickPhotoBackend('GEMINI', { GROQ: true }), 'GROQ')
+  assert.equal(pickPhotoBackend('NVIDIA', {}), 'NVIDIA')
+})
+
+test('a photo is handed to Gemini Nano with less room for text', async () => {
+  const sent = []
+  const nano = ready(async (request) => { sent.push(request); return { text: 'a cat' } })
+  await askNano(nano, { system: 's', prompt: 'word '.repeat(9000), image: 'QUJD' })
+  await askNano(nano, { system: 's', prompt: 'word '.repeat(9000) })
+  assert.equal(sent[0].image, 'QUJD')
+  assert.ok(!('image' in sent[1]))
+  assert.ok(estimateTokens(sent[0].prompt) < estimateTokens(sent[1].prompt) - 400)
 })

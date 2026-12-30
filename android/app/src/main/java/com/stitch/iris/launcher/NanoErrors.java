@@ -7,6 +7,14 @@ final class NanoErrors {
 
     private NanoErrors() {}
 
+    static final String PHOTOS_NOT_SUPPORTED = "Gemini Nano on this phone cannot read photos. Your photo was not sent anywhere.";
+
+    static int sampleSize(int longestSide, int target) {
+        int sample = 1;
+        while (longestSide / (sample * 2) >= target) sample *= 2;
+        return sample;
+    }
+
     static String status(int status) {
         switch (status) {
             case FeatureStatus.AVAILABLE: return "available";
@@ -47,6 +55,8 @@ final class NanoErrors {
             case ErrorCode.NOT_SUPPORTED:
             case ErrorCode.FEATURE_NOT_FOUND:
                 return "Gemini Nano is not available on this phone right now.";
+            case ErrorCode.INVALID_INPUT_IMAGE:
+                return "Gemini Nano could not read this photo. Try another one.";
             case ErrorCode.RESPONSE_GENERATION_ERROR:
             case ErrorCode.RESPONSE_PROCESSING_ERROR:
                 return "Gemini Nano could not answer this. Try different wording.";

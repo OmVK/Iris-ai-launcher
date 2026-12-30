@@ -17,7 +17,7 @@ npm run release:android               # same, but only with the published signin
 ADB: `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`
 
 ## Project
-- Version 1.0.11 (web `src/utils/constants.js` & `package.json`, native `versionCode 285` / `versionName "1.0.11"`; `versionCode` must always increase).
+- Version 1.1.0 (web `src/utils/constants.js` & `package.json`, native `versionCode 286` / `versionName "1.1.0"`; `versionCode` must always increase).
 - App ID `com.stitch.iris.launcher`; Android launcher (Capacitor 8, minSdk 26, targetSdk 36).
 - Stack: React 18, Zustand 5, Tailwind 3, Vite 7, Android Java.
 - Size: ~182 JS/JSX files (~37k lines), 23 Java files (~17k lines).

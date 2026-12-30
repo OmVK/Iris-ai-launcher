@@ -59,21 +59,23 @@ The AI chat uses your own API key or a model you run yourself. Everyday voice co
 ### Home and drawer
 - Four drawer layouts: **Grid**, **Mesh**, **List** and **Folders**, with categories, sorting, search and hidden apps
 - Notification dots or numbers on app icons and folders
+- Hold an app to move it anywhere on Home, or drop it on another app to make a folder
 - Long-press an app for its shortcuts, to rename it or to put it in a Home folder
 - A top bar that expands into quick controls, a daily overview and your notification history
-- Nine home screen gestures you can assign, icon pack support and work or cloned app profiles
+- Nine home screen gestures you can assign, icon packs, themed icons in your IRIS color (Android 13 or newer) and work or cloned app profiles
 
 ### Assistant
 - Chat with **Gemini**, **Groq**, **NVIDIA** or your own **Ollama** server, or with **Gemini Nano**, which runs on the phone itself ([supported phones](https://developers.google.com/ml-kit/genai#prompt-device))
 - Voice control with an optional "Hey Iris" wake word
 - Can act on your phone: open apps, call contacts, set reminders, switch the flashlight
-- Understands photos and screenshots with Gemini
+- Understands photos and screenshots with Gemini or Groq, or on the phone with Gemini Nano
 
 ### Copilot
 - A floating button that works on top of other apps
 - Drafts replies, and summarizes, rewrites or translates the text on your screen
 
 ### Widgets
+- Put widgets from your other apps on Home, then move and resize them
 - Weather, tasks, stocks and crypto, media player, screen time, performance, battery, calendar, notes, clocks, ping and signal
 - Reminders arrive as Android notifications, also while you use another app
 
@@ -122,7 +124,7 @@ IRIS has no account and no server of its own. Your vault stays on your phone, Se
 
 | Feature | Sent to |
 | --- | --- |
-| AI chat and vision | The AI provider you choose. If a question matches your tasks, voice notes, saved memories or recent notifications, short matching parts are sent with it; Incognito chat leaves them out. With Gemini Nano, these chats stay on your phone; IRIS searches the web only if you turn on Web Search or choose Research. With your own Ollama server they stay on your network while it answers, but if it fails, IRIS tries an online provider whose key you saved |
+| AI chat and vision | The AI provider you choose. If a question matches your tasks, voice notes, saved memories or recent notifications, short matching parts are sent with it; Incognito chat leaves them out. With Gemini Nano, these chats and photos stay on your phone; IRIS searches the web only if you turn on Web Search or choose Research. With your own Ollama server they stay on your network while it answers, but if it fails, IRIS tries an online provider whose key you saved |
 | Copilot | Gemini or Groq, whichever key you saved. It gets the screen text, screenshots and messages needed for what you ask, and your saved memories can be sent with them |
 | Weather and city lookup | Open-Meteo; BigDataCloud if you use GPS during setup |
 | Stocks and crypto | Yahoo Finance, Binance |

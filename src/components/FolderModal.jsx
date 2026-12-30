@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react'
+import useIconSrc from '../hooks/useIconSrc'
 import { launchApp } from './LauncherPlugin'
 import { useAppStore } from '../stores/appStore'
 import { routeAppClick } from '../utils/appClickRouter'
@@ -12,6 +13,7 @@ export default function FolderModal({
   globalIconTheme,
   setActivePage
 }) {
+  const iconSrc = useIconSrc(globalIconTheme)
   const [isEditing, setIsEditing] = useState(false)
   const [editName, setEditName] = useState(folder.name || '')
   
@@ -127,7 +129,7 @@ export default function FolderModal({
                     selectedApps.has(app.packageId) ? '' : 'grayscale'
                   }`}>
                     {app.icon && (typeof app.icon === 'string') && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/')) ? (
-                      <img src={app.icon} className="w-6 h-6 object-contain rounded" alt="" />
+                      <img src={iconSrc(app.icon)} className="w-6 h-6 object-contain rounded" alt="" />
                     ) : (
                       <span className="material-symbols-outlined text-primary-fixed-dim" style={{ fontSize: '18px' }}>{app.icon || 'rocket_launch'}</span>
                     )}
@@ -153,7 +155,7 @@ export default function FolderModal({
               >
                 <div className={`w-14 h-14 rounded-2xl flex items-center justify-center bg-white/5 border border-white/10 group-hover:bg-white/10 transition-colors icon-theme-${globalIconTheme.toLowerCase()}`}>
                   {app.icon && (typeof app.icon === 'string') && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/')) ? (
-                    <img src={app.icon} className="w-8 h-8 object-contain rounded-md drop-shadow-md" alt="" />
+                    <img src={iconSrc(app.icon)} className="w-8 h-8 object-contain rounded-md drop-shadow-md" alt="" />
                   ) : (
                     <span className="material-symbols-outlined text-white/80" style={{ fontSize: '24px' }}>{app.icon || 'rocket_launch'}</span>
                   )}

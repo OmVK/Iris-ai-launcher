@@ -2,6 +2,14 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.1.0] - 2026-12-30
+- **Arrange Home freely**: Hold an app or folder on Home and move it anywhere on the screen or to another page. Until you move something, your Home stays as it is. Settings, Layout & Grid can line the apps up again.
+- **Drop to make a folder**: Drop an app on another app to create a folder, or on a folder to add it.
+- **Themed icons**: A new icon style shows app symbols in your IRIS color. Needs Android 13. Apps without a symbol keep their normal icon.
+- **Widgets from other apps**: Put real Android widgets on Home from the Widgets page. Hold a widget to move it, resize it or remove it.
+- **Gemini Nano reads photos**: With Gemini Nano chosen, photos in the assistant and IRIS Vision are read on the phone and never sent to an online AI.
+- **Fix**: With two or more Home pages, the first row of apps no longer sits under the top bar.
+
 ## [1.0.11] - 2026-12-30
 - **Copilot privacy**: Copilot no longer sends messages by itself. The new setting Automatic Reply Suggestions is off by default, also after updating. While it is off, tap "Suggest replies" on the Keyboard Bar when you want ideas, and no reply banner appears for incoming messages. Turn it on in Settings, IRIS Copilot to get both back.
 - **Keyboard Bar**: Closing the keyboard while replies are being prepared no longer leaves it stuck on "Generating replies".

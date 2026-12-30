@@ -26,3 +26,14 @@ export function deleteFolder(folder) {
   updateFolders(folders => folders.filter(f => f.id !== folder.id))
   setOnHome(folder.apps || [], true)
 }
+
+export function combineOnHome(dragged, target) {
+  if (target.folder) {
+    placeInFolder(dragged.packageId, target.folder.id)
+    return target.folder.id
+  }
+  const id = `folder_${Date.now()}`
+  updateFolders(folders => addAppToFolder(createFolder(folders, 'Folder', target.packageId, id), id, dragged.packageId))
+  setOnHome([target.packageId, dragged.packageId], false)
+  return id
+}

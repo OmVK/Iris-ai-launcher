@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react'
+import useIconSrc from '../../hooks/useIconSrc'
 import { IRIS_ICON_PACK } from '../../utils/IrisIconPack'
 
 function DrawerCategories({ autoCategoriesItems, installedApps, drawerIconSize, drawerTextSize, globalIconTheme = 'DEFAULT', onAppClick, onContextMenu, onCreateFolder }) {
+  const iconSrc = useIconSrc(globalIconTheme)
   const appLookup = useMemo(() => {
     const map = new Map()
     for (const app of installedApps) map.set(app.packageId, app)
@@ -22,7 +24,7 @@ function DrawerCategories({ autoCategoriesItems, installedApps, drawerIconSize, 
       return <div className="w-[75%] h-[75%] flex items-center justify-center">{vectorGlyph}</div>
     }
     if (pApp?.icon && typeof pApp.icon === 'string' && (pApp.icon.startsWith('data:') || pApp.icon.startsWith('http') || pApp.icon.startsWith('/'))) {
-      return <img src={pApp.icon} decoding="async" className={`${sizeClass} object-contain`} alt="" />
+      return <img src={iconSrc(pApp.icon)} decoding="async" className={`${sizeClass} object-contain`} alt="" />
     }
     return <span className="material-symbols-outlined text-primary-fixed-dim text-xl">{pApp?.icon || 'apps'}</span>
   }

@@ -6,12 +6,14 @@ import { safeEvaluate } from '../utils/safeMath'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppStore } from '../stores/appStore'
 import { useAppsStore } from '../stores/appsStore'
+import useIconSrc from '../hooks/useIconSrc'
 import { getIconContainerStyle } from '../utils/IconShapeMask'
 import { animateSpring, SPRING_PRESETS } from '../utils/springPhysics'
 import PowerSaveManager from '../utils/PowerSaveManager'
 import ThemedSelect from './ThemedSelect'
 
 function ArcAppIcon({ icon, label, size = 36, iconTheme = 'DEFAULT' }) {
+  const iconSrc = useIconSrc(iconTheme)
   const isImage = icon && typeof icon === 'string' && (icon.startsWith('data:') || icon.startsWith('http') || icon.startsWith('/'))
   const activeTheme = (iconTheme || 'DEFAULT').toUpperCase()
   const shapeStyle = getIconContainerStyle(activeTheme, size)
@@ -23,7 +25,7 @@ function ArcAppIcon({ icon, label, size = 36, iconTheme = 'DEFAULT' }) {
     >
       {isImage ? (
         <img
-          src={icon}
+          src={iconSrc(icon)}
           alt={label || ''}
           className="w-[72%] h-[72%] object-contain rounded-md drop-shadow-sm"
           loading="lazy"
@@ -176,6 +178,7 @@ function InteractiveUnitConverter({ initialValue = '', onClose }) {
 }
 
 function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIconTheme = 'DEFAULT', iconShape = 'system' }) {
+  const iconSrc = useIconSrc(globalIconTheme)
   const [favoriteAppIds, setFavoriteAppIds] = useState(() => {
     try {
       const cached = localStorage.getItem('iris_arc_favorite_apps')
@@ -326,7 +329,7 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
               {favoriteApps.slice(0, 3).map(app => (
                 <div key={app.packageId || app.id} className="w-4 h-4 rounded-full border border-black/60 overflow-hidden bg-black/40 flex-shrink-0">
                   {app.icon && typeof app.icon === 'string' && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/')) ? (
-                    <img src={app.icon} alt="" className="w-full h-full object-contain" />
+                    <img src={iconSrc(app.icon)} alt="" className="w-full h-full object-contain" />
                   ) : (
                     <span className="material-symbols-outlined text-[10px] text-primary-fixed">apps</span>
                   )}

@@ -2,6 +2,13 @@ const ORDER = ['GEMINI', 'GROQ', 'NVIDIA', 'ONDEVICE', 'OLLAMA']
 
 export const isNanoOnly = (backend) => backend === 'ONDEVICE'
 
+export function pickPhotoBackend(active, { GEMINI = false, GROQ = false } = {}) {
+  if (isNanoOnly(active)) return active
+  if (active === 'GROQ' && GROQ) return 'GROQ'
+  if (GEMINI) return 'GEMINI'
+  return GROQ ? 'GROQ' : active
+}
+
 export function buildBackendChain(preferred, availability = {}) {
   if (isNanoOnly(preferred)) return ['ONDEVICE']
   const candidates = ORDER.filter(b => b !== 'ONDEVICE' || availability.ONDEVICE === true)

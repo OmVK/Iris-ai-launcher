@@ -1,6 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { SecureStorage } from '../utils/secureStorage'
 import { useAIStore } from '../stores/aiStore'
+import { isNanoOnly } from '../utils/backendChain'
+import { askNano, withNanoNotes } from '../utils/nanoClient'
+import { buildNanoSystem } from '../utils/nanoPrompt'
+import { GenAI } from './GenAIPlugin'
 
 export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextFn }) {
   const [mode, setMode] = useState('CAMERA') // 'CAMERA' | 'UPLOAD'
@@ -94,6 +98,13 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
     setAnalysisResult('')
 
     try {
+      if (isNanoOnly(useAIStore.getState().llmBackend)) {
+        const answer = withNanoNotes(await askNano(GenAI, { system: buildNanoSystem(), prompt, image: targetImage.split(',')[1] }))
+        setAnalysisResult(answer)
+        speakTextFn?.(answer)
+        return
+      }
+
       const apiKey = await SecureStorage.getItem('gemini_api_key')
       if (!apiKey) {
         setAnalysisResult("Add your Gemini API key in Settings > IRIS Home & AI Assistant > API Keys first.")
@@ -145,7 +156,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
       }
     } catch (err) {
       console.error("Vision API Error:", err)
-      setAnalysisResult(`Execution Error: ${err.message || 'Vision inference failed.'}`)
+      setAnalysisResult(err.message || 'The picture could not be read.')
     } finally {
       setAnalyzing(false)
     }

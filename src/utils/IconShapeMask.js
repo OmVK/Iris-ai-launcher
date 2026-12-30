@@ -3,6 +3,7 @@ const THEME_SHAPES = {
   SOLID: { borderRadius: '20%' },
   GLYPH_ONLY: { borderRadius: '16%' },
   RETRO: { borderRadius: '8px' },
+  THEMED: { borderRadius: '22%' },
   CLASSIC: { borderRadius: '50%' },
   circle: { borderRadius: '50%' },
   squircle: { borderRadius: '22%' },

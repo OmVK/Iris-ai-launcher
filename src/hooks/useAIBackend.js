@@ -6,7 +6,7 @@ import { searchRAG } from '../components/RagEngine'
 import { SecureStorage } from '../utils/secureStorage'
 import { GenAI } from '../components/GenAIPlugin'
 import { getBackendPriorityChain, getSanitizedOllamaEndpoint } from '../utils/AIProviderManager'
-import { isNanoOnly } from '../utils/backendChain'
+import { isNanoOnly, pickPhotoBackend } from '../utils/backendChain'
 import { askNano, withNanoNotes } from '../utils/nanoClient'
 import { buildNanoSystem } from '../utils/nanoPrompt'
 import { executeDeviceAgentIntent, updateLastAgentReply } from '../utils/aiAgentTools'
@@ -459,7 +459,7 @@ export default function useAIBackend(speakTextFn) {
     return res
   }
 
-  const callOnDevice = async ({ prompt, context, persona, isIncognito, chatLog, signal }) => {
+  const callOnDevice = async ({ prompt, context, persona, isIncognito, chatLog, image, signal }) => {
     const history = chatLog
       .filter(msg => (msg.type === 'user' || msg.type === 'assistant') && !msg.loading && msg.text)
       .slice(-10)
@@ -470,6 +470,7 @@ export default function useAIBackend(speakTextFn) {
       history,
       memories: isIncognito ? [] : getLongTermMemories(),
       context,
+      image: image?.base64,
       signal,
     }))
   }
@@ -627,19 +628,11 @@ export default function useAIBackend(speakTextFn) {
         return true
       }
 
-      // If an image is attached, prefer GEMINI or GROQ vision
-      if (imageToUse && nanoOnly) {
-        throw new Error('Gemini Nano in IRIS cannot read images. Choose Gemini or Groq for this one.')
-      }
-      let preferredBackend = activeBackend
-      if (imageToUse) {
-        if (activeBackend === 'GEMINI' && geminiApiKey) preferredBackend = 'GEMINI'
-        else if (activeBackend === 'GROQ' && groqApiKey) preferredBackend = 'GROQ'
-        else if (geminiApiKey) preferredBackend = 'GEMINI'
-        else if (groqApiKey) preferredBackend = 'GROQ'
-      }
+      const preferredBackend = imageToUse
+        ? pickPhotoBackend(activeBackend, { GEMINI: !!geminiApiKey, GROQ: !!groqApiKey })
+        : activeBackend
 
-      let chain = getBackendPriorityChain(preferredBackend).filter(b => hasKey(b) && !(imageToUse && b === 'ONDEVICE'))
+      let chain = getBackendPriorityChain(preferredBackend).filter(b => hasKey(b) && !(imageToUse && !nanoOnly && b === 'ONDEVICE'))
       if (preferredBackend && hasKey(preferredBackend)) {
         chain = [preferredBackend, ...chain.filter(b => b !== preferredBackend)]
       } else if (chain.length === 0) {
@@ -675,6 +668,7 @@ export default function useAIBackend(speakTextFn) {
               persona: activePersona,
               isIncognito,
               chatLog: chatLogSnapshot,
+              image: imageToUse,
               signal,
             })
             break

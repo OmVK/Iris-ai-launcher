@@ -1,9 +1,11 @@
 import React from 'react'
+import useIconSrc from '../../hooks/useIconSrc'
 import { getIconContainerStyle } from '../../utils/IconShapeMask'
 import { IRIS_ICON_PACK } from '../../utils/IrisIconPack'
 import NotificationDot from '../NotificationDot'
 
 function DrawerIcon({ app, isLocked, size, iconTheme = 'DEFAULT', lazy = false }) {
+  const iconSrc = useIconSrc(iconTheme)
   const iconMaxPx = Math.round(size)
   const activeTheme = (iconTheme || 'DEFAULT').toUpperCase()
   const shapeStyle = getIconContainerStyle(activeTheme, iconMaxPx)
@@ -29,7 +31,7 @@ function DrawerIcon({ app, isLocked, size, iconTheme = 'DEFAULT', lazy = false }
         </div>
       ) : isImgIcon ? (
         <img
-          src={app.icon}
+          src={iconSrc(app.icon)}
           width={imgSizePx}
           height={imgSizePx}
           loading={lazy ? 'lazy' : undefined}

@@ -6,11 +6,13 @@ import AppGlyph from './AppGlyph'
 import NotificationDot from './NotificationDot'
 import Overlay from './Overlay'
 
-export function HomeFolderTile({ folder, apps, iconPixel, fontPixel, shapeStyle, theme, showLabel, onOpen }) {
+export function HomeFolderTile({ folder, apps, iconPixel, fontPixel, shapeStyle, theme, showLabel, onOpen, style }) {
   return (
     <button
       type="button"
       data-home-folder={folder.id}
+      data-home-key={folder.id}
+      style={style}
       aria-label={`Folder ${folder.name}, ${apps.length} apps`}
       onClick={(e) => { e.stopPropagation(); onOpen(folder.id) }}
       className="spring-press flex flex-col items-center gap-1.5 select-none relative pointer-events-auto min-w-0"

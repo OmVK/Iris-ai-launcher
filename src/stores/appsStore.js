@@ -1,6 +1,7 @@
 import { packAppsForStorage, unpackStoredApps } from '../utils/appIconOverrides'
 import { create } from 'zustand'
 import { useThemeStore } from './themeStore'
+import { clearHomeLayout } from '../utils/homeWidgets'
 import { getInstalledApps, isNative } from '../components/LauncherPlugin'
 import { BUILTIN_APPS as DEFAULT_APPS } from '../utils/constants'
 import { mergeInstalledAppsList, buildResetAppsState } from '../utils/appsMergeUtils'
@@ -187,6 +188,7 @@ export const useAppsStore = create((set, get) => ({
       localStorage.setItem('installed_apps', JSON.stringify(resetApps))
     } catch {}
     setHomeScreenFolders([])
+    clearHomeLayout()
     set({ installedApps: resetApps, hiddenApps: [] })
     get().loadNativeApps()
     return summary

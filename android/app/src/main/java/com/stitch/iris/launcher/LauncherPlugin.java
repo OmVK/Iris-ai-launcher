@@ -110,6 +110,7 @@ public class LauncherPlugin extends Plugin {
     }
 
     public static void invalidateAppsCache(Context context) {
+        ThemedIconRenderer.clear();
         if (context == null) return;
         try {
             File sigFile = new File(context.getFilesDir(), "iris_apps_cache_v3.sig");

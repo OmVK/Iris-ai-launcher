@@ -2,6 +2,7 @@ import { fitNanoPrompt, NANO_INPUT_TOKENS, NANO_OUTPUT_TOKENS } from './nanoProm
 
 const TIMEOUT_MS = 90000
 const BUSY_WAIT_MS = 2500
+const PHOTO_TOKENS = 700
 
 export const NANO_STATUS_TEXT = {
   available: 'Ready on this phone',
@@ -45,16 +46,16 @@ function runOnce(nano, request, signal, timeoutMs) {
   })
 }
 
-export async function askNano(nano, { system, prompt, history, memories, context, signal, temperature = 0.7, maxTokens = NANO_OUTPUT_TOKENS, timeoutMs = TIMEOUT_MS, busyWaitMs = BUSY_WAIT_MS }) {
+export async function askNano(nano, { system, prompt, history, memories, context, image, signal, temperature = 0.7, maxTokens = NANO_OUTPUT_TOKENS, timeoutMs = TIMEOUT_MS, busyWaitMs = BUSY_WAIT_MS }) {
   const { status, error } = await nano.getStatus()
   if (status !== 'available') throw new Error(status === 'unavailable' && error ? error : NOT_READY[status] || NOT_READY.unavailable)
 
-  let budget = NANO_INPUT_TOKENS
+  let budget = image ? NANO_INPUT_TOKENS - PHOTO_TOKENS : NANO_INPUT_TOKENS
   let waited = false
   for (;;) {
     const fitted = fitNanoPrompt({ system, prompt, history, memories, context, budget })
     try {
-      const result = await runOnce(nano, { prompt: fitted.prompt, systemInstruction: system, temperature, maxTokens }, signal, timeoutMs)
+      const result = await runOnce(nano, { prompt: fitted.prompt, systemInstruction: system, temperature, maxTokens, ...(image && { image }) }, signal, timeoutMs)
       return { text: result.text, shortened: fitted.shortened, truncated: Boolean(result.truncated) }
     } catch (e) {
       if (e?.code === 'TOO_LARGE' && budget > NANO_INPUT_TOKENS / 3) {
