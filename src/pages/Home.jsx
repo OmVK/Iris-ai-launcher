@@ -152,8 +152,8 @@ export default function Home({
   useRubberBandOverscroll(homeScrollRef, true)
 
   const homeApps = useMemo(() => {
-    return installedApps.filter(app => app.isHome === true).slice(0, gridColumns * gridRows * pageCount)
-  }, [installedApps, gridColumns, gridRows, pageCount])
+    return installedApps.filter(app => app.isHome === true && !(Array.isArray(lockedApps) && lockedApps.includes(app.packageId)))
+  }, [installedApps, lockedApps])
 
   return (
     <div
@@ -177,7 +177,7 @@ export default function Home({
           pages={Array.from({ length: pageCount }).map((_, pageIndex) => {
             const pageApps = homeApps.slice(
               pageIndex * gridColumns * gridRows,
-              (pageIndex + 1) * gridColumns * gridRows
+              pageIndex === pageCount - 1 ? undefined : (pageIndex + 1) * gridColumns * gridRows
             )
             return (
               <div key={pageIndex} className={layoutStyle === 'CORE_BOTTOM' ? 'mt-auto' : 'my-auto'}>

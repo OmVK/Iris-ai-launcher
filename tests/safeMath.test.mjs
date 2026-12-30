@@ -20,3 +20,9 @@ test('safeEvaluate rejects division by zero, invalid syntax, and code injection'
   assert.ok(Number.isNaN(safeEvaluate(null)))
   assert.ok(Number.isNaN(safeEvaluate(42)))
 })
+
+test('safeEvaluate supports remainder and right-associative powers', () => {
+  assert.equal(safeEvaluate('10 % 3'), 1)
+  assert.equal(safeEvaluate('2 ^ 3 ^ 2'), 512)
+  assert.equal(safeEvaluate('-2 ^ 2'), -4)
+})

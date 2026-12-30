@@ -1,15 +1,15 @@
 import React, { useState, useEffect, memo } from 'react'
 import { Device } from '@capacitor/device'
-import { getSystemStats } from '../../components/LauncherPlugin'
+import { getSystemStats, getSignalLevel } from '../../components/LauncherPlugin'
 import PowerSaveManager from '../../utils/PowerSaveManager'
 import { usePowerStore } from '../../stores/powerStore'
 
 const SignalWidget = memo(function SignalWidget() {
   const powerSaveMode = usePowerStore((s) => s.powerSaveMode)
-  const [battery, setBattery] = useState(100)
+  const [battery, setBattery] = useState(null)
   const [isCharging, setIsCharging] = useState(false)
-  const [netType, setNetType] = useState('LTE')
-  const [activeSignalBars, setActiveSignalBars] = useState(4)
+  const [netType, setNetType] = useState('--')
+  const [activeSignalBars, setActiveSignalBars] = useState(null)
   const [ram, setRam] = useState({ used: 0, total: 0 })
 
   useEffect(() => {
@@ -43,27 +43,11 @@ const SignalWidget = memo(function SignalWidget() {
       } catch {}
     }
 
-    const updateNetwork = () => {
-      const conn = navigator.connection || {}
-      const isOnline = navigator.onLine
-      const downlink = typeof conn.downlink === 'number' ? conn.downlink : 10
-      const rtt = typeof conn.rtt === 'number' ? conn.rtt : 25
-      const type = conn.effectiveType?.toUpperCase() || (isOnline ? 'LTE' : 'OFFLINE')
-
-      if (!cancelled) {
-        setNetType(type)
-        if (!isOnline) {
-          setActiveSignalBars(0)
-        } else if (rtt > 250 || downlink < 1) {
-          setActiveSignalBars(1)
-        } else if (rtt > 120 || downlink < 3) {
-          setActiveSignalBars(2)
-        } else if (rtt > 60 || downlink < 7) {
-          setActiveSignalBars(3)
-        } else {
-          setActiveSignalBars(4)
-        }
-      }
+    const updateNetwork = async () => {
+      const signal = await getSignalLevel()
+      if (cancelled) return
+      setNetType(!navigator.onLine ? 'OFFLINE' : signal?.type || 'ONLINE')
+      setActiveSignalBars(signal?.level ?? null)
     }
 
     updateNetwork()
@@ -76,7 +60,10 @@ const SignalWidget = memo(function SignalWidget() {
     }
 
     const pollMs = PowerSaveManager.getPollingInterval('batteryPollMs') || 15000
-    const timer = setInterval(fetchBatteryAndRam, pollMs)
+    const timer = setInterval(() => {
+      fetchBatteryAndRam()
+      updateNetwork()
+    }, pollMs)
 
     return () => {
       cancelled = true
@@ -89,7 +76,7 @@ const SignalWidget = memo(function SignalWidget() {
     }
   }, [powerSaveMode])
 
-  const batteryColor = isCharging ? '#22c55e' : battery > 50 ? '#00dbe7' : battery > 20 ? '#facc15' : '#f43f5e'
+  const batteryColor = isCharging ? '#22c55e' : battery === null ? '#64748b' : battery > 50 ? '#00dbe7' : battery > 20 ? '#facc15' : '#f43f5e'
   const ramPercent = ram.total > 0 ? Math.round((ram.used / ram.total) * 100) : 0
 
   return (
@@ -109,7 +96,7 @@ const SignalWidget = memo(function SignalWidget() {
           <div className="w-24 bg-white/10 h-1.5 rounded-full overflow-hidden mt-0.5 border border-white/5">
             <div
               className="h-full rounded-full transition-[width] duration-500"
-              style={{ width: `${battery}%`, backgroundColor: batteryColor }}
+              style={{ width: `${battery ?? 0}%`, backgroundColor: batteryColor }}
             />
           </div>
         </div>
@@ -119,7 +106,9 @@ const SignalWidget = memo(function SignalWidget() {
             Signal Grid
           </span>
           <div className="flex gap-1 mt-0.5 h-3.5 items-end">
-            {[1, 2, 3, 4].map((barNum) => {
+            {activeSignalBars === null ? (
+              <span className="text-[8px] leading-none text-on-surface-variant/60">N/A</span>
+            ) : [1, 2, 3, 4].map((barNum) => {
               const isActive = barNum <= activeSignalBars
               const barHeight = 3.5 + barNum * 2.5
               return (
@@ -138,10 +127,10 @@ const SignalWidget = memo(function SignalWidget() {
 
       <div className="text-right">
         <p className="font-mono-data text-[10px] text-primary-fixed-dim font-bold leading-none">
-          {battery}% // {netType}
+          {battery ?? '--'}% // {netType}
         </p>
         <p className="font-mono-data text-[8px] text-on-surface-variant/70 mt-1 uppercase">
-          {ramPercent > 0 ? `SYS RAM ${ramPercent}%` : 'SYS RAM OPTIMAL'}
+          {ramPercent > 0 ? `SYS RAM ${ramPercent}%` : 'SYS RAM N/A'}
         </p>
       </div>
     </section>

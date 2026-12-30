@@ -39,15 +39,14 @@ export default function DnsProber({ glassBg }) {
         const duration = Math.round(performance.now() - start)
         pings.push(duration)
       } catch (_) {
-        const duration = Math.round(performance.now() - start)
-        pings.push(duration)
+        pings.push(null)
       }
       setPingHistory([...pings])
       await new Promise(r => setTimeout(r, 200))
     }
 
-    const avg = Math.round(pings.reduce((a, b) => a + b, 0) / pings.length)
-    setPingLatency(avg)
+    const replies = pings.filter(p => p !== null)
+    setPingLatency(replies.length ? Math.round(replies.reduce((a, b) => a + b, 0) / replies.length) : null)
     setPinging(false)
   }
 
@@ -108,7 +107,7 @@ export default function DnsProber({ glassBg }) {
             <span className="material-symbols-outlined text-emerald-400 text-base">speed</span>
             <div>
               <span className="text-[10px] text-emerald-300 font-bold uppercase tracking-wider">Round-Trip Latency:</span>
-              <p className="text-[9px] text-white/60">Packets: {pingHistory.map(p => `${p}ms`).join(', ')}</p>
+              <p className="text-[9px] text-white/60">Packets: {pingHistory.map(p => p === null ? 'FAILED' : `${p}ms`).join(', ')}</p>
             </div>
           </div>
           {pingLatency !== null && (

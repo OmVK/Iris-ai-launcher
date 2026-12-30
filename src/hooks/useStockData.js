@@ -2,8 +2,16 @@ import { useState, useEffect, useRef } from 'react'
 import { STOCK_DB } from '../data/stockData'
 import { fetchNativeJson, isNative } from '../components/LauncherPlugin'
 
-const DEFAULT_TICKER = { name: 'Unknown', price: 0, change: 0, pe: 0, cap: '0', volume: '0', history: [], candles: [] }
-const STOCK_CACHE_KEY = 'iris_stock_cache_v1'
+const emptyTicker = (ticker) => ({
+  name: STOCK_DB[ticker]?.name || ticker, price: 0, change: 0, volume: '--', history: [], candles: []
+})
+
+const formatVolume = (value) => {
+  if (!Number.isFinite(value)) return '--'
+  return Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+}
+
+const STOCK_CACHE_KEY = 'iris_stock_cache_v2'
 const STOCK_CACHE_TTL_MS = 5 * 60 * 1000
 
 function readCachedTicker(ticker) {
@@ -33,8 +41,8 @@ function writeCachedTicker(ticker, data) {
 }
 
 export default function useStockData({ ticker1, ticker2 }) {
-  const [liveData1, setLiveData1] = useState(() => readCachedTicker(ticker1) || STOCK_DB[ticker1] || STOCK_DB['BTC'] || DEFAULT_TICKER)
-  const [liveData2, setLiveData2] = useState(() => readCachedTicker(ticker2) || STOCK_DB[ticker2] || STOCK_DB['SOL'] || DEFAULT_TICKER)
+  const [liveData1, setLiveData1] = useState(() => readCachedTicker(ticker1) || emptyTicker(ticker1))
+  const [liveData2, setLiveData2] = useState(() => readCachedTicker(ticker2) || emptyTicker(ticker2))
   const [isLoading, setIsLoading] = useState(false)
   const mountedRef = useRef(true)
   const abortRef = useRef(null)
@@ -56,7 +64,7 @@ export default function useStockData({ ticker1, ticker2 }) {
       return
     }
     const isCrypto = ['BTC', 'ETH', 'SOL', 'DOGE', 'XRP', 'ADA'].includes(ticker)
-    const baseMeta = STOCK_DB[ticker] || DEFAULT_TICKER
+    const baseMeta = emptyTicker(ticker)
 
     try {
       if (isCrypto) {
@@ -81,9 +89,7 @@ export default function useStockData({ ticker1, ticker2 }) {
           name: baseMeta.name,
           price: realPrice,
           change: parseFloat(realChange.toFixed(2)),
-          pe: 0,
-          cap: isNaN(realPrice * 1.5) ? baseMeta.cap : (realPrice > 1000 ? `${(realPrice / 50000).toFixed(2)}T` : `${(realPrice / 2).toFixed(1)}B`),
-          volume: `${(parseFloat(tickerJson.volume) / (realPrice > 100 ? 1000 : 1000000)).toFixed(1)}M`,
+          volume: `$${formatVolume(parseFloat(tickerJson.quoteVolume))}`,
           history: closeList,
           candles: candleHistory
         }
@@ -121,31 +127,20 @@ export default function useStockData({ ticker1, ticker2 }) {
 
         const result = parsed.chart.result[0]
         const realPrice = result.meta.regularMarketPrice
-        const prevClose = result.meta.chartPreviousClose
-        const changeVal = realPrice - prevClose
-        const realChange = (changeVal / prevClose) * 100
-
         const quotes = result.indicators.quote[0]
-        const opens = quotes.open.filter(v => v != null)
-        const highs = quotes.high.filter(v => v != null)
-        const lows = quotes.low.filter(v => v != null)
-        const closes = quotes.close.filter(v => v != null)
-
-        const candleHistory = closes.map((c, i) => ({
-          open: opens[i] || c * 0.99,
-          high: highs[i] || c * 1.01,
-          low: lows[i] || c * 0.98,
-          close: c
-        }))
+        const candleHistory = quotes.close
+          .map((close, i) => ({ open: quotes.open[i], high: quotes.high[i], low: quotes.low[i], close }))
+          .filter(c => [c.open, c.high, c.low, c.close].every(v => v != null))
+        const prevClose = candleHistory[candleHistory.length - 2]?.close ?? result.meta.chartPreviousClose
+        const realChange = ((realPrice - prevClose) / prevClose) * 100
+        const lastVolume = quotes.volume?.filter(v => v != null).pop()
 
         const finalObj = {
           name: baseMeta.name,
           price: realPrice,
           change: parseFloat(realChange.toFixed(2)),
-          pe: baseMeta.pe,
-          cap: baseMeta.cap,
-          volume: baseMeta.volume,
-          history: closes,
+          volume: `${formatVolume(lastVolume)} shares`,
+          history: candleHistory.map(c => c.close),
           candles: candleHistory
         }
 
@@ -157,20 +152,7 @@ export default function useStockData({ ticker1, ticker2 }) {
       }
     } catch (err) {
       if (err.name === 'AbortError') return
-      console.warn("Live financial feed rate-limited, engaging static backup nodes:", err)
-      const fallbackObj = {
-        ...baseMeta,
-        candles: baseMeta.history.map((val, idx) => ({
-          open: idx === 0 ? val * 0.99 : baseMeta.history[idx - 1],
-          high: val * 1.01,
-          low: val * 0.98,
-          close: val
-        }))
-      }
-      if (mountedRef.current) {
-        if (isPrimary) setLiveData1(fallbackObj)
-        else setLiveData2(fallbackObj)
-      }
+      console.warn("Live market data unavailable:", err)
     }
   }
 
@@ -179,11 +161,13 @@ export default function useStockData({ ticker1, ticker2 }) {
     const controller = new AbortController()
     abortRef.current = controller
     setIsLoading(true)
+    setLiveData1(readCachedTicker(ticker1) || emptyTicker(ticker1))
+    setLiveData2(readCachedTicker(ticker2) || emptyTicker(ticker2))
     Promise.all([
       fetchLiveTicker(ticker1, true, controller.signal),
       fetchLiveTicker(ticker2, false, controller.signal)
     ]).finally(() => {
-      if (mountedRef.current) setIsLoading(false)
+      if (mountedRef.current && !controller.signal.aborted) setIsLoading(false)
     })
     return () => controller.abort()
   }, [ticker1, ticker2])

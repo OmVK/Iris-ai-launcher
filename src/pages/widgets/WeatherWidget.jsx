@@ -17,6 +17,7 @@ const WeatherWidget = memo(function WeatherWidget({
   weatherCity,
   weatherLocalTime,
   isWeatherLoading,
+  isWeatherStale,
   onRefresh,
 }) {
   return (
@@ -48,6 +49,10 @@ const WeatherWidget = memo(function WeatherWidget({
           <div className="py-7 text-center text-primary-fixed-dim font-mono-data text-[9px] animate-pulse">
             SYNCHRONIZING ORBITAL METEOROLOGICAL DATA...
           </div>
+        ) : !weatherData ? (
+          <div className="py-7 text-center text-on-surface-variant/60 font-mono-data text-[9px]">
+            WEATHER DATA UNAVAILABLE
+          </div>
         ) : (
           <div className="space-y-3">
             <div className="flex justify-between items-center py-1">
@@ -64,7 +69,7 @@ const WeatherWidget = memo(function WeatherWidget({
               </div>
               <div className="text-right text-[8.5px] font-mono-data text-on-surface-variant/80 space-y-0.5">
                 <p>WIND: {weatherData.wind} km/h</p>
-                <p>HUMIDITY: {weatherData.humidity}%</p>
+                <p>HUMIDITY: {weatherData.humidity ?? '--'}%</p>
               </div>
             </div>
 
@@ -84,7 +89,7 @@ const WeatherWidget = memo(function WeatherWidget({
       </div>
 
       <span className="text-[7px] text-on-surface-variant/40 uppercase text-center block mt-2 font-mono-data">
-        SATELLITE SYNC STATUS: NOMINAL
+        {isWeatherLoading ? 'SYNCING' : isWeatherStale ? 'SYNC FAILED' : 'SYNCED'}
       </span>
     </section>
   )

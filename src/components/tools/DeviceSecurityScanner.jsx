@@ -32,7 +32,7 @@ export default function DeviceSecurityScanner({ glassBg }) {
   }
   score = Math.max(10, Math.min(100, score))
 
-  const scoreColor = score >= 80 ? '#22c55e' : score >= 50 ? '#f59e0b' : '#ef4444'
+  const scoreColor = !data ? '#94a3b8' : score >= 80 ? '#22c55e' : score >= 50 ? '#f59e0b' : '#ef4444'
 
   return (
     <div className="space-y-4 font-mono-data text-xs">
@@ -44,22 +44,22 @@ export default function DeviceSecurityScanner({ glassBg }) {
           </div>
           <div>
             <h3 className="font-bold text-sm text-white tracking-widest uppercase">DEVICE INTEGRITY SCAN</h3>
-            <p className="text-[10px] text-white/40">{data?.deviceModel || 'System Hardware'} • Android {data?.androidVersion || '14'}</p>
+            <p className="text-[10px] text-white/40">{data?.deviceModel || 'System Hardware'} • Android {data?.androidVersion || '--'}</p>
           </div>
         </div>
 
         <div className="text-right flex flex-col items-end">
           <div className="text-2xl font-bold font-mono tracking-tighter" style={{ color: scoreColor }}>
-            {scanning ? '--' : `${score}%`}
+            {scanning || !data ? '--' : `${score}%`}
           </div>
           <span className="text-[9px] tracking-widest uppercase font-bold" style={{ color: scoreColor }}>
-            {scanning ? 'SCANNING...' : score >= 80 ? 'SECURE' : score >= 50 ? 'WARNING' : 'CRITICAL'}
+            {scanning ? 'SCANNING...' : !data ? 'UNAVAILABLE' : score >= 80 ? 'SECURE' : score >= 50 ? 'WARNING' : 'CRITICAL'}
           </span>
         </div>
       </div>
 
       {/* Security Parameter Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      {data && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {/* Screen Lock */}
         <div className="p-3 rounded-lg border border-white/5 flex items-center justify-between" style={{ backgroundColor: glassBg }}>
           <div className="flex items-center gap-2">
@@ -82,7 +82,7 @@ export default function DeviceSecurityScanner({ glassBg }) {
           <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
             data?.isStorageEncrypted ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
           }`}>
-            {data?.isStorageEncrypted ? 'AES-256 ACTIVE' : 'UNENCRYPTED'}
+            {data?.isStorageEncrypted ? 'ACTIVE' : 'UNENCRYPTED'}
           </span>
         </div>
 
@@ -132,10 +132,10 @@ export default function DeviceSecurityScanner({ glassBg }) {
             <span className="text-[10px] text-white/80">Security Patch</span>
           </div>
           <span className="text-[10px] font-mono text-cyan-300 font-bold">
-            {data?.securityPatch || 'Latest'}
+            {data?.securityPatch || 'UNKNOWN'}
           </span>
         </div>
-      </div>
+      </div>}
 
       {/* Scan Button */}
       <button

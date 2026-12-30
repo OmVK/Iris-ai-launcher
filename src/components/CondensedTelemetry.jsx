@@ -225,7 +225,7 @@ export default function CondensedTelemetry({
           </div>
           <div className="flex flex-col">
             <span className="font-label-caps text-[7px] text-on-surface-variant/50 leading-none mb-0.5">CPU_TEMP</span>
-            <span className="font-mono-data text-[9px] text-primary-fixed-dim/80">{sysStats.cpuTemp ? parseFloat(sysStats.cpuTemp).toFixed(1) : '--'}°C</span>
+            <span className="font-mono-data text-[9px] text-primary-fixed-dim/80">{sysStats.cpuTemp ? `${parseFloat(sysStats.cpuTemp).toFixed(1)}°C` : 'N/A'}</span>
           </div>
         </div>
         {totalUnread > 0 && (

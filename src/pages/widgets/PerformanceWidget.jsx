@@ -10,7 +10,8 @@ const PerformanceWidget = memo(function PerformanceWidget({
   isDiagnosticRunning,
   onCpuClick,
 }) {
-  const memPct = Math.min(100, Math.max(0, (parseFloat(usedMem) / (parseFloat(totalMem) || 1)) * 100))
+  const memPct = Math.min(100, Math.max(0, ((parseFloat(usedMem) || 0) / (parseFloat(totalMem) || 1)) * 100))
+  const isLow = batteryLevel !== null && batteryLevel < 20
 
   return (
     <section
@@ -45,20 +46,20 @@ const PerformanceWidget = memo(function PerformanceWidget({
                 cy="48"
                 r="40"
                 fill="none"
-                stroke={isCharging ? '#22c55e' : batteryLevel < 20 ? '#ff5252' : 'var(--primary-color, #00dbe7)'}
+                stroke={isCharging ? '#22c55e' : isLow ? '#ff5252' : 'var(--primary-color, #00dbe7)'}
                 strokeWidth="5"
                 strokeDasharray={2 * Math.PI * 40}
-                strokeDashoffset={2 * Math.PI * 40 * (1 - batteryLevel / 100)}
+                strokeDashoffset={2 * Math.PI * 40 * (1 - (batteryLevel ?? 0) / 100)}
                 className="transition-[stroke-dashoffset] duration-500"
               />
             </svg>
             <div className="flex flex-col items-center">
               <span
                 className={`text-xl font-bold font-mono-data ${
-                  isCharging ? 'text-green-400' : batteryLevel < 20 ? 'text-error' : 'text-primary-fixed-dim'
+                  isCharging ? 'text-green-400' : isLow ? 'text-error' : 'text-primary-fixed-dim'
                 }`}
               >
-                {batteryLevel}%
+                {batteryLevel ?? '--'}%
               </span>
               <span className="text-[8px] tracking-wider text-on-surface-variant/70 font-label-caps uppercase mt-0.5">
                 {isCharging ? 'CHARGING' : 'BATTERY'}
@@ -88,7 +89,7 @@ const PerformanceWidget = memo(function PerformanceWidget({
 
           <div className="flex justify-between items-center text-[10px] pt-1">
             <span className="text-on-surface-variant/70">CPU TEMP:</span>
-            <span className="text-white font-bold">{parseFloat(cpuTemp).toFixed(1)}°C</span>
+            <span className="text-white font-bold">{cpuTemp ? `${parseFloat(cpuTemp).toFixed(1)}°C` : 'N/A'}</span>
           </div>
 
           <div className="flex justify-between items-center text-[10px]">

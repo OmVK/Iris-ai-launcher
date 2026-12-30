@@ -36,7 +36,7 @@ export async function handleSideEffect(effect, deps) {
     case 'check_ram':
       try {
         const info = await LauncherPlugin.getSystemInfo()
-        const ramLeftMb = Math.round(info.memAvail / (1024 * 1024))
+        const ramLeftMb = Math.round(info.memAvail)
         responseText = `You have approximately ${ramLeftMb} megabytes of RAM available.`
       } catch (e) {
         responseText = "I couldn't check your RAM."
@@ -46,7 +46,9 @@ export async function handleSideEffect(effect, deps) {
     case 'check_temp':
       try {
         const info = await LauncherPlugin.getSystemInfo()
-        responseText = `Your battery temperature is ${info.batteryTemp} degrees Celsius.`
+        responseText = info.batteryTemp
+          ? `Your battery temperature is ${info.batteryTemp} degrees Celsius.`
+          : "I couldn't read the battery temperature."
       } catch (e) {
         responseText = "I couldn't read the battery temperature."
       }

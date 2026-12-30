@@ -1,24 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Geolocation } from '@capacitor/geolocation'
-import { fetchDetailedWeather } from '../utils/weather'
+import { fetchDetailedWeather, getWeatherLocationName } from '../utils/weather'
 import PowerSaveManager from '../utils/PowerSaveManager'
 
 export default function useWidgetWeather({ isAppActive, activePage, powerSaveMode }) {
-  const [weatherCity, setWeatherCity] = useState(
-    () => localStorage.getItem('iris_weather_city') || 'Neo Tokyo'
-  )
-  const [weatherData, setWeatherData] = useState({
-    temp: 24,
-    condition: 'CLEAR',
-    humidity: 55,
-    wind: 12,
-    uv: 4,
-    forecast: [
-      { day: 'TOMORROW', temp: 23, cond: 'PARTLY_CLOUDY' },
-      { day: 'NEXT_DAY', temp: 22, cond: 'RAINY' },
-      { day: 'THIRD_DAY', temp: 25, cond: 'CLEAR' },
-    ],
-  })
+  const [weatherCity, setWeatherCity] = useState(getWeatherLocationName)
+  const [weatherData, setWeatherData] = useState(null)
+  const [isWeatherStale, setIsWeatherStale] = useState(false)
   const [isWeatherLoading, setIsWeatherLoading] = useState(false)
   const [weatherLocalTime, setWeatherLocalTime] = useState('')
 
@@ -48,20 +36,17 @@ export default function useWidgetWeather({ isAppActive, activePage, powerSaveMod
       if (pos?.coords) {
         localStorage.setItem('iris_weather_lat', pos.coords.latitude)
         localStorage.setItem('iris_weather_lon', pos.coords.longitude)
-        const cachedCity = localStorage.getItem('iris_weather_city')
-        if (!cachedCity || cachedCity === 'Neo Tokyo') {
-          setWeatherCity('LOCAL STATION')
-        }
       }
-    } catch {
-      const cached = localStorage.getItem('iris_weather_city')
-      setWeatherCity(cached || 'OFFLINE CACHE')
-    }
+    } catch {}
 
     try {
       const data = await fetchDetailedWeather()
       if (data) setWeatherData(data)
-    } catch {}
+      setIsWeatherStale(!data)
+    } catch {
+      setIsWeatherStale(true)
+    }
+    setWeatherCity(getWeatherLocationName())
     setIsWeatherLoading(false)
   }, [])
 
@@ -81,6 +66,7 @@ export default function useWidgetWeather({ isAppActive, activePage, powerSaveMod
     weatherCity,
     weatherData,
     isWeatherLoading,
+    isWeatherStale,
     weatherLocalTime,
     refreshWeather: fetchWeather,
   }

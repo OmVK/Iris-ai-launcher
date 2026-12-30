@@ -13,14 +13,33 @@ const WEATHER_CODE_MAP = {
 }
 
 function codeToCondition(code) {
-  return WEATHER_CODE_MAP[code] || 'CLEAR'
+  return WEATHER_CODE_MAP[code] || 'UNKNOWN'
+}
+
+const DEFAULT_CITY = 'Neo Tokyo'
+const CITY_COORDS = {
+  'Neo Tokyo': { lat: 35.6764, lon: 139.6500 },
+  'New York': { lat: 40.7128, lon: -74.0060 },
+  'London': { lat: 51.5072, lon: -0.1276 },
+  'Berlin': { lat: 52.5200, lon: 13.4050 },
+  'Singapore': { lat: 1.3521, lon: 103.8198 },
+  'Sydney': { lat: -33.8688, lon: 151.2093 },
+}
+
+function getSavedCoords() {
+  const lat = parseFloat(localStorage.getItem('iris_weather_lat'))
+  const lon = parseFloat(localStorage.getItem('iris_weather_lon'))
+  return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null
 }
 
 function getCoords() {
-  const lat = localStorage.getItem('iris_weather_lat')
-  const lon = localStorage.getItem('iris_weather_lon')
-  if (lat && lon) return { lat: parseFloat(lat), lon: parseFloat(lon) }
-  return { lat: 35.6764, lon: 139.6500 }
+  return getSavedCoords() || CITY_COORDS[localStorage.getItem('iris_weather_city')] || CITY_COORDS[DEFAULT_CITY]
+}
+
+export function getWeatherLocationName() {
+  const city = localStorage.getItem('iris_weather_city')
+  if (getSavedCoords()) return city && city !== DEFAULT_CITY ? city : 'My location'
+  return city in CITY_COORDS ? city : DEFAULT_CITY
 }
 
 export async function fetchCurrentWeather() {
@@ -33,7 +52,7 @@ export async function fetchCurrentWeather() {
     if (!data?.current_weather) return null
     const temp = Math.round(data.current_weather.temperature)
     const condition = codeToCondition(data.current_weather.weathercode)
-    const city = (localStorage.getItem('iris_weather_city') || 'Neo Tokyo').toUpperCase().replace(/\s+/g, '_')
+    const city = getWeatherLocationName().toUpperCase().replace(/\s+/g, '_')
     return { temp, condition, city, displayString: `${city} // ${temp}°C // ${condition}` }
   } catch (e) {
     return null
@@ -62,14 +81,10 @@ export async function fetchDetailedWeather() {
     }
     return {
       temp, condition,
-      humidity: data.current.relative_humidity_2m ?? 50,
+      humidity: data.current.relative_humidity_2m ?? null,
       wind: Math.round(data.current.wind_speed_10m),
-      uv: Math.round(data.current.uv_index ?? 3),
-      forecast: forecast.length > 0 ? forecast : [
-        { day: 'TOMORROW', temp: temp - 1, cond: condition },
-        { day: 'NEXT_DAY', temp: temp - 2, cond: 'PARTLY_CLOUDY' },
-        { day: 'THIRD_DAY', temp: temp + 1, cond: 'CLEAR' },
-      ],
+      uv: data.current.uv_index == null ? null : Math.round(data.current.uv_index),
+      forecast,
     }
   } catch (e) {
     return null

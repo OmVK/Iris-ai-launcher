@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import PowerSaveManager from '../utils/PowerSaveManager'
 
-const ALLOWED_MODES = ['OFF', 'LOW', 'MEDIUM', 'HIGH']
+const ALLOWED_MODES = ['AUTO', 'LOW', 'MEDIUM', 'HIGH']
 
 export const usePowerStore = create((set) => ({
   powerSaveMode: PowerSaveManager.getMode(),

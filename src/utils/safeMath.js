@@ -29,7 +29,7 @@ function tokenize(expr) {
       tokens.push({ type: 'num', value })
       continue
     }
-    if ('+-*/()'.includes(ch)) {
+    if ('+-*/%^()'.includes(ch)) {
       tokens.push({ type: ch, value: ch })
       i++
       continue
@@ -100,6 +100,11 @@ class Parser {
         left /= right
         continue
       }
+      const mod = this.match('%')
+      if (mod) {
+        left %= this.parseUnary()
+        continue
+      }
       return left
     }
   }
@@ -107,7 +112,13 @@ class Parser {
   parseUnary() {
     if (this.match('-')) return -this.parseUnary()
     if (this.match('+')) return this.parseUnary()
-    return this.parsePrimary()
+    return this.parsePower()
+  }
+
+  parsePower() {
+    const base = this.parsePrimary()
+    if (this.match('^')) return base ** this.parseUnary()
+    return base
   }
 
   parsePrimary() {

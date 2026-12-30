@@ -669,12 +669,12 @@ async function executeSingleStep(stepText, stepIndex, totalSteps) {
     } catch {}
     const history = useNotificationStore.getState().history || []
     const unreadCount = history.length
-    const wText = weatherData ? `${weatherData.temp}°C (${String(weatherData.condition || 'CLEAR').replace(/_/g, ' ').toLowerCase()})` : 'Weather online'
-    const bText = info ? `Battery ${info.batteryLevel}% (${info.memAvail}MB free RAM)` : 'System nominal'
+    const wText = weatherData ? `${weatherData.temp}°C (${String(weatherData.condition || 'UNKNOWN').replace(/_/g, ' ').toLowerCase()})` : 'Weather unavailable'
+    const bText = info ? `Battery ${info.batteryLevel}% (${info.memAvail}MB free RAM)` : 'Device status unavailable'
     logs.push(`Now Brief: ${wText}, ${bText}. You have ${pendingTasks} pending tasks and ${unreadCount} recent notifications.`)
     badges.push(
-      { icon: 'wb_sunny', label: weatherData ? `${weatherData.temp}°C` : 'Weather OK', ok: true },
-      { icon: 'battery_charging_full', label: info ? `Bat ${info.batteryLevel}%` : 'System OK', ok: true },
+      { icon: 'wb_sunny', label: weatherData ? `${weatherData.temp}°C` : 'No weather data', ok: Boolean(weatherData) },
+      { icon: 'battery_charging_full', label: info ? `Bat ${info.batteryLevel}%` : 'No device data', ok: Boolean(info) },
       { icon: 'task_alt', label: `${pendingTasks} Tasks · ${unreadCount} Notifs`, ok: true }
     )
     return { logs, badges, didLaunchExternalApp }

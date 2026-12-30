@@ -111,7 +111,7 @@ export default function Widgets() {
     handleCpuClick,
   } = useWidgetMetrics({ isAppActive, activePage, powerSaveMode })
 
-  const { weatherCity, weatherData, isWeatherLoading, weatherLocalTime, refreshWeather } =
+  const { weatherCity, weatherData, isWeatherLoading, isWeatherStale, weatherLocalTime, refreshWeather } =
     useWidgetWeather({ isAppActive, activePage, powerSaveMode })
 
   const installedPlayers = useMemo(() => {
@@ -697,6 +697,7 @@ export default function Widgets() {
                 weatherCity={weatherCity}
                 weatherLocalTime={weatherLocalTime}
                 isWeatherLoading={isWeatherLoading}
+                isWeatherStale={isWeatherStale}
                 onRefreshWeather={refreshWeather}
                 audioMode={audioMode}
                 isPlaying={isPlaying}

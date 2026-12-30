@@ -447,7 +447,8 @@ export default function Assistant({
         const st = await getScreenTimeStats().catch(() => ({}))
         const hrs = Math.floor((st?.totalScreenTimeMs || 0) / 3600000)
         const mins = Math.round(((st?.totalScreenTimeMs || 0) % 3600000) / 60000)
-        setTextPrompt(`Analyze my live device telemetry: RAM ${stats?.memUsed || '?'}/${stats?.memTotal || '?'} GB, CPU Temp ${stats?.cpuTemp || '?'}°C, Screen Time Today ${hrs}h ${mins}m. Give optimization tips.`)
+        const gb = (bytes) => bytes ? (bytes / 1024 ** 3).toFixed(1) : '?'
+        setTextPrompt(`Analyze my live device telemetry: RAM ${gb(stats?.memUsed)}/${gb(stats?.memTotal)} GB, CPU Temp ${stats?.cpuTemp || '?'}°C, Screen Time Today ${hrs}h ${mins}m. Give optimization tips.`)
         inputBoxRef.current?.focus()
       } catch {}
     } else if (chipType === 'CLIPBOARD') {

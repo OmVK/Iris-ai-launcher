@@ -5,11 +5,11 @@ import PowerSaveManager from '../utils/PowerSaveManager'
 import HapticFeedback from '../utils/HapticFeedback'
 
 export default function useWidgetMetrics({ isAppActive, activePage, powerSaveMode }) {
-  const [batteryLevel, setBatteryLevel] = useState(100)
+  const [batteryLevel, setBatteryLevel] = useState(null)
   const [isCharging, setIsCharging] = useState(false)
-  const [totalMem, setTotalMem] = useState('8.0')
-  const [usedMem, setUsedMem] = useState('3.2')
-  const [cpuTemp, setCpuTemp] = useState(35.0)
+  const [totalMem, setTotalMem] = useState('--')
+  const [usedMem, setUsedMem] = useState('--')
+  const [cpuTemp, setCpuTemp] = useState(null)
   const [osVersion, setOsVersion] = useState('IRIS_OS')
   const [isDiagnosticRunning, setIsDiagnosticRunning] = useState(false)
   const timerRef = useRef(null)
@@ -17,21 +17,12 @@ export default function useWidgetMetrics({ isAppActive, activePage, powerSaveMod
   const fetchDeviceMetrics = useCallback(async () => {
     try {
       const info = await Device.getInfo()
-      try {
-        const stats = await getSystemStats()
-        if (stats?.memTotal) {
-          setUsedMem((stats.memUsed / 1024 / 1024 / 1024).toFixed(1))
-          setTotalMem((stats.memTotal / 1024 / 1024 / 1024).toFixed(1))
-        }
-        if (stats?.cpuTemp) setCpuTemp(stats.cpuTemp)
-      } catch {
-        if (info.memUsed) setUsedMem((info.memUsed / (1024 * 1024 * 1024)).toFixed(1))
-        if (info.realDiskFree && info.realDiskTotal) {
-          setTotalMem((info.realDiskTotal / (1024 * 1024 * 1024)).toFixed(1))
-        } else {
-          setTotalMem(info.memUsed ? (info.memUsed / (1024 * 1024 * 1024) + 2).toFixed(1) : '8.0')
-        }
+      const stats = await getSystemStats()
+      if (stats?.memTotal) {
+        setUsedMem((stats.memUsed / 1024 / 1024 / 1024).toFixed(1))
+        setTotalMem((stats.memTotal / 1024 / 1024 / 1024).toFixed(1))
       }
+      setCpuTemp(stats?.cpuTemp ?? null)
       if (info.operatingSystem) {
         setOsVersion(`${info.operatingSystem.toUpperCase()} ${info.osVersion || ''}`.trim())
       }

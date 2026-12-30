@@ -60,6 +60,7 @@ const WidgetContentRenderer = memo(function WidgetContentRenderer({
   weatherCity,
   weatherLocalTime,
   isWeatherLoading,
+  isWeatherStale,
   onRefreshWeather,
   audioMode,
   isPlaying,
@@ -140,6 +141,7 @@ const WidgetContentRenderer = memo(function WidgetContentRenderer({
           weatherCity={weatherCity}
           weatherLocalTime={weatherLocalTime}
           isWeatherLoading={isWeatherLoading}
+          isWeatherStale={isWeatherStale}
           onRefresh={onRefreshWeather}
         />
       )

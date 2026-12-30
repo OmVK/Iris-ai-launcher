@@ -98,8 +98,10 @@ export default function ThreatDashboard({ glassBg }) {
     setScanning(false)
   }, [lockedApps])
 
-  const scoreColor = (scanResults?.score || securityLog.score) >= 80 ? '#39ff14'
-    : (scanResults?.score || securityLog.score) >= 50 ? '#facc15'
+  const score = scanResults?.score ?? (securityLog.lastScan ? securityLog.score : null)
+  const scoreColor = score === null ? '#94a3b8'
+    : score >= 80 ? '#39ff14'
+    : score >= 50 ? '#facc15'
     : '#ef4444'
 
   const severityColor = { critical: '#ef4444', high: '#f97316', medium: '#facc15', low: '#6b7280' }
@@ -112,11 +114,11 @@ export default function ThreatDashboard({ glassBg }) {
           <svg viewBox="0 0 36 36" className="w-full h-full -rotate-90">
             <circle cx="18" cy="18" r="16" fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="2.5" />
             <circle cx="18" cy="18" r="16" fill="none" stroke={scoreColor} strokeWidth="2.5"
-              strokeDasharray={`${(scanResults?.score || securityLog.score) * 1.005} 100`}
+              strokeDasharray={`${(score ?? 0) * 1.005} 100`}
               strokeLinecap="round" className="transition-all duration-1000" />
           </svg>
           <span className="absolute inset-0 flex items-center justify-center font-mono-data text-sm font-bold" style={{ color: scoreColor }}>
-            {scanResults?.score || securityLog.score}
+            {score ?? '--'}
           </span>
         </div>
         <div className="flex-1">

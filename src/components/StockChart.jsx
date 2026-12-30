@@ -26,8 +26,49 @@ const StockChart = memo(function StockChart() {
     [historyLen]
   )
 
-  if (!liveData1.history || liveData1.history.length < 2 || !liveData2.history || liveData2.history.length < 2) {
-    return null
+  const tickerSelectors = (
+    <>
+      <select
+        value={ticker1}
+        onChange={(e) => setTicker1(e.target.value)}
+        className="bg-black/50 border border-white/10 rounded px-1.5 py-0.5 text-[9px] text-primary-fixed-dim focus:outline-none cursor-pointer"
+      >
+        {Object.keys(STOCK_DB).map((tk) => (
+          <option key={tk} value={tk}>
+            {tk}
+          </option>
+        ))}
+      </select>
+      <span className="text-on-surface-variant/40 text-[9px]">vs</span>
+      <select
+        value={ticker2}
+        onChange={(e) => setTicker2(e.target.value)}
+        className="bg-black/50 border border-white/10 rounded px-1.5 py-0.5 text-[9px] text-primary-fixed-dim focus:outline-none cursor-pointer"
+      >
+        {Object.keys(STOCK_DB).map((tk) => (
+          <option key={tk} value={tk}>
+            {tk}
+          </option>
+        ))}
+      </select>
+    </>
+  )
+
+  if (liveData1.history.length < 2 || liveData2.history.length < 2) {
+    const missing = [[ticker1, liveData1], [ticker2, liveData2]].filter(([, d]) => d.history.length < 2).map(([t]) => t)
+    return (
+      <div className="space-y-3.5 font-mono-data text-xs text-[#dfe2ef] w-full">
+        <div className="flex justify-between items-center">
+          <h3 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold">
+            REAL MARKET FEEDS
+          </h3>
+          <div className="flex items-center gap-1.5">{tickerSelectors}</div>
+        </div>
+        <p className="py-6 text-center text-[9px] text-on-surface-variant/60 uppercase">
+          {isLoading ? 'Loading market data...' : `Live data unavailable: ${missing.join(', ')}`}
+        </p>
+      </div>
+    )
   }
 
   const chartWidth = 320
@@ -119,29 +160,7 @@ const StockChart = memo(function StockChart() {
             {isLoading ? 'REFRESHING MARKET FEEDS...' : 'LIVE TICKER SYNCED'}
           </span>
           <div className="flex items-center gap-1.5">
-            <select
-              value={ticker1}
-              onChange={(e) => setTicker1(e.target.value)}
-              className="bg-black/50 border border-white/10 rounded px-1.5 py-0.5 text-[9px] text-primary-fixed-dim focus:outline-none cursor-pointer"
-            >
-              {Object.keys(STOCK_DB).map((tk) => (
-                <option key={tk} value={tk}>
-                  {tk}
-                </option>
-              ))}
-            </select>
-            <span className="text-on-surface-variant/40 text-[9px]">vs</span>
-            <select
-              value={ticker2}
-              onChange={(e) => setTicker2(e.target.value)}
-              className="bg-black/50 border border-white/10 rounded px-1.5 py-0.5 text-[9px] text-primary-fixed-dim focus:outline-none cursor-pointer"
-            >
-              {Object.keys(STOCK_DB).map((tk) => (
-                <option key={tk} value={tk}>
-                  {tk}
-                </option>
-              ))}
-            </select>
+            {tickerSelectors}
           </div>
         </div>
       </div>
@@ -266,7 +285,7 @@ const StockChart = memo(function StockChart() {
                 </span>
                 <span>DAY_{hoverIndex + 1}</span>
                 <span className="text-[#d1bcff]">
-                  {ticker2}: ${(liveData2.history[hoverIndex] ?? 0).toFixed(2)}
+                  {ticker2}: ${liveData2.history[hoverIndex]?.toFixed(2) ?? '--'}
                 </span>
               </>
             ) : (
@@ -276,7 +295,7 @@ const StockChart = memo(function StockChart() {
                   {activeCandle.close.toFixed(1)}
                 </span>
                 <span className="text-[#d1bcff]">
-                  {ticker2}: ${(liveData2.history[hoverIndex] ?? 0).toFixed(2)}
+                  {ticker2}: ${liveData2.history[hoverIndex]?.toFixed(2) ?? '--'}
                 </span>
               </>
             )
@@ -306,8 +325,7 @@ const StockChart = memo(function StockChart() {
                 maximumFractionDigits: 4,
               })}
             </p>
-            <p>CAPITAL: {liveData1.cap}</p>
-            <p>VOL_24H: {liveData1.volume}</p>
+            <p>VOLUME: {liveData1.volume}</p>
           </div>
         </div>
 
@@ -328,8 +346,7 @@ const StockChart = memo(function StockChart() {
                 maximumFractionDigits: 4,
               })}
             </p>
-            <p>CAPITAL: {liveData2.cap}</p>
-            <p>VOL_24H: {liveData2.volume}</p>
+            <p>VOLUME: {liveData2.volume}</p>
           </div>
         </div>
       </div>

@@ -2,6 +2,14 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [Unreleased]
+- **Vault PIN**: A personal 4-digit PIN replaces the clock code. Wrong attempts lock the vault for 30 seconds up to 15 minutes, also after a restart.
+- **Vault Encryption**: Photos, videos, audio and threat captures are encrypted with a key held by the Android Keystore, including existing files.
+- **Real Readings**: App sizes and versions, CPU temperature, signal, weather, market prices and security scores show real values or "unavailable".
+- **Fixes**: AUTO power mode, `%` and `^` in the calculator, home apps beyond the last page, and weather for the city chosen in setup.
+- **Dependencies**: Updated Capacitor, Vite 7 and other packages with known vulnerabilities.
+- **Debug builds** install next to the release app as "IRIS Debug".
+
 ## [6.9.3] - 2026-12-29
 - **120Hz Spring Restoration**: Fixed the `v6.9.2` `prefers-reduced-motion` rule that disabled all interactive springs and CSS transitions on Android battery-saver/OEM modes; only infinite decorative loops calm down automatically while explicit reduced-motion stays opt-in.
 - **Liquid Glass & Genie Drawer Motion**: Added `genie`, `dockBounce`, and `morph` spring presets; upgraded Drawer drag, open, and close to coordinated origin-anchored GPU `translate3d` + `scale3d` physics with zero frame-1 pop.
