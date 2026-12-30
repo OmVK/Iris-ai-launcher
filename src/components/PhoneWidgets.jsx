@@ -7,6 +7,7 @@ import FreeWidgets from './FreeWidgets'
 import WidgetActions from './WidgetActions'
 
 const DRAG_ROOM = 160
+const PAGE_MARGIN = 16
 
 export default function PhoneWidgets({ rootRef, active, powerSaveMode }) {
   const canvasRef = useRef(null)
@@ -50,7 +51,7 @@ export default function PhoneWidgets({ rootRef, active, powerSaveMode }) {
   return (
     <>
       <div ref={canvasRef} style={{ height }} className={`relative w-full ${hasWidgets ? 'mt-4' : ''}`}>
-        <FreeWidgets free={free} />
+        <FreeWidgets free={free} margin={PAGE_MARGIN} />
       </div>
       {free.selected && !free.preview && <WidgetActions widget={free.selected} onClose={() => free.select(null)} />}
     </>

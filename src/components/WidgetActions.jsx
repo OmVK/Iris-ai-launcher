@@ -37,7 +37,9 @@ export default function WidgetActions({ widget, onClose }) {
   }, [widget.box])
 
   const move = () => {
-    moveWidgetTo(widget, onPage ? 'home' : 'page')
+    const el = document.querySelector('[data-widget-selected]')
+    const isFull = Boolean(el) && el.offsetWidth >= el.parentElement.offsetWidth - 4
+    moveWidgetTo(widget, onPage ? 'home' : 'page', isFull)
     onClose()
     setActivePage(onPage ? 'home' : 'widgets')
   }

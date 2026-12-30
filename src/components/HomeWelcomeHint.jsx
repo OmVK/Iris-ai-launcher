@@ -18,7 +18,7 @@ export default function HomeWelcomeHint() {
   }
 
   return (
-    <div className="max-w-xs mx-auto w-full my-auto iris-card border border-primary-fixed-dim/20 rounded-2xl p-4 space-y-3 font-mono-data">
+    <div className="w-[min(20rem,calc(100%-32px))] mx-auto my-auto iris-card border border-primary-fixed-dim/20 rounded-2xl p-4 space-y-3 font-mono-data">
       <p className="text-xs font-bold uppercase tracking-wider text-primary-fixed-dim">Your Home is empty</p>
       {STEPS.map(step => (
         <div key={step.icon} className="flex items-center gap-3 text-[11px] text-on-surface-variant">

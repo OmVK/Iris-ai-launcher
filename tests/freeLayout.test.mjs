@@ -63,6 +63,15 @@ test('only cells under a widget are closed for apps', () => {
   assert.deepEqual(cells.map(c => [c.c, c.r]), [[0, 0], [1, 0]])
 })
 
+test('widgets from 1.1.1 keep their place and full-width ones now reach both screen edges', () => {
+  const grid = { width: 380, left: 16, columns: 5, rowHeight: 69 }
+  const [small, full, done] = withCellBoxes([{ id: 'a', box: box(40, 10, 200, 100) }, { id: 'b', box: box(0, 200, 380, 100) }, { id: 'c', wide: true, box: box(5, 5, 100, 100) }], null, grid)
+  assert.deepEqual(small.box, box(56, 10, 200, 100))
+  assert.deepEqual(full.box, box(0, 200, 412, 100))
+  assert.equal(done.box.x, 5)
+  assert.equal(layoutWidgets([{ id: 'm', size: { w: 9999, h: 100 } }], { ...area, width: 412 }).m.w, 412)
+})
+
 test('widgets placed with 1.1.0 stay where they were', () => {
   const [moved, lost] = withCellBoxes([{ id: 'a', w: 2, h: 1 }, { id: 'b', w: 1, h: 1 }], { a: { p: 1, c: 1, r: 2 } }, { width: 380, columns: 5, rowHeight: 69 })
   assert.deepEqual(moved.box, box(84, 178, 136, 69, 1))

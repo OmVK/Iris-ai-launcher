@@ -15,7 +15,6 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.util.SizeF;
-import android.view.ContextThemeWrapper;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
@@ -136,7 +135,7 @@ final class WidgetStage {
         if (entry == null) {
             int theme = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                 ? android.R.style.Theme_DeviceDefault_DayNight : android.R.style.Theme_DeviceDefault;
-            HostedWidgetView view = (HostedWidgetView) host.createView(new ContextThemeWrapper(activity, theme), id, info);
+            HostedWidgetView view = (HostedWidgetView) host.createView(new WidgetContext(activity, theme), id, info);
             entry = new Entry(id, view);
             entries.put(id, entry);
             final Entry created = entry;

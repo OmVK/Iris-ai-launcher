@@ -1,9 +1,11 @@
 import HomeWidget from './HomeWidget'
 
+const EDGE_ZONE = 34
+
 const boxStyle = (box) => ({ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h })
 
-export default function FreeWidgets({ free, page = 0 }) {
-  const { widgets, boxes, preview, selected, select, resize, commit } = free
+export default function FreeWidgets({ free, page = 0, margin = 0 }) {
+  const { widgets, area, boxes, preview, selected, select, resize, commit } = free
   const target = preview && preview.mode !== 'resize' && preview.box.p === page ? preview : null
 
   return (
@@ -21,6 +23,8 @@ export default function FreeWidgets({ free, page = 0 }) {
             widget={widget}
             style={{ ...boxStyle(box), ...(preview?.id === widget.id && !resizing && { opacity: 0.2 }) }}
             isSelected={selected?.id === widget.id}
+            insetLeft={Math.max(0, EDGE_ZONE - margin - box.x)}
+            insetRight={Math.max(0, EDGE_ZONE - margin - (area.width - box.x - box.w))}
             onSelect={select}
             onResize={resize}
             onResizeEnd={commit}

@@ -7,7 +7,8 @@ const COVER_TOLERANCE = 4
 const PHONE_COLUMNS = 4
 const PHONE_ROW = 118
 const PHONE_GAP = 16
-const MAX_WIDTH = 384
+const MAX_WIDTH = 480
+const FULL_WIDTH_TOLERANCE = 4
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value))
 
@@ -150,11 +151,11 @@ export function resizeBox(from, direction, dx, dy, area, others) {
   return [apply(dx, dy), apply(dx, 0), apply(0, dy)].find(box => isFree(box, obstacles)) || from
 }
 
-export function cellBox({ p, c, r, w = 1, h = 1 }, { width, columns, rowHeight }) {
+export function cellBox({ p, c, r, w = 1, h = 1 }, { width, columns, rowHeight, left = 0 }) {
   const pitchX = (width - 2 * GRID_PADDING_X + GRID_GAP_X) / columns
   return {
     p,
-    x: GRID_PADDING_X + c * pitchX,
+    x: left + GRID_PADDING_X + c * pitchX,
     y: r * (rowHeight + GRID_GAP_Y),
     w: w * pitchX - GRID_GAP_X,
     h: h * (rowHeight + GRID_GAP_Y) - GRID_GAP_Y,
@@ -176,7 +177,12 @@ export function coveredCells(boxes, { rows, ...grid }) {
 }
 
 export function withCellBoxes(widgets, layout, grid) {
+  const { left = 0, width } = grid
   return widgets.map(widget => {
+    if (widget.box && !widget.wide) {
+      const isFull = widget.box.w >= width - FULL_WIDTH_TOLERANCE
+      return { ...widget, box: isFull ? { ...widget.box, x: 0, w: width + 2 * left } : { ...widget.box, x: widget.box.x + left } }
+    }
     const cell = layout?.[widget.id]
     if (widget.box || widget.size || !widget.w) return widget
     const box = cellBox({ p: 0, c: 0, r: 0, ...cell, w: widget.w, h: widget.h }, grid)

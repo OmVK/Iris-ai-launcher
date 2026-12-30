@@ -1,6 +1,8 @@
 import { useHomeLayoutStore } from '../stores/homeLayoutStore'
 import { deleteUnusedAppWidgets, requestAppWidget } from './appWidgets'
 
+const FULL_WIDTH = 9999
+
 const store = () => useHomeLayoutStore.getState()
 
 export async function addHomeWidget(info, place, sizeOf) {
@@ -24,11 +26,11 @@ export async function restoreHomeWidget(widget) {
   store().setWidgets(widgets => widgets.map(w => w.id === widget.id ? { ...w, widgetId: added.id } : w))
 }
 
-export function moveWidgetTo(widget, place) {
+export function moveWidgetTo(widget, place, isFullWidth) {
   store().setWidgets(widgets => widgets.map(w => {
     if (w.id !== widget.id) return w
     const { box, ...rest } = w
-    return { ...rest, place, size: box ? { w: box.w, h: box.h } : w.size }
+    return { ...rest, place, size: box ? { w: isFullWidth ? FULL_WIDTH : box.w, h: box.h } : w.size }
   }))
   store().setFocusId(widget.id)
 }

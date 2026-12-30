@@ -56,8 +56,8 @@ export default function HomeGrid({
   }
 
   return (
-    <div data-home-grid={page} style={frame} className="relative max-w-sm mx-auto w-full pointer-events-none">
-      <div style={dynamicGridStyle} className="px-2 pb-4">
+    <div data-home-area={page} style={frame} className="relative w-full pointer-events-none">
+      <div data-home-grid={page} style={dynamicGridStyle} className="w-[min(24rem,calc(100%-32px))] mx-auto px-2 pb-4">
       {hint && hint.p === page && (
         <div style={cellStyle(hint)} className={`self-stretch rounded-2xl border border-dashed transition-transform duration-150 ${HINT_STYLE[hint.mode]}`} />
       )}

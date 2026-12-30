@@ -12,7 +12,7 @@ const HANDLES = [
   ['se', 'left-full top-full', 'w-3 h-3'],
 ]
 
-export default function WidgetHandles({ onResize, onResizeEnd }) {
+export default function WidgetHandles({ insetLeft, insetRight, onResize, onResizeEnd }) {
   const ref = useRef(null)
   const handlers = useRef({})
   handlers.current = { onResize, onResizeEnd }
@@ -58,7 +58,7 @@ export default function WidgetHandles({ onResize, onResizeEnd }) {
   return (
     <div ref={ref} data-widget-handles className="absolute inset-0 rounded-3xl border-2 border-primary-fixed-dim pointer-events-none">
       {HANDLES.map(([direction, place, size]) => (
-        <span key={direction} data-widget-handle={direction} className={`absolute ${place} w-9 h-9 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center pointer-events-auto touch-none`}>
+        <span key={direction} data-widget-handle={direction} style={{ marginLeft: direction.includes('w') ? insetLeft : direction.includes('e') ? -insetRight : 0 }} className={`absolute ${place} w-9 h-9 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center pointer-events-auto touch-none`}>
           <span className={`${size} rounded-full bg-primary-fixed-dim shadow-[0_0_8px_rgba(var(--primary-rgb),0.7)]`} />
         </span>
       ))}

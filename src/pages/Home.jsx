@@ -150,7 +150,7 @@ export default function Home({
     <div
       ref={homeScrollRef}
       data-widget-root
-      className="relative flex-1 flex flex-col pt-4 pb-28 px-margin z-10 select-none overflow-y-auto no-scrollbar"
+      className="relative flex-1 flex flex-col pt-4 pb-28 z-10 select-none overflow-x-hidden overflow-y-auto no-scrollbar"
     >
 
       {toastText && (
@@ -174,10 +174,12 @@ export default function Home({
         />
       ) : renderPage(0)}
 
-      <PinnedContacts
-        onLaunchApp={(app) => launchApp(app.packageId, app.label)}
-        glassOpacity={glassOpacity}
-      />
+      <div className="px-margin">
+        <PinnedContacts
+          onLaunchApp={(app) => launchApp(app.packageId, app.label)}
+          glassOpacity={glassOpacity}
+        />
+      </div>
 
       {openFolder && (
         <HomeFolderView

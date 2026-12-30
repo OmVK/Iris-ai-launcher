@@ -24,31 +24,35 @@ export default function useHomeArrangement({ rootRef, items, columns, rows: flow
 
   const [height, setHeight] = useState(0)
   const [width, setWidth] = useState(0)
+  const [areaWidth, setAreaWidth] = useState(0)
   const [paddingTop, setPaddingTop] = useState(0)
   const islandBottom = useThemeStore(s => s.islandBottom)
 
   useEffect(() => {
     const root = rootRef.current
     const gridEl = root.querySelector('[data-home-grid]')
+    const areaEl = root.querySelector('[data-home-area]')
     const measure = () => {
       if (!root.clientHeight) return
       const style = getComputedStyle(root)
       setHeight(root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom))
       setWidth(gridEl.offsetWidth)
+      setAreaWidth(areaEl.offsetWidth)
       setPaddingTop(parseFloat(style.paddingTop))
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(root)
     observer.observe(gridEl)
+    observer.observe(areaEl)
     return () => observer.disconnect()
   }, [rootRef, pages])
 
   const topInset = Math.max(0, islandBottom + ISLAND_GAP - paddingTop)
   const areaHeight = height - topInset - (pages > 1 ? PAGE_DOTS_HEIGHT : 0)
   const rows = rowsThatFit(areaHeight - GRID_BOTTOM_PADDING, rowHeight, flowRows)
-  const area = useMemo(() => width > 0 && areaHeight > 0 ? { width, height: areaHeight, pages } : null, [width, areaHeight, pages])
-  const cells = useMemo(() => ({ width, columns, rows, rowHeight }), [width, columns, rows, rowHeight])
+  const area = useMemo(() => areaWidth > 0 && areaHeight > 0 ? { width: areaWidth, height: areaHeight, pages } : null, [areaWidth, areaHeight, pages])
+  const cells = useMemo(() => ({ width, left: (areaWidth - width) / 2, columns, rows, rowHeight }), [areaWidth, width, columns, rows, rowHeight])
   const widgets = useMemo(() => {
     const own = allWidgets.filter(widget => !isPageWidget(widget))
     return width ? withCellBoxes(own, layout, cells) : own
@@ -110,7 +114,7 @@ export default function useHomeArrangement({ rootRef, items, columns, rows: flow
       const page = activePage - 1
       const gridEl = rootRef.current?.querySelector(`[data-home-grid="${page}"]`)
       if (gridEl && isWidget(key)) {
-        free.dragTo(event, rootRef.current, gridEl, page)
+        free.dragTo(event, rootRef.current, gridEl.parentElement, page)
         return
       }
       const moving = placements?.[key]

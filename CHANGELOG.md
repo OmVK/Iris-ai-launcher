@@ -2,6 +2,11 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.1.2] - 2026-12-30
+- **Widgets that showed "Couldn't add widget"**: Widgets that change their own pictures or backgrounds were refused by Android inside IRIS. They can now be drawn.
+- **Widget settings**: If a widget's own settings screen cannot be opened, the widget is still added.
+- **Edge to edge on Home**: Widgets on Home can use the full width of the screen. Widgets that already filled the old width are widened for you.
+
 ## [1.1.1] - 2026-12-30
 - **Widgets page first**: Widgets from your phone's other apps now go on the Widgets page. Home stays clean unless you choose Home in the widget list or tap "Move to Home". Widgets already on Home stay there.
 - **Free size and position**: Hold a widget, then drag any edge or corner to resize it, or drag the widget to place it anywhere. There are no fixed steps.

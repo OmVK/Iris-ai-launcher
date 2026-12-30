@@ -80,7 +80,7 @@ function useWidgetScroll(ref, widgetId, scrollable) {
   }, [ref, widgetId, scrollable])
 }
 
-export default function HomeWidget({ widget, style, isSelected, onSelect, onResize, onResizeEnd }) {
+export default function HomeWidget({ widget, style, isSelected, insetLeft, insetRight, onSelect, onResize, onResizeEnd }) {
   const ref = useRef(null)
   const picture = useAppWidgetStore(s => s.pictures[widget.widgetId])
   const missing = useAppWidgetStore(s => s.missing.includes(widget.widgetId))
@@ -129,7 +129,7 @@ export default function HomeWidget({ widget, style, isSelected, onSelect, onResi
           <span>{problem || (missing ? 'Tap to add this widget again' : 'Loading widget')}</span>
         </div>
       )}
-      {isSelected && <WidgetHandles onResize={(direction, dx, dy) => onResize(widget.id, direction, dx, dy)} onResizeEnd={onResizeEnd} />}
+      {isSelected && <WidgetHandles insetLeft={insetLeft} insetRight={insetRight} onResize={(direction, dx, dy) => onResize(widget.id, direction, dx, dy)} onResizeEnd={onResizeEnd} />}
     </div>
   )
 }

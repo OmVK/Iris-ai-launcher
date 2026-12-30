@@ -18,7 +18,7 @@ export default function AppWidgetPicker({ onClose, onAdded }) {
   const dpiScale = useThemeStore(s => s.dpiScale)
 
   const scale = (dpiScale || 100) / 100
-  const sizeOf = (info) => defaultWidgetSize(info, window.innerWidth / scale - SIDE_MARGIN, scale)
+  const sizeOf = (info) => defaultWidgetSize(info, window.innerWidth / scale - (place === 'page' ? SIDE_MARGIN : 0), scale)
 
   useEffect(() => {
     let mounted = true

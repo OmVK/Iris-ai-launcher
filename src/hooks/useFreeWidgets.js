@@ -18,12 +18,12 @@ export default function useFreeWidgets({ widgets, area, avoid, active, onReveal 
   const boxes = useMemo(() => area ? layoutWidgets(widgets, area, avoid) : NO_BOXES, [widgets, area, avoid])
 
   const saveBoxes = useCallback((changed) => {
-    setWidgets(all => all.map(widget => changed[widget.id] ? { ...widget, box: changed[widget.id] } : widget))
+    setWidgets(all => all.map(widget => changed[widget.id] ? { ...widget, box: changed[widget.id], wide: true } : widget))
   }, [setWidgets])
 
   useEffect(() => {
     const stored = new Map(useHomeLayoutStore.getState().widgets.map(widget => [widget.id, widget]))
-    const added = widgets.filter(widget => boxes[widget.id] && stored.has(widget.id) && !stored.get(widget.id).box)
+    const added = widgets.filter(widget => boxes[widget.id] && stored.has(widget.id) && !(stored.get(widget.id).box && stored.get(widget.id).wide))
     if (added.length) saveBoxes(Object.fromEntries(added.map(widget => [widget.id, boxes[widget.id]])))
   }, [widgets, boxes, saveBoxes])
 
@@ -68,6 +68,7 @@ export default function useFreeWidgets({ widgets, area, avoid, active, onReveal 
 
   return {
     widgets,
+    area,
     boxes,
     preview,
     selected: widgets.find(widget => widget.id === selectedId) || null,

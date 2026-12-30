@@ -179,8 +179,8 @@ public class IrisWidgetsPlugin extends Plugin {
             }
             stage.host().startAppWidgetConfigureActivityForResult(getActivity(), pendingId, 0, REQUEST_CONFIGURE, options);
         } catch (RuntimeException e) {
-            Log.w(TAG, "Could not open the widget settings", e);
-            cancelAdd("The settings of this widget could not be opened.");
+            Log.w(TAG, "Could not open the widget settings, adding it without them", e);
+            finishAdd(info);
         }
     }
 
