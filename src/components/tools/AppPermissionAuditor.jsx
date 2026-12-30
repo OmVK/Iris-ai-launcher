@@ -41,6 +41,13 @@ export default function AppPermissionAuditor({ glassBg }) {
   const [auditMap, setAuditMap] = useState(null)
   const [loading, setLoading] = useState(isNative)
   const [supported, setSupported] = useState(isNative)
+  const [returns, setReturns] = useState(0)
+
+  useEffect(() => {
+    const onVisible = () => { if (!document.hidden) setReturns(n => n + 1) }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
 
   useEffect(() => {
     if (!isNative) {
@@ -55,7 +62,6 @@ export default function AppPermissionAuditor({ glassBg }) {
       setLoading(false)
       return
     }
-    setLoading(true)
     getAppsPermissionsAudit(packages)
       .then((res) => {
         if (cancelled) return
@@ -77,7 +83,7 @@ export default function AppPermissionAuditor({ glassBg }) {
         if (!cancelled) setLoading(false)
       })
     return () => { cancelled = true }
-  }, [installedApps])
+  }, [installedApps, returns])
 
   const auditedApps = useMemo(() => {
     const map = auditMap || {}
@@ -159,7 +165,7 @@ export default function AppPermissionAuditor({ glassBg }) {
         </div>
       </div>
 
-      <div className="space-y-2 max-h-[380px] overflow-y-auto no-scrollbar pr-1">
+      <div className="space-y-2">
         {loading ? (
           <div className="text-center py-8 text-sky-300/70 text-xs">
             Reading granted permissions from Android PackageManager...
@@ -174,25 +180,25 @@ export default function AppPermissionAuditor({ glassBg }) {
             return (
               <div
                 key={app.packageId}
-                style={{ backgroundColor: glassBg }}
+                style={{ backgroundColor: glassBg, contentVisibility: 'auto', containIntrinsicSize: 'auto 84px' }}
                 className="flex items-center justify-between p-3 rounded-xl border border-white/5 hover:border-sky-500/30 transition-colors group"
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <AuditIcon src={app.icon} name={displayName} />
 
-                  <div className="flex flex-col min-w-0">
+                  <div className="flex flex-col min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-white truncate max-w-[140px]">{displayName}</span>
-                      <span className={`px-1.5 py-0.5 rounded text-[10.5px] font-bold tracking-widest uppercase ${LEVEL_STYLES[app.riskLevel]}`}>
+                      <span className="text-xs font-bold text-white truncate min-w-0">{displayName}</span>
+                      <span className={`shrink-0 px-1.5 py-0.5 rounded text-[10.5px] font-bold tracking-widest uppercase ${LEVEL_STYLES[app.riskLevel]}`}>
                         {app.riskLevel === 'UNKNOWN' ? 'NOT CHECKED' : app.riskLevel}
                       </span>
                     </div>
 
-                    <span className="text-[10.5px] text-on-surface-variant/50 truncate max-w-[180px]">{app.packageId}</span>
+                    <span className="text-[10.5px] text-on-surface-variant/50 truncate">{app.packageId}</span>
 
                     <div className="flex flex-wrap gap-1 mt-1">
                       {app.riskLevel === 'UNKNOWN' ? (
-                        <span className="text-[10.5px] text-on-surface-variant/60 uppercase">Could not be read. Use Inspect to check it.</span>
+                        <span className="text-[10.5px] text-on-surface-variant/60 uppercase">{app.isClone ? 'Work profile app. Android does not let IRIS read it.' : 'Could not be read. Use Inspect to check it.'}</span>
                       ) : app.permissions.length === 0 ? (
                         <span className="text-[10.5px] text-emerald-400/70 uppercase">NO SENSITIVE GRANTS</span>
                       ) : (

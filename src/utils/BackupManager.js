@@ -9,6 +9,8 @@ import { isProtectedKey, secureDataReady, SecureStorage, VAULT_FILES_KEY } from 
 
 const BACKUP_VERSION = 1
 
+const staysOnThisPhone = (key) => /^(ks_|iris_enc_|iris_auto_backup|iris_update_)|api_key|token|secret/.test(key)
+
 async function createBackupBundle({ includePersonalData = false } = {}) {
   const bundle = {
     version: BACKUP_VERSION,
@@ -24,7 +26,7 @@ async function createBackupBundle({ includePersonalData = false } = {}) {
       const key = localStorage.key(i)
       if (!key) continue
       if (key === 'custom_wallpaper' || key === 'system_wallpaper' || key.startsWith('CapacitorStorage') || isProtectedKey(key)) continue
-      if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
+      if (staysOnThisPhone(key)) continue
       const val = localStorage.getItem(key)
       if (val !== null && val.length < 500000) {
         bundle.localStorage[key] = val
@@ -37,7 +39,7 @@ async function createBackupBundle({ includePersonalData = false } = {}) {
     for (const key of keys) {
       if (key.startsWith('CapacitorStorage')) continue
       if (key === 'custom_wallpaper' || key === 'system_wallpaper' || isProtectedKey(key)) continue
-      if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
+      if (staysOnThisPhone(key)) continue
       const { value } = await Preferences.get({ key })
       if (value !== null && !(key in bundle.localStorage)) {
         bundle.localStorage[key] = value
@@ -75,6 +77,11 @@ async function createBackupBundle({ includePersonalData = false } = {}) {
   }
 
   return bundle
+}
+
+export async function createBackupText(password) {
+  const bundle = await createBackupBundle({ includePersonalData: Boolean(password) })
+  return JSON.stringify(password ? await encryptBackupPayload(bundle, password) : bundle)
 }
 
 export async function exportBackup(filename) {
@@ -178,7 +185,7 @@ export async function importBackup(filePathOrJson, options = {}) {
 
     for (const [key, value] of Object.entries(bundle.localStorage || {})) {
       try {
-        if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
+        if (staysOnThisPhone(key)) continue
         if (isProtectedKey(key)) {
           const merged = mergeSavedData(key, localStorage.getItem(key), value)
           localStorage.setItem(key, merged)

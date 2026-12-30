@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import SettingsSection from './SettingsSection'
+import AutoBackupPanel from './AutoBackupPanel'
 import { exportBackup, exportEncryptedBackup, importBackup, resetToDefaults } from '../../utils/BackupManager'
 
 export default function BackupRestoreSection({ expandedSections, toggleSection, onReset: _onReset }) {
@@ -206,6 +207,10 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
             </div>
           )}
         </div>
+
+        <div className="h-px bg-white/5" />
+
+        <AutoBackupPanel />
 
         <div className="h-px bg-white/5" />
 

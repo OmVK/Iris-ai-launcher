@@ -135,6 +135,12 @@ public class LauncherPlugin extends Plugin {
         }
     }
 
+    private static void renewIcons(String rawPackage) {
+        synchronized (iconMemoryCache) {
+            iconMemoryCache.keySet().removeIf(key -> AppIconVersion.belongsTo(key, rawPackage));
+        }
+    }
+
     public static byte[] getOrCreateAppIconBytes(Context context, String packageId) {
         if (context == null || packageId == null || packageId.isEmpty()) return null;
         byte[] cachedMem = iconMemoryCache.get(packageId);
@@ -146,7 +152,8 @@ public class LauncherPlugin extends Plugin {
         }
         String safeName = packageId.replaceAll("[^a-zA-Z0-9._-]", "_");
         File iconFile = new File(iconDir, safeName + ".img");
-        if (iconFile.exists() && iconFile.length() > 0) {
+        long iconVersion = AppIconVersion.of(context, parseTargetApp(context, packageId).rawPackageName);
+        if (iconFile.exists() && iconFile.length() > 0 && iconFile.lastModified() >= iconVersion) {
             try (java.io.FileInputStream fis = new java.io.FileInputStream(iconFile)) {
                 byte[] diskBytes = new byte[(int) iconFile.length()];
                 int read = fis.read(diskBytes);
@@ -206,6 +213,7 @@ public class LauncherPlugin extends Plugin {
                     try (java.io.FileOutputStream fos = new java.io.FileOutputStream(iconFile)) {
                         fos.write(bytes);
                     } catch (Exception ignored) {}
+                    if (iconFile.lastModified() < iconVersion) iconFile.setLastModified(iconVersion);
                     return bytes;
                 }
             }
@@ -314,6 +322,7 @@ public class LauncherPlugin extends Plugin {
             if (la == null || launcherAppsCallback != null) return;
             launcherAppsCallback = new android.content.pm.LauncherApps.Callback() {
                 private void handleProfilePackageEvent(String packageName) {
+                    if (packageName != null) renewIcons(packageName);
                     invalidateAppsCache(getContext());
                     String safePkg = packageName != null ? packageName : "";
                     notifyPackageChange("{\"packageName\":\"" + safePkg + "\"}");
@@ -321,6 +330,7 @@ public class LauncherPlugin extends Plugin {
 
                 @Override
                 public void onPackageRemoved(String packageName, android.os.UserHandle user) {
+                    if (android.os.Process.myUserHandle().equals(user)) AppIconVersion.forget(getContext(), packageName);
                     handleProfilePackageEvent(packageName);
                 }
 
@@ -331,6 +341,7 @@ public class LauncherPlugin extends Plugin {
 
                 @Override
                 public void onPackageChanged(String packageName, android.os.UserHandle user) {
+                    AppIconVersion.markChanged(getContext(), packageName);
                     handleProfilePackageEvent(packageName);
                 }
 
@@ -1012,7 +1023,7 @@ public class LauncherPlugin extends Plugin {
                     }
                 }
 
-                StringBuilder signatureBuilder = new StringBuilder("v4|");
+                StringBuilder signatureBuilder = new StringBuilder("v5|");
                 for (DiscoveredProfileApp item : discovered) {
                     signatureBuilder.append(item.appKey).append("_").append(item.lastUpdateTime).append("|");
                 }
@@ -1063,7 +1074,7 @@ public class LauncherPlugin extends Plugin {
 
                     byte[] iconBytes = getOrCreateAppIconBytes(ctx, packageId);
                     if (iconBytes != null && iconBytes.length > 0) {
-                        appObj.put("icon", "https://localhost/__iris_icon__/" + packageId);
+                        appObj.put("icon", AppIconVersion.url(packageId, AppIconVersion.of(ctx, rawPkg)));
                     } else {
                         String icon = "apps";
                         String pkg = rawPkg.toLowerCase();
@@ -1756,7 +1767,7 @@ public class LauncherPlugin extends Plugin {
                         item.put("label", label);
                         item.put("usageMs", fgMs);
                         item.put("minutes", Math.round(fgMs / 60000f));
-                        item.put("icon", "https://localhost/__iris_icon__/" + pkg);
+                        item.put("icon", AppIconVersion.url(pkg, AppIconVersion.of(getContext(), pkg)));
                         entries.add(item);
                     }
                 }

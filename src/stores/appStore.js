@@ -23,6 +23,8 @@ export const useAppStore = create((set) => ({
     set({ activePage: page })
   },
 
+  updateInfo: null,
+  setUpdateInfo: (v) => set({ updateInfo: v }),
   pageTarget: null,
   setPageTarget: (v) => set({ pageTarget: v }),
 

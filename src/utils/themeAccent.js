@@ -7,7 +7,7 @@ const COLOR_MAP = {
   red: ['255, 23, 68', '#ff1744', '#ff4d6a'],
 }
 
-const NATIVE_ICON = /\/__iris_icon__\/[^?]+$/
+const NATIVE_ICON = /\/__iris_icon__\/[^?]+(\?v=\w+)?$/
 
 export function accentColors(themeColor, dynamicPalette) {
   return dynamicPalette?.primaryRgb
@@ -22,5 +22,5 @@ export function accentHex(themeColor, dynamicPalette) {
 }
 
 export function themedIconSrc(icon, theme, hex) {
-  return String(theme).toUpperCase() === 'THEMED' && typeof icon === 'string' && NATIVE_ICON.test(icon) ? `${icon}?tint=${hex}` : icon
+  return String(theme).toUpperCase() === 'THEMED' && typeof icon === 'string' && NATIVE_ICON.test(icon) ? `${icon}${icon.includes('?') ? '&' : '?'}tint=${hex}` : icon
 }

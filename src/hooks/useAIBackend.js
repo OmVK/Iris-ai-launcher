@@ -6,7 +6,7 @@ import { searchRAG } from '../components/RagEngine'
 import { SecureStorage } from '../utils/secureStorage'
 import { GenAI } from '../components/GenAIPlugin'
 import { getBackendPriorityChain, getSanitizedOllamaEndpoint } from '../utils/AIProviderManager'
-import { isNanoOnly, pickPhotoBackend } from '../utils/backendChain'
+import { explainBackendError, isLocalOnly, isNanoOnly, pickPhotoBackend } from '../utils/backendChain'
 import { askNano, withNanoNotes } from '../utils/nanoClient'
 import { buildNanoSystem } from '../utils/nanoPrompt'
 import { executeDeviceAgentIntent, updateLastAgentReply } from '../utils/aiAgentTools'
@@ -549,11 +549,12 @@ export default function useAIBackend(speakTextFn) {
     const activePersona = storeState.assistantPersona || 'CHAT'
     const lowerPrompt = displayPrompt.toLowerCase()
     const nanoOnly = isNanoOnly(useAIStore.getState().llmBackend)
+    const localOnly = isLocalOnly(useAIStore.getState().llmBackend)
     const needsSearch = Boolean(
       options.forceSearch ||
       storeState.webSearchEnabled ||
       activePersona === 'RESEARCH' ||
-      (!nanoOnly && SEARCH_KEYWORDS.some(kw => lowerPrompt.includes(kw)))
+      (!localOnly && SEARCH_KEYWORDS.some(kw => lowerPrompt.includes(kw)))
     )
 
     let searchContext = ''
@@ -689,7 +690,7 @@ export default function useAIBackend(speakTextFn) {
             }
             return
           }
-          lastError = e
+          lastError = explainBackendError(backend, e)
           console.warn(`Backend ${backend} failed:`, e.message)
           continue
         }

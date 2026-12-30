@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useThemeStore } from '../stores/themeStore'
 import { useAssistantStore } from '../stores/assistantStore'
+import { useAppStore } from '../stores/appStore'
 import { useNotificationStore } from '../stores/notificationStore'
 import HapticFeedback from '../utils/HapticFeedback'
 import { pickDockTabs } from '../utils/dockTabs'
@@ -10,6 +11,8 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
   const { dockColumns, dockBackground, dockHoldAssistant } = useThemeStore(useShallow(s => ({ dockColumns: s.dockColumns, dockBackground: s.dockBackground, dockHoldAssistant: s.dockHoldAssistant })))
   const { isListening, isSpeaking, isGenerating, showVoiceOverlay } = useAssistantStore(useShallow(s => ({ isListening: s.isListening, isSpeaking: s.isSpeaking, isGenerating: s.isGenerating, showVoiceOverlay: s.showVoiceOverlay })))
   const activeGlow = useNotificationStore(s => s.activeGlow)
+  const hasUpdate = useAppStore(s => Boolean(s.updateInfo))
+  const updateDotTab = hasUpdate && activePage !== 'home' && activePage !== 'settings' ? 'settings' : null
   const [collapsed, setCollapsed] = useState(false)
   const collapseTimer = useRef(null)
   const navRef = useRef(null)
@@ -474,7 +477,7 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
             {tabsToRender.map((tab) => (
               <span
                 key={tab.id}
-                className="material-symbols-outlined transition-[color,font-size] duration-200"
+                className="relative material-symbols-outlined transition-[color,font-size] duration-200"
                 style={{
                   fontSize: activePage === tab.id ? 16 : 13,
                   fontVariationSettings: (activePage === tab.id && tab.filled) ? "'FILL' 1" : "'FILL' 0",
@@ -485,6 +488,7 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
                 }}
               >
                 {tab.icon}
+                {updateDotTab === tab.id && <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-primary-fixed-dim" />}
               </span>
             ))}
             <div className="w-px h-3 bg-white/10 mx-0.5" />
@@ -534,7 +538,7 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
                 <button
                   key={tab.id}
                   type="button"
-                  aria-label={tab.label}
+                  aria-label={updateDotTab === tab.id ? `${tab.label}, update available` : tab.label}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => handleNavClick(tab.id)}
                   className={`flex flex-col items-center justify-center py-1 w-14 rounded-lg transition-all duration-200 active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/80 ${
@@ -544,13 +548,14 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
                   }`}
                 >
                   <span
-                    className="material-symbols-outlined text-2xl"
+                    className="relative material-symbols-outlined text-2xl"
                     style={{ 
                       fontVariationSettings: (isActive && tab.filled) ? "'FILL' 1" : "'FILL' 0",
                       textShadow: isActive ? '0 0 10px rgba(var(--primary-rgb), 0.45)' : 'none'
                     }}
                   >
                     {tab.icon}
+                    {updateDotTab === tab.id && <span data-update-dot className="absolute top-0 -right-1 w-2 h-2 rounded-full bg-primary-fixed-dim" />}
                   </span>
                   <span style={{ fontSize: 'min(calc(11px * var(--text-scale, 1)), 3vw)' }} className={`font-label-caps mt-1 tracking-wider transition-colors ${isActive ? 'text-primary-fixed-dim font-bold' : 'text-on-surface-variant/65'}`}>
                     {showAppLabels ? tab.label : <div className="h-1.5 w-1.5 rounded-full bg-current opacity-30 mt-1" />}

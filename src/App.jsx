@@ -39,6 +39,7 @@ import useVoiceEngine from './hooks/useVoiceEngine'
 import useAIBackend from './hooks/useAIBackend'
 import useAppGestures from './hooks/useAppGestures'
 import useAppEffects from './hooks/useAppEffects'
+import useDailyJobs from './hooks/useDailyJobs'
 import useThemeVars from './hooks/useThemeVars'
 import usePageRouter from './hooks/usePageRouter'
 import { isNative, syncActivationConfig, consumePendingVoiceAssist, subscribeToVoiceAssistTrigger } from './components/LauncherPlugin'
@@ -224,6 +225,7 @@ export default function App() {
   voiceEngine.setSubmitPrompt(aiBackend.submitPrompt, aiBackend.isGeneratingRef, aiBackend.abortControllerRef)
 
   useThemeVars({ themeColor, dynamicPalette, glassOpacity, darkGlassTheme, textSize })
+  useDailyJobs()
   useAppEffects({ isAppActive, setIsAppActive, setShowChronoLock, setShowVaultExplorer, setIsVaultUnlocked, setShowLiveConfigModal, setActivePage, loadNativeApps, lockedApps, fullscreenActive, isVaultUnlocked, powerSaveMode })
   const { handleLaunchApp, handleTriggerVault, handleTriggerChronoLock } = usePageRouter({ setActivePage, setChronoTarget, setShowChronoLock, setShowVaultExplorer })
 

@@ -13,7 +13,7 @@ import {
   isModelDiscontinuedError,
   markGeminiModelDiscontinued,
 } from './modelResolver'
-import { isNanoOnly } from './backendChain'
+import { explainBackendError, isLocalOnly, isNanoOnly } from './backendChain'
 import { askNano, withNanoNotes } from './nanoClient'
 import { buildNanoSystem } from './nanoPrompt'
 import { getAIConfig } from '../components/LauncherPlugin'
@@ -203,7 +203,7 @@ export async function queryIrisAI(prompt, onChunk, history = []) {
   }
 
   let searchContext = ''
-  if (webSearchEnabled || SEARCH_TRIGGER_PATTERNS.some(p => p.test(prompt))) {
+  if (webSearchEnabled || (!isLocalOnly(llmBackend) && SEARCH_TRIGGER_PATTERNS.some(p => p.test(prompt)))) {
     searchContext = await fetchWebSearch(prompt)
   }
 
@@ -510,7 +510,7 @@ ${searchContext ? `\n${searchContext}` : ''}`
 
       if (backend === 'ONDEVICE') return await queryNanoVoice(prompt, onChunk, history)
     } catch (e) {
-      lastError = e
+      lastError = explainBackendError(backend, e)
     }
   }
 
@@ -652,7 +652,7 @@ export async function queryStandaloneSummary(prompt, onChunk) {
         }
       }
     } catch (e) {
-      lastErr = e
+      lastErr = explainBackendError(backend, e)
     }
   }
   throw lastErr || new Error('Configure an AI API key in Settings to generate digests.')

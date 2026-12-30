@@ -22,6 +22,11 @@ export function compareSemver(a, b) {
   return 0
 }
 
+export function isCheckDue(lastCheck, now, waitMs) {
+  const last = Number(lastCheck) || 0
+  return last === 0 || last > now || now - last >= waitMs
+}
+
 const PATCH_GRACE_MS = 2 * 60 * 1000
 
 export function parseGithubRelease(release, currentVersion, buildTimeIso = '', installedSha256 = '') {

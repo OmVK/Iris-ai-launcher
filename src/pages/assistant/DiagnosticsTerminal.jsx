@@ -4,7 +4,7 @@ import { SecureStorage } from '../../utils/secureStorage'
 import { GenAI } from '../../components/GenAIPlugin'
 import { executeShellCommand } from '../../components/LauncherPlugin'
 import { checkAllBackends, getBackendStatus } from '../../utils/AIProviderManager'
-import { isNanoOnly } from '../../utils/backendChain'
+import { isLocalOnly } from '../../utils/backendChain'
 import { askNano } from '../../utils/nanoClient'
 
 const BACKEND_NAMES = { ONDEVICE: 'Gemini Nano', GEMINI: 'Google Gemini', GROQ: 'Groq LPU', NVIDIA: 'NVIDIA NIM', OLLAMA: 'Ollama Local' }
@@ -54,7 +54,7 @@ export default function DiagnosticsTerminal({ onClose }) {
     const { llmBackend: backend } = useAIStore.getState()
     addLog(`\n[ACTIVE] Primary backend: ${backend}`)
     const status = getBackendStatus(backend)
-    if (status !== 'online' && !isNanoOnly(backend)) {
+    if (status !== 'online' && !isLocalOnly(backend)) {
       const chain = ['ONDEVICE', 'GEMINI', 'GROQ', 'NVIDIA', 'OLLAMA']
         .filter(b => getBackendStatus(b) === 'online')
       if (chain.length > 0) {

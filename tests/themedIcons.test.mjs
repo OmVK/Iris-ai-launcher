@@ -7,6 +7,7 @@ const native = 'https://localhost/__iris_icon__/com.whatsapp__u10'
 test('only the themed style asks Android for a coloured symbol', () => {
   assert.equal(themedIconSrc(native, 'THEMED', '00dbe7'), `${native}?tint=00dbe7`)
   assert.equal(themedIconSrc(native, 'DEFAULT', '00dbe7'), native)
+  assert.equal(themedIconSrc(`${native}?v=abc1`, 'THEMED', '00dbe7'), `${native}?v=abc1&tint=00dbe7`)
 })
 
 test('icons the user chose and icon names stay untouched', () => {

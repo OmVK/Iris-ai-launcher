@@ -55,7 +55,7 @@ export default function LLMBackendSection({ expandedSections, toggleSection, llm
     <>
       <div className="grid grid-cols-2 gap-2">
         {[
-          { id: 'OLLAMA', label: 'Ollama Engine (Local)', desc: 'Runs on your own computer' },
+          { id: 'OLLAMA', label: 'Ollama Engine (Local)', desc: 'Your own computer, never online' },
           { id: 'ONDEVICE', label: 'Gemini Nano (On-Device)', desc: NANO_STATUS_TEXT[nano.status] || 'Checking this phone...' },
           { id: 'GEMINI', label: 'Google Gemini', desc: 'Auto-Updated Live Models' },
           { id: 'GROQ', label: 'Groq Cloud (Online)', desc: 'Ultra-fast LPU Models' },

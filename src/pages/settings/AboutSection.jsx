@@ -1,17 +1,17 @@
-/* global __IRIS_BUILD_TIME__, __IRIS_BUILD_NUMBER__ */
+/* global __IRIS_BUILD_NUMBER__ */
 import { useState, useEffect, useRef, useCallback } from 'react'
 import SettingsSection from './SettingsSection'
 import {
   getDeviceOemInfo,
   getSystemInfo,
-  fetchNativeJson,
   downloadAndInstallUpdate,
-  getInstalledApkSha256,
   addUpdateProgressListener,
   isNative
 } from '../../components/LauncherPlugin'
 import { APP_VERSION } from '../../utils/constants'
-import { GITHUB_LATEST_RELEASE_API, parseGithubRelease } from '../../utils/updateChecker'
+import { useAppStore } from '../../stores/appStore'
+import { checkForUpdate, isAutoCheckOn, setAutoCheck } from '../../utils/updateWatch'
+import { SettingToggle } from './SettingControls'
 
 const VERSION_LABEL = `v${APP_VERSION} (build ${__IRIS_BUILD_NUMBER__})`
 
@@ -20,7 +20,8 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
   const [_tapCount, setTapCount] = useState(0)
   const [showHint, setShowHint] = useState(false)
   const [checkingUpdate, setCheckingUpdate] = useState(false)
-  const [updateInfo, setUpdateInfo] = useState(null)
+  const updateInfo = useAppStore(s => s.updateInfo)
+  const [autoCheck, setAutoCheckState] = useState(isAutoCheckOn)
   const [updateStatus, setUpdateStatus] = useState('')
   const [downloadProgress, setDownloadProgress] = useState(null)
   const [isDownloaded, setIsDownloaded] = useState(false)
@@ -64,25 +65,12 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
     if (checkingUpdate) return
     setCheckingUpdate(true)
     setUpdateStatus('Checking GitHub Releases...')
-    setUpdateInfo(null)
     setIsDownloaded(false)
     try {
-      let json = null
-      if (isNative) {
-        json = await fetchNativeJson(GITHUB_LATEST_RELEASE_API)
-      }
-      if (!json) {
-        const res = await fetch(GITHUB_LATEST_RELEASE_API, {
-          headers: { Accept: 'application/vnd.github+json' }
-        })
-        if (res.ok) json = await res.json()
-      }
-      const buildTime = typeof __IRIS_BUILD_TIME__ !== 'undefined' ? __IRIS_BUILD_TIME__ : ''
-      const parsed = parseGithubRelease(json, APP_VERSION, buildTime, await getInstalledApkSha256())
+      const parsed = await checkForUpdate()
       if (!parsed) {
         setUpdateStatus('Unable to check updates right now.')
       } else if (parsed.hasUpdate) {
-        setUpdateInfo(parsed)
         setUpdateStatus(parsed.isPatch
           ? `Patch update available for v${parsed.latestVersion}`
           : `Update available: v${parsed.latestVersion}`)
@@ -125,7 +113,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
   }, [updateInfo])
 
   return (
-    <SettingsSection title="ABOUT IRIS LAUNCHER" icon="info" sectionKey="about" expandedSections={expandedSections} toggleSection={toggleSection}>
+    <SettingsSection title="ABOUT IRIS LAUNCHER" icon="info" sectionKey="about" badge={updateInfo && <span className="px-1.5 py-0.5 rounded bg-primary-fixed-dim/20 text-primary-fixed-dim text-[10px] font-bold">UPDATE</span>} expandedSections={expandedSections} toggleSection={toggleSection}>
       <div className="space-y-3 font-mono-data text-xs">
         <div className="flex flex-col gap-2">
           <Row label="App" value="IRIS AI Launcher" />
@@ -158,6 +146,14 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
           >
             {checkingUpdate ? 'CHECKING...' : 'CHECK FOR UPDATES'}
           </button>
+
+          <SettingToggle
+            label="Check once a day"
+            sublabel="Shows a dot on Settings, never on Home"
+            icon="update"
+            value={autoCheck}
+            onChange={(on) => { setAutoCheck(on); setAutoCheckState(on) }}
+          />
 
           {onTriggerFeatureTour && (
             <button

@@ -146,7 +146,7 @@ export default function Settings({
       {matchesFilter('app lock timeout security privacy chrono pin biometric screen off notification shield') && (
         <AppLockSection expandedSections={effectiveExpanded} toggleSection={toggleSection} />
       )}
-      {matchesFilter('backup restore export import json password encrypt factory reset') && (
+      {matchesFilter('backup restore automatic daily weekly monthly folder export import json password encrypt factory reset') && (
         <BackupRestoreSection expandedSections={effectiveExpanded} toggleSection={toggleSection} />
       )}
       {matchesFilter('advanced developer debug accessibility permissions crash logs haptic vibration notification popups overlay usage') && (
@@ -161,7 +161,7 @@ export default function Settings({
       {isVaultUnlocked && matchesFilter('vault lock chrono auto lock security') && (
         <VaultLockSection expandedSections={effectiveExpanded} toggleSection={toggleSection} onResetVault={onResetVault} />
       )}
-      {matchesFilter('about version feature tour info check for updates') && (
+      {matchesFilter('about version feature tour info check for updates automatic patch') && (
         <AboutSection expandedSections={effectiveExpanded} toggleSection={toggleSection} onTriggerFeatureTour={onTriggerFeatureTour} />
       )}
     </div>

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildNanoSystem, clipToTokens, estimateTokens, fitNanoPrompt, NANO_INPUT_TOKENS } from '../src/utils/nanoPrompt.js'
-import { buildBackendChain, pickPhotoBackend } from '../src/utils/backendChain.js'
+import { buildBackendChain, explainBackendError, pickPhotoBackend } from '../src/utils/backendChain.js'
 import { askNano, withNanoNotes } from '../src/utils/nanoClient.js'
 
 const ready = (generateText, extra = {}) => ({
@@ -102,7 +102,7 @@ test('Stop and the time limit cancel the model', async () => {
 test('a photo stays on the phone with Gemini Nano, even when online keys are saved', () => {
   assert.equal(pickPhotoBackend('ONDEVICE', { GEMINI: true, GROQ: true }), 'ONDEVICE')
   assert.equal(pickPhotoBackend('GROQ', { GEMINI: true, GROQ: true }), 'GROQ')
-  assert.equal(pickPhotoBackend('OLLAMA', { GEMINI: true, GROQ: true }), 'GEMINI')
+  assert.equal(pickPhotoBackend('OLLAMA', { GEMINI: true, GROQ: true }), 'OLLAMA')
   assert.equal(pickPhotoBackend('GEMINI', { GROQ: true }), 'GROQ')
   assert.equal(pickPhotoBackend('NVIDIA', {}), 'NVIDIA')
 })
@@ -115,4 +115,11 @@ test('a photo is handed to Gemini Nano with less room for text', async () => {
   assert.equal(sent[0].image, 'QUJD')
   assert.ok(!('image' in sent[1]))
   assert.ok(estimateTokens(sent[0].prompt) < estimateTokens(sent[1].prompt) - 400)
+})
+
+test('Ollama never falls back to an online AI', () => {
+  assert.deepEqual(buildBackendChain('OLLAMA', { GEMINI: true, GROQ: true, NVIDIA: true, OLLAMA: false }), ['OLLAMA'])
+  assert.match(explainBackendError('OLLAMA', new Error('Failed to fetch')).message, /Nothing was sent to an online AI/)
+  const other = new Error('Gemini HTTP 500')
+  assert.equal(explainBackendError('GEMINI', other), other)
 })

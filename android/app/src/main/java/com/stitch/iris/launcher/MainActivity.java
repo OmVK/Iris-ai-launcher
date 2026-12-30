@@ -31,6 +31,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(IrisGenAIPlugin.class);
         registerPlugin(IrisWidgetsPlugin.class);
         registerPlugin(IrisUpdaterPlugin.class);
+        registerPlugin(IrisBackupPlugin.class);
         super.onCreate(savedInstanceState);
         
         // Start keep-alive foreground service to prevent process death

@@ -2,7 +2,7 @@ export function SettingToggle({ label, sublabel, icon, value, onChange }) {
   return (
     <div className="flex items-center justify-between pt-3 border-t border-white/5 group">
       <div className="flex items-center gap-3">
-        <div className="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center border border-white/5">
+        <div className="w-8 h-8 shrink-0 rounded-full bg-surface-container-highest flex items-center justify-center border border-white/5">
           <span className="material-symbols-outlined text-primary-fixed-dim text-sm">{icon}</span>
         </div>
         <div>
