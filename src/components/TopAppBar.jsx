@@ -685,6 +685,8 @@ function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage, use24HourCloc
     }
   }, [])
 
+  const barIsGlass = isAiActive || activePage !== 'drawer'
+
   return (
     <div className="fixed top-0 left-0 right-0 z-50 flex justify-center pointer-events-none" style={{ paddingTop: `${computedTopMargin}px` }}>
       <div
@@ -692,13 +694,15 @@ function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage, use24HourCloc
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className={`pointer-events-auto relative flex items-center justify-center overflow-hidden island-morph ${
+        className={`pointer-events-auto relative flex items-center justify-center overflow-hidden island-morph top-glass ${barIsGlass ? 'bar-glass' : ''} ${
           !expanded && !isPoppingNotif && !isAiActive ? 'is-collapsed' : ''
         } ${isAiActive ? 'animate-aurora-breathe' : ''}`}
         style={{
-          background: isAiActive ? 'rgba(6, 10, 20, 0.72)' : 'rgba(6, 9, 18, 0.96)',
-          backdropFilter: isAiActive ? 'blur(14px)' : 'none',
-          WebkitBackdropFilter: isAiActive ? 'blur(14px)' : 'none',
+          background: !barIsGlass
+            ? 'rgba(8, 12, 22, 0.93)'
+            : expanded || isPoppingNotif || isAiActive
+              ? 'rgba(6, 9, 18, calc(var(--bar-opacity) * 1.3))'
+              : 'rgba(8, 12, 22, calc(var(--bar-opacity) * 1.16))',
           border: isAiActive ? '1.5px solid rgba(var(--primary-rgb), 0.95)' : `1px solid ${borderColor}`,
           boxShadow: isAiActive
             ? '0 0 32px rgba(var(--primary-rgb), 0.95), 0 0 64px rgba(168, 85, 247, 0.8), 0 0 92px rgba(236, 72, 153, 0.55), inset 0 0 18px rgba(var(--primary-rgb), 0.85)'

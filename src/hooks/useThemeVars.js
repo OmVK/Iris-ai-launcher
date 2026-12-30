@@ -1,7 +1,11 @@
 import { useEffect } from 'react'
 import { accentColors } from '../utils/themeAccent'
+import { useThemeStore } from '../stores/themeStore'
 
 export default function useThemeVars({ themeColor, dynamicPalette, glassOpacity, darkGlassTheme, textSize }) {
+  const glassBlur = useThemeStore(s => s.glassBlur)
+  const barOpacity = useThemeStore(s => s.barOpacity)
+
   useEffect(() => {
     const [rgb, hex, hexSec] = accentColors(themeColor, dynamicPalette)
     document.documentElement.style.setProperty('--primary-rgb', rgb)
@@ -13,6 +17,15 @@ export default function useThemeVars({ themeColor, dynamicPalette, glassOpacity,
   useEffect(() => {
     document.documentElement.style.setProperty('--glass-opacity', glassOpacity / 100)
   }, [glassOpacity])
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--bar-opacity', barOpacity / 100)
+  }, [barOpacity])
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--glass-blur', glassBlur / 50)
+    document.documentElement.classList.toggle('no-glass-blur', glassBlur <= 0)
+  }, [glassBlur])
 
   useEffect(() => {
     document.documentElement.style.setProperty('--text-scale', (textSize || 100) / 100)

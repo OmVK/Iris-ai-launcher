@@ -8,6 +8,10 @@ import { useThemeStore } from '../../stores/themeStore'
 export default function TweaksSection({ expandedSections, toggleSection, glassOpacity, setGlassOpacity, showAppLabels, setShowAppLabels, use24HourClock, setUse24HourClock, fullscreenActive, setFullscreenActive, darkGlassTheme, setDarkGlassTheme, notifPopupsEnabled, setNotifPopupsEnabled }) {
   const [haptics, setHaptics] = useHapticsSetting()
   const notificationDots = useThemeStore(s => s.notificationDots)
+  const glassBlur = useThemeStore(s => s.glassBlur)
+  const setGlassBlur = useThemeStore(s => s.setGlassBlur)
+  const barOpacity = useThemeStore(s => s.barOpacity)
+  const setBarOpacity = useThemeStore(s => s.setBarOpacity)
   const setNotificationDots = useThemeStore(s => s.setNotificationDots)
 
   const handlePopupsChange = (value) => {
@@ -18,6 +22,8 @@ export default function TweaksSection({ expandedSections, toggleSection, glassOp
   return (
     <SettingsSection title="DISPLAY" icon="tune" sectionKey="tweaks" expandedSections={expandedSections} toggleSection={toggleSection}>
       <SettingSlider label="Card Glass Opacity" value={glassOpacity} onChange={setGlassOpacity} min="0" max="100" unit="%" />
+      <SettingSlider label="Top Bar & Dock Opacity" value={barOpacity} onChange={setBarOpacity} min="0" max="100" unit="%" />
+      <SettingSlider label="Blur Strength" value={glassBlur} onChange={setGlassBlur} min="0" max="100" unit="%" description="Top bar, dock, search and menus. Off in power saving." />
       <SettingToggle label="Dark Glass Theme (High Contrast Transparency)" sublabel="Darker panels with more contrast" icon="contrast" value={darkGlassTheme} onChange={setDarkGlassTheme} />
       <SettingToggle label="Notch Notification Popups" sublabel="When off, notifications are saved quietly" icon="notifications_paused" value={notifPopupsEnabled} onChange={handlePopupsChange} />
       <div className="space-y-2 pt-3 border-t border-white/5">

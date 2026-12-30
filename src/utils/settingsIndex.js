@@ -111,6 +111,8 @@ export const SETTINGS = [
   ]),
   ...group('tweaks', null, [
     ['Card transparency', 'glass opacity see through panels', 'Card Glass Opacity'],
+    ['Blur strength', 'glass frosted soft background dock search', 'Blur Strength'],
+    ['Top bar and dock transparency', 'opacity notch island see through', 'Top Bar & Dock Opacity'],
     ['Dark glass theme', 'dark mode contrast black night'],
     ['Notification popups', 'banner notch alerts messages', 'Notch Notification Popups'],
     ['Notification dots', 'badges number unread app icons'],

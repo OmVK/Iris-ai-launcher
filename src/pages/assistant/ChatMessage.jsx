@@ -185,8 +185,8 @@ export default function ChatMessage({
               ? (isError
                 ? 'bg-red-500/10 border border-red-500/30 text-red-300 rounded-tl-sm'
                 : isPrivateSession
-                  ? 'bg-[#120b24]/90 border border-purple-500/25 text-white/95 backdrop-blur-xl rounded-tl-sm shadow-lg'
-                  : 'bg-[#0a1022]/85 border border-white/10 text-white/90 backdrop-blur-xl rounded-tl-sm shadow-lg')
+                  ? 'bg-[rgb(18_11_36/calc(var(--glass-opacity)*1.20))] border border-purple-500/25 text-white/95 backdrop-blur-xl rounded-tl-sm shadow-lg'
+                  : 'bg-[rgb(10_16_34/calc(var(--glass-opacity)*1.13))] border border-white/10 text-white/90 backdrop-blur-xl rounded-tl-sm shadow-lg')
               : isPrivateSession
                 ? 'bg-purple-500/20 border border-purple-400/40 text-white shadow-[0_0_18px_rgba(168,85,247,0.18)] rounded-tr-sm'
                 : 'bg-[rgba(var(--primary-rgb),0.16)] border border-[rgba(var(--primary-rgb),0.35)] text-white shadow-[0_0_18px_rgba(var(--primary-rgb),0.12)] rounded-tr-sm'

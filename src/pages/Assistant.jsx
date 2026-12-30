@@ -428,8 +428,8 @@ export default function Assistant({
     <div className="h-full flex px-2.5 sm:px-4 pt-12 pb-24 gap-3 overflow-hidden relative z-10">
       <section className={`flex-1 flex flex-col min-w-0 relative rounded-2xl shadow-2xl overflow-hidden transition-colors duration-300 border ${
         isPrivateSession
-          ? 'bg-[#0b0618]/90 border-purple-500/35 shadow-[0_0_35px_rgba(168,85,247,0.18)]'
-          : 'bg-[#050917]/80 border-white/10'
+          ? 'glass-panel bg-[rgb(11_6_24/calc(var(--glass-opacity)*1.20))] border-purple-500/35 shadow-[0_0_35px_rgba(168,85,247,0.18)]'
+          : 'glass-panel bg-[rgb(5_9_23/calc(var(--glass-opacity)*1.07))] border-white/10'
       }`}>
 
         {/* Slide-Over Sessions Drawer */}
@@ -527,7 +527,7 @@ export default function Assistant({
 
             {/* Missing API Key Banner */}
             {keysLoaded && (keyProblems[llmBackend] || (llmBackend === 'GEMINI' && !getGeminiKey()) || (llmBackend === 'GROQ' && !getGroqKey()) || (llmBackend === 'NVIDIA' && !hasNvidiaKey())) && (
-              <div className="mx-3 mt-2 z-30 px-3.5 py-2.5 bg-[#020617]/90 backdrop-blur-xl border border-red-500/35 rounded-xl flex flex-col gap-2 shadow-lg">
+              <div className="mx-3 mt-2 z-30 px-3.5 py-2.5 bg-[rgb(2_6_23/calc(var(--glass-opacity)*1.20))] backdrop-blur-xl border border-red-500/35 rounded-xl flex flex-col gap-2 shadow-lg">
                 <div className="flex justify-between items-center text-red-400 font-bold uppercase text-[11px]">
                   <span className="flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-[14px]">key_off</span>
@@ -728,12 +728,12 @@ export default function Assistant({
             </div>
 
             {/* Bottom Smart Input Dock */}
-            <div className="px-2.5 sm:px-5 pb-3 pt-1.5 bg-gradient-to-t from-[#020617] via-[#020617]/90 to-transparent relative z-20">
+            <div className="px-2.5 sm:px-5 pb-3 pt-1.5 bg-gradient-to-t from-[rgb(2_6_23/calc(var(--glass-opacity)*1.33))] via-[rgb(2_6_23/calc(var(--glass-opacity)*1.20))] to-transparent relative z-20">
               <div className="w-full max-w-4xl mx-auto flex flex-col gap-1.5">
 
                 {/* Popover Attachment Sheet (Camera, Gallery, Document, Clipboard, Device Context) */}
                 {showAttachMenu && !isLiveVoice && (
-                  <div className="p-2.5 rounded-2xl bg-[#0d1428]/95 border border-white/15 shadow-2xl grid grid-cols-3 sm:grid-cols-6 gap-1.5 animate-in fade-in slide-in-from-bottom-2 duration-150">
+                  <div className="p-2.5 rounded-2xl bg-[rgb(13_20_40/calc(var(--glass-opacity)*1.27))] border border-white/15 shadow-2xl grid grid-cols-3 sm:grid-cols-6 gap-1.5 animate-in fade-in slide-in-from-bottom-2 duration-150">
                     <button
                       type="button"
                       onClick={() => handlePickNativeImage('CAMERA')}
@@ -945,8 +945,8 @@ export default function Assistant({
                 {/* Main Input Bar */}
                 <div className={`backdrop-blur-xl rounded-2xl p-1.5 flex flex-col gap-1.5 shadow-[0_-8px_30px_rgba(0,0,0,0.5)] border transition-colors ${
                   isPrivateSession
-                    ? 'bg-[#120924]/95 border-purple-500/35'
-                    : 'bg-[#0a1022]/90 border-white/15'
+                    ? 'bg-[rgb(18_9_36/calc(var(--glass-opacity)*1.27))] border-purple-500/35'
+                    : 'bg-[rgb(10_16_34/calc(var(--glass-opacity)*1.20))] border-white/15'
                 }`}>
                   {isLiveVoice ? (
                     <div className="flex items-center gap-2 p-1">

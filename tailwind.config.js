@@ -56,6 +56,15 @@ export default {
         "on-primary": "#00363a",
         "on-tertiary-container": "#7318ff"
       },
+      backdropBlur: {
+        "sm": "calc(4px * var(--glass-blur))",
+        "DEFAULT": "calc(8px * var(--glass-blur))",
+        "md": "calc(12px * var(--glass-blur))",
+        "lg": "calc(16px * var(--glass-blur))",
+        "xl": "calc(24px * var(--glass-blur))",
+        "2xl": "calc(40px * var(--glass-blur))",
+        "3xl": "calc(64px * var(--glass-blur))",
+      },
       borderRadius: {
         "DEFAULT": "0.25rem",
         "lg": "0.5rem",

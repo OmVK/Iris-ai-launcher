@@ -194,12 +194,12 @@ function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
     startCollapseTimer()
   }, [activePage, setActivePage, startCollapseTimer, bounceDock])
 
+  const dockIsGlass = isAiActive || (activePage !== 'drawer' && dockBackground !== 'none' && dockBackground !== 'solid')
+
   const getDockBgStyle = () => {
     if (isAiActive) {
       return {
-        background: 'rgba(6, 10, 20, 0.58)',
-        backdropFilter: 'blur(14px) saturate(165%)',
-        WebkitBackdropFilter: 'blur(14px) saturate(165%)',
+        background: 'rgba(6, 10, 20, calc(var(--bar-opacity) * 0.94))',
       }
     }
     if (activePage === 'drawer' && dockBackground !== 'none' && dockBackground !== 'solid') {
@@ -209,15 +209,11 @@ function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
       case 'none': return { background: 'transparent' }
       case 'solid': return { background: 'rgba(12, 16, 28, 1)' }
       case 'gradient': return {
-        background: 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.14), rgba(6, 10, 20, 0.68))',
-        backdropFilter: 'blur(14px) saturate(165%)',
-        WebkitBackdropFilter: 'blur(14px) saturate(165%)',
+        background: 'linear-gradient(135deg, rgba(var(--primary-rgb), 0.14), rgba(6, 10, 20, calc(var(--bar-opacity) * 1.1)))',
       }
       case 'blur':
       default: return {
-        background: collapsed ? 'rgba(8, 12, 22, 0.72)' : 'rgba(6, 10, 20, 0.62)',
-        backdropFilter: 'blur(14px) saturate(165%)',
-        WebkitBackdropFilter: 'blur(14px) saturate(165%)',
+        background: collapsed ? 'rgba(8, 12, 22, calc(var(--bar-opacity) * 1.16))' : 'rgba(6, 10, 20, var(--bar-opacity))',
       }
     }
   }
@@ -320,7 +316,7 @@ function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
         >
         <div
           ref={pillBgRef}
-          className={`dock-glass pointer-events-none absolute bottom-0 left-0 right-0 overflow-hidden island-morph ${
+          className={`dock-glass ${dockIsGlass ? 'bar-glass' : ''} pointer-events-none absolute bottom-0 left-0 right-0 overflow-hidden island-morph ${
             collapsed ? 'is-collapsed' : ''
           } ${isAiActive ? 'animate-aurora-dock-breathe' : ''}`}
           style={{

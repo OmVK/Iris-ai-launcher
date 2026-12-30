@@ -11,6 +11,8 @@ const existingCustomWp = getLS('custom_wallpaper', '')
 export const useThemeStore = create((set, get) => ({
   themeColor: getLS('theme_color', 'cyan'),
   glassOpacity: getLSNum('glass_opacity', 75),
+  glassBlur: getLSNum('glass_blur', 50),
+  barOpacity: getLSNum('bar_opacity', 62),
   wallpaper: getLS('wallpaper', 'SYSTEM'),
   hasCustomWallpaper: (() => {
     try {
@@ -96,6 +98,8 @@ export const useThemeStore = create((set, get) => ({
     MaterialYou.cacheColors(palette)
     set({ dynamicPalette: palette })
   },
+  setGlassBlur: (v) => { try { localStorage.setItem('glass_blur', v) } catch {} set({ glassBlur: v }) },
+  setBarOpacity: (v) => { try { localStorage.setItem('bar_opacity', v) } catch {} set({ barOpacity: v }) },
   setGlassOpacity: (v) => { try { localStorage.setItem('glass_opacity', v) } catch {} set({ glassOpacity: v }) },
   setWallpaper: (v) => {
     try { localStorage.setItem('wallpaper', v) } catch {}

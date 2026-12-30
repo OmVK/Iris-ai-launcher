@@ -1,5 +1,5 @@
 export const SETTING_KEYS = [
-  'theme_color', 'glass_opacity', 'dark_glass_theme', 'dynamic_color_enabled', 'dynamic_colors',
+  'theme_color', 'glass_opacity', 'glass_blur', 'bar_opacity', 'dark_glass_theme', 'dynamic_color_enabled', 'dynamic_colors',
   'wallpaper', 'wallpaper_blur', 'wallpaper_vignette', 'active_live_wallpaper',
   'daily_wallpaper_rotation', 'daily_wallpaper_last_date',
   'dpi_scale', 'text_size', 'grid_columns', 'grid_rows', 'layout_style', 'home_pages',
