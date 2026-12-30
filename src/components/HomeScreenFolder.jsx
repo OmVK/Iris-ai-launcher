@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import useSurfaceMotion from '../hooks/useSurfaceMotion'
 import { useThemeStore } from '../stores/themeStore'
 import { renameFolder } from '../utils/homeFolders'
 import { deleteFolder } from '../utils/homePlacement'
@@ -48,11 +49,12 @@ export function HomeFolderView({ folder, apps, onAppClick, onContextMenu, onClos
     else if (name !== folder.name) setHomeScreenFolders(folders => renameFolder(folders, folder.id, name))
   }
 
-  const close = () => { saveName(); onClose() }
+  const { ref, scrimRef, close: shrink } = useSurfaceMotion()
+  const close = () => { saveName(); shrink(onClose) }
 
   return (
-    <Overlay onClose={close}>
-      <div role="dialog" aria-label={`Folder ${folder.name}`} className="absolute left-1/2 top-[20vh] -translate-x-1/2 w-[calc(100%-48px)] max-w-sm bg-[#020617]/95 border border-primary-fixed-dim/40 rounded-2xl p-4 font-mono-data shadow-[0_0_25px_rgba(var(--primary-rgb),0.35)]">
+    <Overlay onClose={close} dimRef={scrimRef}>
+      <div ref={ref} role="dialog" aria-label={`Folder ${folder.name}`} className="absolute left-6 right-6 mx-auto top-[20vh] max-w-sm bg-[#020617]/95 border border-primary-fixed-dim/40 rounded-2xl p-4 font-mono-data shadow-[0_0_25px_rgba(var(--primary-rgb),0.35)]">
         <div className="flex items-center gap-2 mb-4">
           <input
             aria-label="Folder name"

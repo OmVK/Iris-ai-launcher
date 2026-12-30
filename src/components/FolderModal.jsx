@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import useIconSrc from '../hooks/useIconSrc'
+import useSurfaceMotion from '../hooks/useSurfaceMotion'
 import { launchApp } from './LauncherPlugin'
 import { useAppStore } from '../stores/appStore'
 import { routeAppClick } from '../utils/appClickRouter'
@@ -14,6 +15,8 @@ export default function FolderModal({
   setActivePage
 }) {
   const iconSrc = useIconSrc(globalIconTheme)
+  const { ref, scrimRef, close: shrink } = useSurfaceMotion()
+  const close = () => shrink(onClose)
   const [isEditing, setIsEditing] = useState(false)
   const [editName, setEditName] = useState(folder.name || '')
   
@@ -67,11 +70,13 @@ export default function FolderModal({
 
   return (
     <div 
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70" 
-      onClick={onClose}
+      className="fixed inset-0 z-[100] flex items-center justify-center" 
+      onClick={close}
     >
+      <div ref={scrimRef} className="absolute inset-0 bg-black/70" />
       <div 
-        className="glass-surface border border-primary-fixed-dim/40 rounded-[2rem] w-full max-w-sm m-6 p-6 shadow-[0_0_40px_rgba(var(--primary-rgb),0.2)] max-h-[70vh] flex flex-col transition-transform duration-200 ease-[cubic-bezier(0.32,1.28,0.42,1)] scale-100"
+        ref={ref}
+        className="relative glass-surface border border-primary-fixed-dim/40 rounded-[2rem] w-full max-w-sm m-6 p-6 shadow-[0_0_40px_rgba(var(--primary-rgb),0.2)] max-h-[70vh] flex flex-col"
         onClick={e => e.stopPropagation()}
         onTouchStart={e => e.stopPropagation()}
         onTouchEnd={e => e.stopPropagation()}
@@ -103,7 +108,7 @@ export default function FolderModal({
               </button>
             )}
             <button 
-              onClick={onClose}
+              onClick={close}
               className="p-2 rounded-full bg-white/10 text-white hover:bg-white/20 flex items-center justify-center transition-colors"
             >
               <span className="material-symbols-outlined text-[18px]">close</span>

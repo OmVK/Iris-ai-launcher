@@ -18,7 +18,8 @@ import { routeAppClick } from '../utils/appClickRouter'
 import { getPredictedApps } from '../utils/predictiveRanker'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppsStore } from '../stores/appsStore'
-import { settleDrawerSheet } from '../utils/drawerSheet'
+import { drawerTravel, settleDrawerSheet } from '../utils/drawerSheet'
+import { motionOn } from '../utils/motionOrigin'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 import ThemedSelect from '../components/ThemedSelect'
 
@@ -198,7 +199,8 @@ function Drawer({
       swipeStartPos.current = null
       const sheetEl = drawerSheetRef?.current
       if (sheetEl?.dataset.drawerOpen === 'false') return
-      if (sheetEl) settleDrawerSheet(sheetEl, mainRef?.current, { open: false, from: 0, velocity: 420, vh: window.innerHeight || 800 })
+      const origin = { kind: 'slide', x: motionOn() ? 1 : 0, y: motionOn() ? 0 : 1 }
+      if (sheetEl) settleDrawerSheet(sheetEl, mainRef?.current, { open: false, from: 0, velocity: 420, vh: drawerTravel(origin), origin })
       onNavigateRef.current('home')
     }
 

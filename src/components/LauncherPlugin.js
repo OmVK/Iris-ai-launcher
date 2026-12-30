@@ -1,3 +1,5 @@
+import { motionOn, noteLaunch, readOrigin } from '../utils/motionOrigin'
+import { originSide } from '../utils/motionMath'
 import { registerPlugin, Capacitor } from '@capacitor/core'
 
 // Register the custom native LauncherPlugin
@@ -96,16 +98,11 @@ export async function launchApp(packageId, label = null, rect = null) {
 
   if (isNative) {
     try {
-      let launchRect = rect
-      if (!launchRect && typeof window !== 'undefined' && window.event) {
-        const targetEl = window.event.currentTarget?.getBoundingClientRect
-          ? window.event.currentTarget
-          : window.event.target?.closest?.('.app-icon-item, button')
-        if (targetEl?.getBoundingClientRect) {
-          launchRect = targetEl.getBoundingClientRect()
-        }
-      }
+      const origin = readOrigin()
+      const launchRect = rect || (origin?.kind === 'icon' ? origin.rect : null)
       const payload = { packageId }
+      if (launchRect) noteLaunch()
+      else if (origin && motionOn()) payload.side = originSide(origin)
       if (launchRect && launchRect.width > 0 && launchRect.height > 0) {
         payload.x = Math.round(launchRect.left ?? launchRect.x ?? 0)
         payload.y = Math.round(launchRect.top ?? launchRect.y ?? 0)

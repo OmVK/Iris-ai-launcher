@@ -8,7 +8,8 @@ import TaskAlarmOverlay from './components/TaskAlarmOverlay'
 import LiveVoiceFAB from './components/LiveVoiceFAB'
 import GracefulDegradation from './components/GracefulDegradation'
 import { ErrorBoundary } from './ErrorBoundary'
-import { isDrawerSettling, setDrawerTouchable, stopDrawerMotion } from './utils/drawerSheet'
+import { drawerTravel, isDrawerSettling, setDrawerTouchable, settleDrawerSheet, stopDrawerMotion } from './utils/drawerSheet'
+import { connectMotionSettings, motionOn, readGestureOrigin } from './utils/motionOrigin'
 import PowerSaveManager from './utils/PowerSaveManager'
 import WallpaperManager from './utils/WallpaperManager'
 import Home from './pages/Home'
@@ -42,8 +43,21 @@ import useAppEffects from './hooks/useAppEffects'
 import useDailyJobs from './hooks/useDailyJobs'
 import useThemeVars from './hooks/useThemeVars'
 import usePageRouter from './hooks/usePageRouter'
+import usePageMotion from './hooks/usePageMotion'
 import { isNative, syncActivationConfig, consumePendingVoiceAssist, subscribeToVoiceAssistTrigger } from './components/LauncherPlugin'
 import { dataUriToBlob } from './utils/wallpaperBlobUrl'
+
+connectMotionSettings(() => {
+  const { pageTransitionEffect, pageTransitionSpeed } = useThemeStore.getState()
+  return { effect: pageTransitionEffect, speed: pageTransitionSpeed, allowed: !PowerSaveManager.shouldDisable('pageTransitions') }
+})
+
+const STANDING_PAGES = ['home', 'drawer', 'widgets', 'assistant']
+const PAGE_EASINGS = {
+  SMOOTH: 'cubic-bezier(0.25, 1, 0.5, 1)',
+  CRISP: 'cubic-bezier(0, 0, 0.2, 1)',
+  SPRING: 'cubic-bezier(0.32, 1.28, 0.42, 1)',
+}
 
 export default function App() {
   const { activePage, setActivePage, showChronoLock, setShowChronoLock, chronoTarget, setChronoTarget, isVaultUnlocked, setIsVaultUnlocked, showVaultExplorer, setShowVaultExplorer, vaultTab, setVaultTab, lockedApps, toggleAppLock, showArcSearch, setShowArcSearch, isAppActive, setIsAppActive, setupComplete, setSetupComplete } = useAppStore(useShallow(s => ({ activePage: s.activePage, setActivePage: s.setActivePage, showChronoLock: s.showChronoLock, setShowChronoLock: s.setShowChronoLock, chronoTarget: s.chronoTarget, setChronoTarget: s.setChronoTarget, isVaultUnlocked: s.isVaultUnlocked, setIsVaultUnlocked: s.setIsVaultUnlocked, showVaultExplorer: s.showVaultExplorer, setShowVaultExplorer: s.setShowVaultExplorer, vaultTab: s.vaultTab, setVaultTab: s.setVaultTab, lockedApps: s.lockedApps, toggleAppLock: s.toggleAppLock, showArcSearch: s.showArcSearch, setShowArcSearch: s.setShowArcSearch, isAppActive: s.isAppActive, setIsAppActive: s.setIsAppActive, setupComplete: s.setupComplete, setSetupComplete: s.setSetupComplete })))
@@ -63,6 +77,7 @@ export default function App() {
   }, [showArcSearch])
   const drawerSheetRef = useRef(null)
   const mainRef = useRef(null)
+  const leavingPage = usePageMotion({ activePage, mainRef, isAppActive })
 
   useEffect(() => {
     const handler = (e) => {
@@ -252,6 +267,9 @@ export default function App() {
     const id = schedule(() => {
       import('./pages/Widgets')
       import('./pages/Assistant')
+      import('./pages/Settings')
+      import('./pages/IrisTools')
+      import('./components/ArcSearch').then(() => setHasOpenedArcSearch(true))
     })
     return () => cancel(id)
   }, [])
@@ -272,6 +290,12 @@ export default function App() {
         ? 'cubic-bezier(0, 0, 0.2, 1)'
         : 'cubic-bezier(0.22, 1, 0.36, 1)'
     const speed = Number(pageTransitionSpeed) || 260
+    const wasOpen = sheetEl.dataset.drawerOpen === 'true'
+    if (motionOn() && wasOpen !== (activePage === 'drawer') && sheetEl.dataset.drawerOpen) {
+      const origin = (!wasOpen && readGestureOrigin()) || { kind: 'slide', x: 0, y: 1 }
+      const travel = drawerTravel(origin)
+      settleDrawerSheet(sheetEl, mainEl, { open: !wasOpen, from: wasOpen ? 0 : travel, vh: travel, origin })
+    }
     if (activePage === 'drawer') {
       if (sheetEl.dataset.drawerOpen !== 'true') {
         stopDrawerMotion()
@@ -322,9 +346,17 @@ export default function App() {
   }
 
   const isHomeOrDrawer = activePage === 'home' || activePage === 'drawer'
+  const pageEffect = pageTransitionEffect === 'GESTURE' || PowerSaveManager.shouldDisable('pageTransitions') ? 'none' : pageTransitionEffect.toLowerCase()
+  const pageEase = PAGE_EASINGS[pageTransitionEasing] || PAGE_EASINGS.SMOOTH
+  const pageClass = (page) => {
+    const base = 'flex-1 flex flex-col min-h-0 w-full h-full overflow-hidden'
+    if (page !== activePage && page !== leavingPage) return base
+    const layer = !leavingPage ? '' : page === leavingPage ? 'absolute inset-0 pointer-events-none' : 'absolute inset-0 z-10'
+    return `${base} page-transition-container effect-${pageEffect} ${layer}`
+  }
 
-  const renderSecondaryPage = () => {
-    switch (activePage) {
+  const renderSecondaryPage = (page) => {
+    switch (page) {
       case 'home':
       case 'drawer':
       case 'widgets':
@@ -469,8 +501,9 @@ export default function App() {
       <TopAppBar title={activePage === 'home' ? 'IRIS-SYSTEM-OS' : `IRIS // ${activePage.toUpperCase()}`} activePage={activePage} use24HourClock={use24HourClock} isAppActive={isAppActive} powerSaveMode={powerSaveMode} onNavigate={setActivePage} />
       <main ref={mainRef} className="flex-1 flex flex-col overflow-hidden min-h-0 relative z-10" style={{ willChange: 'transform', backfaceVisibility: 'hidden', transform: 'translate3d(0, 0, 0)' }}>
         <div
+          data-page="home"
           className="flex-1 flex flex-col min-h-0 w-full h-full overflow-hidden"
-          style={{ display: isHomeOrDrawer ? 'flex' : 'none' }}
+          style={{ display: isHomeOrDrawer || leavingPage === 'home' ? 'flex' : 'none' }}
         >
           <Home
             onNavigate={setActivePage}
@@ -488,13 +521,14 @@ export default function App() {
             powerSaveMode={powerSaveMode}
           />
         </div>
-        {(warmPages.widgets || activePage === 'widgets') && (
+        {(warmPages.widgets || activePage === 'widgets' || leavingPage === 'widgets') && (
           <div
-            className={`flex-1 flex flex-col min-h-0 w-full h-full overflow-hidden ${activePage === 'widgets' ? `page-transition-container effect-${PowerSaveManager.shouldDisable('pageTransitions') ? 'none' : pageTransitionEffect.toLowerCase()}` : ''}`}
+            data-page="widgets"
+            className={pageClass('widgets')}
             style={{
-              display: activePage === 'widgets' ? 'flex' : 'none',
+              display: activePage === 'widgets' || leavingPage === 'widgets' ? 'flex' : 'none',
               '--page-transition-duration': `${pageTransitionSpeed}ms`,
-              '--page-transition-easing': pageTransitionEasing === 'SMOOTH' ? 'cubic-bezier(0.25, 1, 0.5, 1)' : pageTransitionEasing === 'CRISP' ? 'cubic-bezier(0, 0, 0.2, 1)' : pageTransitionEasing === 'SPRING' ? 'cubic-bezier(0.32, 1.28, 0.42, 1)' : 'cubic-bezier(0.25, 1, 0.5, 1)'
+              '--page-transition-easing': pageEase
             }}
           >
             <ErrorBoundary scope="Widgets" compact onReset={() => setActivePage('home')}>
@@ -504,13 +538,14 @@ export default function App() {
             </ErrorBoundary>
           </div>
         )}
-        {(warmPages.assistant || activePage === 'assistant') && (
+        {(warmPages.assistant || activePage === 'assistant' || leavingPage === 'assistant') && (
           <div
-            className={`flex-1 flex flex-col min-h-0 w-full h-full overflow-hidden ${activePage === 'assistant' ? `page-transition-container effect-${PowerSaveManager.shouldDisable('pageTransitions') ? 'none' : pageTransitionEffect.toLowerCase()}` : ''}`}
+            data-page="assistant"
+            className={pageClass('assistant')}
             style={{
-              display: activePage === 'assistant' ? 'flex' : 'none',
+              display: activePage === 'assistant' || leavingPage === 'assistant' ? 'flex' : 'none',
               '--page-transition-duration': `${pageTransitionSpeed}ms`,
-              '--page-transition-easing': pageTransitionEasing === 'SMOOTH' ? 'cubic-bezier(0.25, 1, 0.5, 1)' : pageTransitionEasing === 'CRISP' ? 'cubic-bezier(0, 0, 0.2, 1)' : pageTransitionEasing === 'SPRING' ? 'cubic-bezier(0.32, 1.28, 0.42, 1)' : 'cubic-bezier(0.25, 1, 0.5, 1)'
+              '--page-transition-easing': pageEase
             }}
           >
             <ErrorBoundary scope="Assistant" compact onReset={() => setActivePage('home')}>
@@ -535,15 +570,15 @@ export default function App() {
             </ErrorBoundary>
           </div>
         )}
-        {!isHomeOrDrawer && activePage !== 'widgets' && activePage !== 'assistant' && (
-          <div key={activePage} className={`page-transition-container effect-${PowerSaveManager.shouldDisable('pageTransitions') ? 'none' : pageTransitionEffect.toLowerCase()}`} style={{ '--page-transition-duration': `${pageTransitionSpeed}ms`, '--page-transition-easing': pageTransitionEasing === 'SMOOTH' ? 'cubic-bezier(0.25, 1, 0.5, 1)' : pageTransitionEasing === 'CRISP' ? 'cubic-bezier(0, 0, 0.2, 1)' : pageTransitionEasing === 'SPRING' ? 'cubic-bezier(0.32, 1.28, 0.42, 1)' : 'cubic-bezier(0.25, 1, 0.5, 1)' }}>
-            <ErrorBoundary scope={activePage} compact onReset={() => setActivePage('home')}>
+        {[leavingPage, activePage].filter((page, i, all) => page && !STANDING_PAGES.includes(page) && all.indexOf(page) === i).map(page => (
+          <div key={page} data-page={page} className={pageClass(page)} style={{ '--page-transition-duration': `${pageTransitionSpeed}ms`, '--page-transition-easing': pageEase }}>
+            <ErrorBoundary scope={page} compact onReset={() => setActivePage('home')}>
               <Suspense fallback={null}>
-                {renderSecondaryPage()}
+                {renderSecondaryPage(page)}
               </Suspense>
             </ErrorBoundary>
           </div>
-        )}
+        ))}
       </main>
       <div
         ref={drawerSheetRef}

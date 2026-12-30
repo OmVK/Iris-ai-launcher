@@ -104,6 +104,7 @@ export const SETTINGS = [
   ]),
   ...group('transitions', null, [
     ['Icon style', 'themed icons cyberpunk solid glyph look', 'Choose global icon style pack'],
+    ['Match my gesture', 'animation swipe direction genie spring motion open close', 'Match My Gesture'],
     ['Screen change effect', 'animation slide fade zoom flip page motion', 'Select screen switch effect'],
     ['Animation style', 'easing smooth crisp spring motion', 'Choose effect easing speed-curve', 'Select screen switch effect'],
     ['Animation speed', 'duration faster slower motion', 'Transition Speed', 'Select screen switch effect'],

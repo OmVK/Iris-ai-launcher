@@ -6,6 +6,7 @@ import { useAppStore } from '../stores/appStore'
 import { useNotificationStore } from '../stores/notificationStore'
 import HapticFeedback from '../utils/HapticFeedback'
 import { pickDockTabs } from '../utils/dockTabs'
+import { setGestureOrigin } from '../utils/motionOrigin'
 
 export default function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
   const { dockColumns, dockBackground, dockHoldAssistant } = useThemeStore(useShallow(s => ({ dockColumns: s.dockColumns, dockBackground: s.dockBackground, dockHoldAssistant: s.dockHoldAssistant })))
@@ -384,6 +385,7 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
 
     if (Math.abs(diff) > 30) {
       isSwiping.current = true
+      setGestureOrigin(diff > 0 ? 'swipe_left' : 'swipe_right')
       e.stopPropagation() // Prevent global app gestures
       const currentIndex = tabs.findIndex(t => t.id === activePage)
       if (diff > 0 && currentIndex < tabs.length - 1) {

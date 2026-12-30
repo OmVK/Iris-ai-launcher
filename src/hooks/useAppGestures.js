@@ -2,7 +2,11 @@ import { useRef, useCallback, useEffect } from 'react'
 import { expandNotificationPanel, performAccessibilityAction, openSystemSettings, logNotification } from '../components/LauncherPlugin'
 import HapticFeedback from '../utils/HapticFeedback'
 import { useAppStore } from '../stores/appStore'
-import { positionDrawerSheet, settleDrawerSheet, stopDrawerMotion } from '../utils/drawerSheet'
+import { drawerTravel, positionDrawerSheet, settleDrawerSheet, stopDrawerMotion } from '../utils/drawerSheet'
+import { beginSearchDrag, endSearchDrag, moveSearchDrag } from '../utils/searchSheet'
+import { dragAlong, dragOpens, GESTURE_ORIGINS } from '../utils/motionMath'
+import { motionOn, setGestureOrigin } from '../utils/motionOrigin'
+import { useThemeStore } from '../stores/themeStore'
 import { classifyHomeGesture } from '../utils/gestureClassifier'
 import { loadGestureMap } from '../utils/gestureMap'
 
@@ -41,11 +45,9 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
   const initialPinchDistRef = useRef(0)
   const currentPinchDistRef = useRef(0)
   const rafRef = useRef(null)
-  const swipeUpActiveRef = useRef(false)
-  const lastSampleYRef = useRef(null)
-  const lastSampleTimeRef = useRef(0)
-  const releaseVelocityYRef = useRef(0)
-  const draggedToRef = useRef(null)
+  const dragRef = useRef(null)
+  const lastSampleRef = useRef(null)
+  const releaseVelocityRef = useRef({ x: 0, y: 0 })
   const touchPageRef = useRef(null)
 
   useEffect(() => {
@@ -69,12 +71,39 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
 
   const releaseDrag = useCallback((open, velocity = 0) => {
     if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null }
-    swipeUpActiveRef.current = false
-    const from = draggedToRef.current
-    draggedToRef.current = null
-    if (from === null || !drawerSheetRef?.current) return
-    settleDrawerSheet(drawerSheetRef.current, mainRef?.current, { open, from, velocity, vh: window.innerHeight || 800 })
-  }, [drawerSheetRef, mainRef])
+    const drag = dragRef.current
+    dragRef.current = null
+    if (!drag) return
+    if (drag.action === 'open_search') {
+      endSearchDrag(velocity)
+      if (!open) setShowArcSearch(false)
+      return
+    }
+    if (!drawerSheetRef?.current) return
+    settleDrawerSheet(drawerSheetRef.current, mainRef?.current, { open, from: drag.left, velocity: -velocity * (open ? 1000 : 600), vh: drag.size, origin: drag.origin })
+  }, [drawerSheetRef, mainRef, setShowArcSearch])
+
+  const startDrag = useCallback((dx, dy) => {
+    const sideways = Math.abs(dx) > Math.abs(dy)
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < (sideways ? 14 : 8)) return
+    const name = sideways ? (dx > 0 ? 'swipe_right' : 'swipe_left') : (dy > 0 ? 'swipe_down' : 'swipe_up')
+    const action = getGestureAction(name)?.action
+    if (action !== 'open_drawer' && action !== 'open_search') return
+    const matching = motionOn()
+    if (!matching && !(name === 'swipe_up' && action === 'open_drawer')) return
+    const { homePages } = useThemeStore.getState()
+    if (sideways && (Array.isArray(homePages) ? homePages.length : Number(homePages)) > 1) return
+    const origin = GESTURE_ORIGINS[name]
+    const size = drawerTravel(origin)
+    dragRef.current = { action, name, origin, size, left: size }
+    if (action === 'open_search') {
+      setGestureOrigin(name)
+      beginSearchDrag(origin)
+      setShowArcSearch(true)
+    } else {
+      stopDrawerMotion()
+    }
+  }, [setShowArcSearch])
 
   const executeAction = useCallback((actionType, actionData) => {
     if (!actionType || actionType === 'do_nothing') return
@@ -155,9 +184,8 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
       touchStartX.current = e.touches[0].clientX
       touchStartY.current = e.touches[0].clientY
       touchStartTime.current = Date.now()
-      lastSampleYRef.current = e.touches[0].clientY
-      lastSampleTimeRef.current = performance.now()
-      releaseVelocityYRef.current = 0
+      lastSampleRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: performance.now() }
+      releaseVelocityRef.current = { x: 0, y: 0 }
       initialPinchDistRef.current = 0
       currentPinchDistRef.current = 0
     } else {
@@ -189,6 +217,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
             longPressTimerRef = setTimeout(() => {
               if (tapCountRef === 1) {
                 const gesture = getGestureAction('long_press_empty')
+                setGestureOrigin('long_press_empty')
                 if (gesture) executeAction(gesture.action, gesture.packageId || gesture.actionData || gesture.app)
                 tapCountRef = 0
               }
@@ -198,6 +227,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
             if (doubleTapTimerRef) { clearTimeout(doubleTapTimerRef); doubleTapTimerRef = null }
             const gesture = getGestureAction('double_tap')
             if (gesture) {
+              setGestureOrigin('double_tap')
               executeAction(gesture.action, gesture.packageId || gesture.actionData || gesture.app)
             }
             tapCountRef = 0
@@ -208,7 +238,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
   }, [activePage, executeAction])
 
   const handleTouchMove = useCallback((e) => {
-    if (isOverlayActive()) return
+    if (isOverlayActive() && !dragRef.current) return
 
     touchCountRef.current = e.touches.length
     if (e.touches.length > maxTouchCountRef.current) {
@@ -217,13 +247,13 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
     if (maxTouchCountRef.current >= 2) releaseDrag(false)
     touchEndX.current = e.touches[0].clientX
     touchEndY.current = e.touches[0].clientY
-    const nowPerf = performance.now()
-    const dtSample = nowPerf - lastSampleTimeRef.current
-    if (dtSample >= 8 && lastSampleYRef.current !== null) {
-      const instVel = Math.abs(touchEndY.current - lastSampleYRef.current) / dtSample
-      releaseVelocityYRef.current = releaseVelocityYRef.current * 0.35 + instVel * 0.65
-      lastSampleYRef.current = touchEndY.current
-      lastSampleTimeRef.current = nowPerf
+    const now = performance.now()
+    const last = lastSampleRef.current
+    if (last && now - last.at >= 8) {
+      const v = releaseVelocityRef.current
+      v.x = v.x * 0.35 + ((touchEndX.current - last.x) / (now - last.at)) * 0.65
+      v.y = v.y * 0.35 + ((touchEndY.current - last.y) / (now - last.at)) * 0.65
+      lastSampleRef.current = { x: touchEndX.current, y: touchEndY.current, at: now }
     }
 
     if (touchStartX.current !== null && touchStartY.current !== null) {
@@ -237,28 +267,23 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
         tapCountRef = 0
       }
 
-      // Interactive 1:1 finger tracking when swiping up on Home (only if swipe_up is assigned to open_drawer)
-      // Exclude touches originating from the bottom 64px system navigation zone (Recent Apps swipe)
       const vh = window.innerHeight || 800
-      const isFromBottomSystemNav = touchStartY.current !== null && touchStartY.current > vh - 64
+      const isFromBottomSystemNav = touchStartY.current > vh - 64
       if (activePage === 'home' && touchPageRef.current === 'home' && maxTouchCountRef.current === 1 && drawerSheetRef?.current && !isFromBottomSystemNav) {
-        if (!swipeUpActiveRef.current) {
-          const swipeUpGesture = getGestureAction('swipe_up')
-          swipeUpActiveRef.current = swipeUpGesture?.action === 'open_drawer'
-        }
-        if (swipeUpActiveRef.current) {
-          const deltaY = touchEndY.current - touchStartY.current
-          if (deltaY < -8 && dx < Math.abs(deltaY) * 1.5) {
-            if (draggedToRef.current === null) stopDrawerMotion()
-            draggedToRef.current = Math.max(0, vh + deltaY)
-          } else if (draggedToRef.current !== null) {
-            draggedToRef.current = Math.min(vh, Math.max(0, vh + deltaY))
-          }
-          if (draggedToRef.current !== null && !rafRef.current) {
+        const moveX = touchEndX.current - touchStartX.current
+        const moveY = touchEndY.current - touchStartY.current
+        if (!dragRef.current) startDrag(moveX, moveY)
+        const drag = dragRef.current
+        if (drag) {
+          const along = Math.max(0, dragAlong(drag.origin, moveX, moveY))
+          drag.left = Math.max(0, drag.size - along)
+          if (drag.action === 'open_search') {
+            moveSearchDrag(along)
+          } else if (!rafRef.current) {
             rafRef.current = requestAnimationFrame(() => {
               rafRef.current = null
-              if (draggedToRef.current === null || !drawerSheetRef.current) return
-              positionDrawerSheet(drawerSheetRef.current, mainRef?.current, draggedToRef.current, vh)
+              if (dragRef.current !== drag || !drawerSheetRef.current) return
+              positionDrawerSheet(drawerSheetRef.current, mainRef?.current, drag.left, drag.size, drag.origin)
             })
           }
         }
@@ -274,7 +299,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
       }
       currentPinchDistRef.current = dist
     }
-  }, [activePage, drawerSheetRef, mainRef, releaseDrag])
+  }, [activePage, drawerSheetRef, mainRef, releaseDrag, startDrag])
 
   const handleTouchCancel = useCallback(() => {
     if (longPressTimerRef) { clearTimeout(longPressTimerRef); longPressTimerRef = null }
@@ -293,7 +318,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
   const handleTouchEnd = useCallback((e) => {
     if (e?.touches && e.touches.length > 0) return
     if (longPressTimerRef) { clearTimeout(longPressTimerRef); longPressTimerRef = null }
-    if (isOverlayActive()) {
+    if (isOverlayActive() && dragRef.current?.action !== 'open_search') {
       releaseDrag(false)
       touchStartX.current = null; touchEndX.current = null; touchStartY.current = null; touchEndY.current = null
       return
@@ -305,23 +330,23 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
     const startX = touchStartX.current
     const duration = Date.now() - (touchStartTime.current || 0)
     const absDeltaY = Math.abs(deltaY)
-    const absDeltaX = Math.abs(deltaX)
 
     // Interactive release on Home: snap open or closed with spring physics
-    if (draggedToRef.current !== null) {
-      const velocity = Math.max(absDeltaY / Math.max(1, duration), releaseVelocityYRef.current)
-      const upward = deltaY < 0 && absDeltaX < absDeltaY * 1.5
-      const opening = activePage === 'home' && upward && (deltaY < -38 || (velocity > 0.2 && deltaY < -14))
-      releaseDrag(opening, opening ? -velocity * 1000 : velocity * 600)
+    if (dragRef.current) {
+      const { origin, action } = dragRef.current
+      const along = dragAlong(origin, deltaX, deltaY)
+      const sampled = dragAlong(origin, releaseVelocityRef.current.x, releaseVelocityRef.current.y)
+      const velocity = sampled < 0 ? sampled : Math.max(along / Math.max(1, duration), sampled)
+      const opening = activePage === 'home' && dragOpens(along, velocity)
+      releaseDrag(opening, velocity)
       if (opening) {
         HapticFeedback.light()
-        setActivePage('drawer')
+        if (action === 'open_drawer') setActivePage('drawer')
       }
       touchStartX.current = null; touchEndX.current = null; touchStartY.current = null; touchEndY.current = null
       initialPinchDistRef.current = 0; currentPinchDistRef.current = 0
       return
     }
-    swipeUpActiveRef.current = false
 
     if (touchPageRef.current !== activePage) {
       touchStartX.current = null; touchEndX.current = null; touchStartY.current = null; touchEndY.current = null
@@ -335,6 +360,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
         const edgeThreshold = Math.min(100, (typeof window !== 'undefined' ? window.innerWidth : 400) * 0.3)
         if (deltaX > 70 && absDeltaY < 65 && startX < edgeThreshold) {
           HapticFeedback.light()
+          setGestureOrigin('swipe_right')
           setActivePage('home')
         }
       }
@@ -352,6 +378,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
     if (gestureName) {
       const gesture = getGestureAction(gestureName)
       if (gesture) {
+        setGestureOrigin(gestureName)
         executeAction(gesture.action, gesture.actionData || gesture.packageId || gesture.app)
         touchStartX.current = null; touchEndX.current = null; touchStartY.current = null; touchEndY.current = null
         initialPinchDistRef.current = 0; currentPinchDistRef.current = 0

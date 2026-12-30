@@ -2,6 +2,12 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.4.0] - 2026-12-30
+- **Things open the way you swipe**: Swipe up and it rises, swipe down and it drops in, swipe sideways and it slides in from that side. The app drawer and search follow your finger and spring into place. Double tap, long press and pinch open from the middle.
+- **Icons and folders open from where they are**: IRIS pages and folders pour out of the icon you tap and go back into it when you close them. You can change your mind halfway.
+- **Other apps**: Apps open from their icon, and the icon gives a small bounce when you come back. An app opened with a gesture slides in from the side of your swipe.
+- **Match My Gesture**: The new choice in Settings > Screen Transitions turns this on. Your earlier choice stays until you change it. Power saving opens everything instantly in its lowest mode.
+
 ## [1.3.0] - 2026-12-30
 - **Patch, build 296, favorite apps in search**: The folder follows your finger when you pull it down, springs into place and moves smoothly. Search has its see-through glass look again; power saving keeps it plain and fast.
 - **Patch, build 295, AI models that keep themselves current**: IRIS loads the live model list of Gemini, Groq and NVIDIA once a day, chooses a model and moves to another one when a model is shut down. Copilot and photo questions do the same. You can still select a model yourself.

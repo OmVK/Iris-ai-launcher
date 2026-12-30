@@ -4,7 +4,7 @@ import { registerOpenPicker } from '../utils/openPicker'
 
 const stop = (e) => e.stopPropagation()
 
-export default function Overlay({ onClose, dim = true, children }) {
+export default function Overlay({ onClose, dim = true, dimRef, children }) {
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
@@ -23,6 +23,7 @@ export default function Overlay({ onClose, dim = true, children }) {
       onMouseUp={stop}
     >
       <div
+        ref={dimRef}
         className={`absolute inset-0 ${dim ? 'bg-black/70' : 'bg-transparent'}`}
         onClick={onClose}
         onContextMenu={(e) => { e.preventDefault(); onClose() }}

@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import React, { useLayoutEffect, useState, useEffect, useRef, useMemo } from 'react'
 import { useSearchViewModel } from '../utils/SearchViewModel'
 import { safeEvaluate } from '../utils/safeMath'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppStore } from '../stores/appStore'
 import { useAppsStore } from '../stores/appsStore'
 import { animateSpring, SPRING_PRESETS } from '../utils/springPhysics'
+import { closeSearchSheet, dropSearchSheet, openSearchSheet } from '../utils/searchSheet'
+import { motionOn } from '../utils/motionOrigin'
 import PowerSaveManager from '../utils/PowerSaveManager'
 import ThemedSelect from './ThemedSelect'
 import ArcAppIcon from './arc/ArcAppIcon'
@@ -149,6 +151,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
   const inputRef = useRef(null)
   const cardRef = useRef(null)
   const cancelSpringRef = useRef(null)
+  const scrimRef = useRef(null)
   const mountTime = useRef(Date.now())
 
   const themeStore = useThemeStore()
@@ -187,6 +190,24 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
 
   const [visible, setVisible] = useState(false)
   const [animIn, setAnimIn] = useState(false)
+  const [matching, setMatching] = useState(motionOn)
+
+  useLayoutEffect(() => {
+    if (!visible || !matching || !cardRef.current) return
+    if (isOpen) {
+      setAnimIn(true)
+      openSearchSheet({ card: cardRef.current, scrim: scrimRef.current, onReady: () => inputRef.current?.focus({ preventScroll: true }) })
+    } else {
+      setAnimIn(false)
+      inputRef.current?.blur()
+      closeSearchSheet(() => {
+        setVisible(false)
+        clearSearch()
+      })
+    }
+  }, [isOpen, visible, matching, clearSearch])
+
+  useEffect(() => dropSearchSheet, [])
 
   useEffect(() => {
     const cancelActiveSpring = () => {
@@ -197,8 +218,11 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
     }
 
     if (isOpen) {
-      mountTime.current = Date.now()
+      if (!visible) mountTime.current = Date.now()
+      const follow = visible ? matching : motionOn()
+      setMatching(follow)
       setVisible(true)
+      if (follow) return undefined
       const reduceMotion = PowerSaveManager.shouldDisable('pageTransitions')
       const raf = requestAnimationFrame(() => {
         setAnimIn(true)
@@ -257,7 +281,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
         clearTimeout(focusTimer)
         cancelActiveSpring()
       }
-    } else if (visible) {
+    } else if (visible && !matching) {
       inputRef.current?.blur()
       cancelActiveSpring()
       setAnimIn(false)
@@ -275,7 +299,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
       }, closeDuration)
       return () => clearTimeout(t)
     }
-  }, [isOpen, visible, clearSearch, pageTransitionEasing, pageTransitionSpeed])
+  }, [isOpen, visible, matching, clearSearch, pageTransitionEasing, pageTransitionSpeed])
 
   const safeClose = () => {
     if (Date.now() - mountTime.current > 180) {
@@ -347,12 +371,12 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
       onTouchEnd={e => e.stopPropagation()}
       className={`fixed inset-0 z-50 flex flex-col items-center justify-start pt-14 sm:pt-20 px-4 pb-4 select-none ${animIn ? '' : 'pointer-events-none'}`}
     >
-      <div className={`arc-scrim backdrop-blur-md absolute inset-0 transition-opacity duration-150 ${animIn ? 'opacity-100' : 'opacity-0'}`} onClick={safeClose} />
+      <div ref={scrimRef} className={`arc-scrim backdrop-blur-md absolute inset-0 ${matching ? '' : `transition-opacity duration-150 ${animIn ? 'opacity-100' : 'opacity-0'}`}`} onClick={safeClose} />
 
       <div 
         ref={cardRef}
         onClick={e => e.stopPropagation()}
-        style={{
+        style={matching ? undefined : {
           willChange: 'transform, opacity',
           transform: animIn ? 'translate3d(0, 0, 0) scale3d(1, 1, 1)' : 'translate3d(0, 18px, 0) scale3d(0.94, 0.94, 1)',
           opacity: animIn ? 1 : 0,

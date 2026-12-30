@@ -40,7 +40,7 @@ export const useThemeStore = create((set, get) => ({
   showDrawerSearch: getLSBool('show_drawer_search', true),
   use24HourClock: getLSBool('use_24_hour_clock', true),
   fullscreenActive: getLSBool('fullscreen_active', false),
-  pageTransitionEffect: getLS('page_transition_effect', 'SLIDE_UP'),
+  pageTransitionEffect: getLS('page_transition_effect', 'GESTURE'),
   pageTransitionSpeed: getLSNum('iris_page_transition_speed', 300),
   pageTransitionEasing: getLS('page_transition_easing', 'SMOOTH'),
   globalIconTheme: getLS('global_icon_theme', 'DEFAULT'),

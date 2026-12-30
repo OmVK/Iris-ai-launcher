@@ -120,7 +120,7 @@ function applyPreset(preset, themeStore) {
   if (preset.globalIconTheme) setGlobalIconTheme(preset.globalIconTheme)
   if (preset.showAppLabels !== undefined) setShowAppLabels(preset.showAppLabels)
   if (preset.use24HourClock !== undefined) setUse24HourClock(preset.use24HourClock)
-  if (preset.pageTransitionEffect) setPageTransitionEffect(preset.pageTransitionEffect)
+  if (preset.pageTransitionEffect && themeStore.pageTransitionEffect !== 'GESTURE') setPageTransitionEffect(preset.pageTransitionEffect)
   if (preset.pageTransitionSpeed !== undefined) setPageTransitionSpeed(preset.pageTransitionSpeed)
   if (preset.pageTransitionEasing) setPageTransitionEasing(preset.pageTransitionEasing)
 }

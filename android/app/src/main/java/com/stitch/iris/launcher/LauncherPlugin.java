@@ -1194,6 +1194,11 @@ public class LauncherPlugin extends Plugin {
                 } catch (Exception ignored) {}
             }
 
+            int enter = LaunchMotion.enterFor(call.getString("side"));
+            if (optsBundle == null && enter != 0) {
+                optsBundle = android.app.ActivityOptions.makeCustomAnimation(ctx, enter, R.anim.gesture_home_out).toBundle();
+            }
+
             android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE);
             if (la != null) {
                 List<android.content.pm.LauncherActivityInfo> acts = la.getActivityList(parsed.rawPackageName, targetUser);
