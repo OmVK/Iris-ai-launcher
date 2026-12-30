@@ -29,7 +29,7 @@ test('mergeInstalledAppsList detects no change when clone metadata and pins matc
   assert.equal(res.changed, false)
 })
 
-test('buildResetAppsState strips custom overrides and restores default home pins without wiping apps to empty', () => {
+test('buildResetAppsState strips custom overrides and empties home without wiping the app list', () => {
   const current = [
     { packageId: 'com.android.dialer', label: 'Phone', customLabel: 'My Dialer', customIcon: 'data:image/png;base64,xxx', isHome: false, icon: 'old' },
     { packageId: 'com.whatsapp__u95', rawPackageId: 'com.whatsapp', isClone: true, label: 'WhatsApp (Dual)', customLabel: 'Clone WA', isHome: true, icon: 'https://localhost/__iris_icon__/com.whatsapp__u95' }
@@ -39,6 +39,18 @@ test('buildResetAppsState strips custom overrides and restores default home pins
   assert.equal(reset[0].customLabel, undefined)
   assert.equal(reset[0].customIcon, undefined)
   assert.equal(reset[0].icon, 'https://localhost/__iris_icon__/com.android.dialer')
-  assert.equal(reset[0].isHome, true)
+  assert.ok(reset.every(app => app.isHome === false))
   assert.equal(reset[1].customLabel, undefined)
+})
+
+test('a new install starts with an empty home screen and keeps apps the user adds', () => {
+  const native = ['com.google.android.dialer', 'com.android.chrome', 'com.android.settings']
+    .map(packageId => ({ packageId, rawPackageId: packageId, label: packageId, isHome: false }))
+  const first = mergeInstalledAppsList([], native).apps
+  assert.equal(first.length, 3)
+  assert.ok(first.every(app => app.isHome === false))
+
+  const added = first.map(app => app.packageId === 'com.android.chrome' ? { ...app, isHome: true } : app)
+  const later = mergeInstalledAppsList(added, [...native, { packageId: 'com.new.app', label: 'New' }]).apps
+  assert.deepEqual(later.filter(app => app.isHome).map(app => app.packageId), ['com.android.chrome'])
 })
