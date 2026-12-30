@@ -4573,6 +4573,25 @@ public class LauncherPlugin extends Plugin {
 
 
     @PluginMethod
+    public void getInstalledApkSha256(PluginCall call) {
+        new Thread(() -> {
+            try (java.io.InputStream in = new java.io.FileInputStream(getContext().getApplicationInfo().sourceDir)) {
+                java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+                byte[] buffer = new byte[65536];
+                int read;
+                while ((read = in.read(buffer)) != -1) digest.update(buffer, 0, read);
+                StringBuilder hex = new StringBuilder();
+                for (byte b : digest.digest()) hex.append(String.format(java.util.Locale.US, "%02x", b));
+                JSObject ret = new JSObject();
+                ret.put("sha256", hex.toString());
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Installed APK could not be read: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    @PluginMethod
     public void downloadAndInstallUpdate(PluginCall call) {
         String url = call.getString("url", "").trim();
         if (!(url.startsWith("https://github.com/OmVK/Iris-ai-launcher/")

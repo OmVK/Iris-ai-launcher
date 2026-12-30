@@ -24,7 +24,7 @@ export function compareSemver(a, b) {
 
 const PATCH_GRACE_MS = 2 * 60 * 1000
 
-export function parseGithubRelease(release, currentVersion, buildTimeIso = '') {
+export function parseGithubRelease(release, currentVersion, buildTimeIso = '', installedSha256 = '') {
   if (!release || typeof release !== 'object') return null
   const tag = String(release.tag_name || '').trim()
   const latestVersion = tag.replace(/^v/i, '')
@@ -43,7 +43,8 @@ export function parseGithubRelease(release, currentVersion, buildTimeIso = '') {
   const assetUpdatedAt = String(apkAsset?.updated_at || '')
   const assetMs = assetUpdatedAt ? Date.parse(assetUpdatedAt) : NaN
   const buildMs = buildTimeIso ? Date.parse(buildTimeIso) : NaN
-  const isPatch = cmp === 0 && Number.isFinite(assetMs) && Number.isFinite(buildMs) && (assetMs - buildMs > PATCH_GRACE_MS)
+  const isInstalled = Boolean(installedSha256) && apkAsset?.digest === `sha256:${installedSha256}`
+  const isPatch = cmp === 0 && !isInstalled && Number.isFinite(assetMs) && Number.isFinite(buildMs) && (assetMs - buildMs > PATCH_GRACE_MS)
 
   return {
     latestVersion,

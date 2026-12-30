@@ -11,12 +11,13 @@ npm run lint
 node --test tests/*.test.mjs          # JS unit tests (node:test)
 cd android && ./gradlew :app:testReleaseUnitTest     # Android JUnit tests (Unix)
 npm run deploy:android                # cross-platform build + cap sync + assembleRelease
+npm run release:android               # same, but only with the published signing key; output in release/
 ```
 
 ADB: `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`
 
 ## Project
-- Version 6.9.2 (web `src/utils/constants.js` & `package.json`, native `versionCode 271` / `versionName "6.9.2"`).
+- Version 6.9.4 (web `src/utils/constants.js` & `package.json`, native `versionCode 273` / `versionName "6.9.4"`).
 - App ID `com.stitch.iris.launcher`; Android launcher (Capacitor 8, minSdk 26, targetSdk 36).
 - Stack: React 18, Zustand 5, Tailwind 3, Vite 7, Android Java.
 - Size: ~182 JS/JSX files (~37k lines), 23 Java files (~17k lines).

@@ -15,8 +15,8 @@ android {
         applicationId "com.stitch.iris.launcher"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 272
-        versionName "6.9.3"
+        versionCode 273
+        versionName "6.9.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -72,4 +72,18 @@ try {
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+tasks.register('checkReleaseKey') {
+    doLast {
+        def expected = 'bb5918113d33fe35973546b7fea93fcf318c69ee86824ae96124813bf35397bb'
+        def signing = android.buildTypes.release.signingConfig
+        if (!signing.storeFile?.exists()) throw new GradleException("Signing key not found: ${signing.storeFile}")
+        def keyStore = java.security.KeyStore.getInstance(signing.storeFile, signing.storePassword.toCharArray())
+        def digest = java.security.MessageDigest.getInstance('SHA-256').digest(keyStore.getCertificate(signing.keyAlias).encoded)
+        if (digest.encodeHex().toString() != expected) {
+            throw new GradleException("Wrong signing key: ${signing.storeFile}. Installed copies of IRIS cannot update to an APK signed with it. Use the computer or key that built v6.9.3.")
+        }
+        println 'Signing key matches the published releases.'
+    }
 }

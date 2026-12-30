@@ -2,7 +2,8 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
-## [Unreleased]
+## [6.9.4] - 2026-12-30
+- **Updates**: The app no longer offers the version that is already installed.
 - **Vault PIN**: A personal 4-digit PIN replaces the clock code. Wrong attempts lock the vault for 30 seconds up to 15 minutes, also after a restart.
 - **Vault Encryption**: Photos, videos, audio and threat captures are encrypted with a key held by the Android Keystore, including existing files.
 - **Real Readings**: App sizes and versions, CPU temperature, signal, weather, market prices and security scores show real values or "unavailable".

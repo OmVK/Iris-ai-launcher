@@ -926,6 +926,16 @@ export async function playAudioFile(path) {
   }
 }
 
+export async function getInstalledApkSha256() {
+  if (!isNative) return ''
+  try {
+    const res = await NativeLauncher.getInstalledApkSha256()
+    return res?.sha256 || ''
+  } catch {
+    return ''
+  }
+}
+
 export async function downloadAndInstallUpdate(url) {
   if (!isNative || !url) return { started: false, permissionRequired: false }
   try {

@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 const isWindows = process.platform === 'win32'
@@ -21,6 +22,17 @@ function run(cmd, args, cwd = rootDir) {
   }
 }
 
+const isRelease = process.argv.includes('--release')
+
+if (isRelease) run(gradleCmd, [':app:checkReleaseKey', '-q'], androidDir)
 run('npm', ['run', 'build'])
 run('npx', ['cap', 'sync', 'android'])
 run(gradleCmd, ['assembleRelease'], androidDir)
+
+if (isRelease) {
+  const { version } = JSON.parse(readFileSync(path.join(rootDir, 'package.json'), 'utf8'))
+  const target = path.join(rootDir, 'release', `iris-v${version}.apk`)
+  mkdirSync(path.dirname(target), { recursive: true })
+  copyFileSync(path.join(androidDir, 'app/build/outputs/apk/release/app-release.apk'), target)
+  console.log(`\nReady to upload: ${target}`)
+}

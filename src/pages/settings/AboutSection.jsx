@@ -6,6 +6,7 @@ import {
   getSystemInfo,
   fetchNativeJson,
   downloadAndInstallUpdate,
+  getInstalledApkSha256,
   addUpdateProgressListener,
   isNative
 } from '../../components/LauncherPlugin'
@@ -72,7 +73,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
         if (res.ok) json = await res.json()
       }
       const buildTime = typeof __IRIS_BUILD_TIME__ !== 'undefined' ? __IRIS_BUILD_TIME__ : ''
-      const parsed = parseGithubRelease(json, APP_VERSION, buildTime)
+      const parsed = parseGithubRelease(json, APP_VERSION, buildTime, await getInstalledApkSha256())
       if (!parsed) {
         setUpdateStatus('Unable to check updates right now.')
       } else if (parsed.hasUpdate) {

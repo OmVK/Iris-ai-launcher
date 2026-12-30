@@ -59,3 +59,19 @@ test('parseGithubRelease detects same-version patch update via asset updated_at'
   assert.equal(fresh.hasUpdate, false)
   assert.equal(fresh.isPatch, false)
 })
+
+test('the APK that is already installed is not offered again', () => {
+  const release = {
+    tag_name: 'v6.9.4',
+    assets: [{
+      name: 'iris-v6.9.4.apk',
+      browser_download_url: 'https://github.com/OmVK/Iris-ai-launcher/releases/download/v6.9.4/iris-v6.9.4.apk',
+      updated_at: '2026-12-31T12:00:00Z',
+      digest: 'sha256:abc'
+    }]
+  }
+  const built = '2026-12-31T08:00:00Z'
+  assert.equal(parseGithubRelease(release, '6.9.4', built, 'abc').hasUpdate, false)
+  assert.equal(parseGithubRelease(release, '6.9.4', built, 'def').isPatch, true)
+  assert.equal(parseGithubRelease(release, '6.9.3', built, 'def').hasUpdate, true)
+})
