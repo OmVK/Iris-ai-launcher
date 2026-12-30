@@ -242,7 +242,7 @@ export default function SetupWizard({ onComplete }) {
       <div className="absolute inset-0 bg-[linear-gradient(rgba(0,242,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(0,242,255,0.03)_1px,transparent_1px)] bg-[size:32px_32px] [transform:perspective(500px)_rotateX(60deg)_translateY(-100px)_translateZ(-200px)] opacity-60" />
 
       <div className="relative z-10 max-w-sm w-full p-5 glass-surface border border-primary-fixed-dim/30 rounded-2xl shadow-[0_0_60px_rgba(var(--primary-rgb),0.15)] backdrop-blur-xl">
-        <div className="flex items-center justify-between pb-3 mb-2 border-b border-white/10 text-[9px] text-primary-fixed-dim font-bold tracking-widest">
+        <div className="flex items-center justify-between pb-3 mb-2 border-b border-white/10 text-[10.5px] text-primary-fixed-dim font-bold tracking-widest">
           <span>STEP {step + 1}</span>
           <div className="flex gap-1.5 items-center">
             {stepLabels.map((lbl, idx) => {

@@ -110,18 +110,18 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
     },
   ]
 
-  const badge = saveStatus ? <span className="font-label-caps text-[8px] text-primary-fixed-dim bg-primary-fixed-dim/15 px-2 py-0.5 rounded animate-pulse">{saveStatus}</span> : null
+  const badge = saveStatus ? <span className="font-label-caps text-[10px] text-primary-fixed-dim bg-primary-fixed-dim/15 px-2 py-0.5 rounded animate-pulse">{saveStatus}</span> : null
 
   const body = (
     <div className="space-y-3">
       {saveStatus && (
-        <div className="p-2 rounded bg-emerald-500/15 border border-emerald-400/30 text-[9px] text-emerald-300 font-mono-data font-bold">
+        <div className="p-2 rounded bg-emerald-500/15 border border-emerald-400/30 text-[10.5px] text-emerald-300 font-mono-data font-bold">
           {saveStatus}
         </div>
       )}
 
       {testResult && (
-        <div className={`p-2 rounded border text-[8.5px] font-mono-data leading-relaxed ${
+        <div className={`p-2 rounded border text-[10px] font-mono-data leading-relaxed ${
           testResult.loading
             ? 'bg-amber-500/10 border-amber-400/30 text-amber-300'
             : testResult.ok
@@ -135,10 +135,10 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
 
       {keyEntries.map(k => (
         <div key={k.label} className="flex flex-col gap-1.5">
-          <div className="text-[9px] text-on-surface-variant flex items-center justify-between">
+          <div className="text-[10.5px] text-on-surface-variant flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <span className="font-mono-data font-bold">{k.label}</span>
-              <span className={`text-[7px] font-mono px-1.5 py-0.2 rounded border ${
+              <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded border ${
                 k.value?.trim()
                   ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
                   : 'bg-white/5 border-white/15 text-white/40'
@@ -149,7 +149,7 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
             <button
               type="button"
               onClick={() => runKeyTest(k)}
-              className="px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/35 text-primary-fixed-dim font-mono text-[8px] font-bold active:scale-95"
+              className="px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/35 text-primary-fixed-dim font-mono text-[10px] font-bold active:scale-95"
             >
               VERIFY KEY
             </button>
@@ -165,8 +165,8 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
       ))}
 
       <div className="flex gap-2 justify-end pt-1">
-        <button type="button" onClick={handleResetKeys} className="px-3 py-1.5 rounded hover:bg-white/10 text-on-surface-variant text-[10px] font-mono">WIPE KEYS</button>
-        <button type="button" onClick={handleSaveKeys} className="px-4 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[10px] font-bold font-mono active:scale-95 transition-transform">SAVE ALL SECURE KEYS</button>
+        <button type="button" onClick={handleResetKeys} className="px-3 py-1.5 rounded hover:bg-white/10 text-on-surface-variant text-[11px] font-mono">WIPE KEYS</button>
+        <button type="button" onClick={handleSaveKeys} className="px-4 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[11px] font-bold font-mono active:scale-95 transition-transform">SAVE ALL SECURE KEYS</button>
       </div>
     </div>
   )

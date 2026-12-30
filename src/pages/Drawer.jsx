@@ -316,7 +316,7 @@ function Drawer({
   }, [setInstalledApps, setToastText])
 
   return (
-    <div ref={drawerRootRef} data-no-arc className="relative flex-1 flex flex-col h-[100lvh] min-h-0 overflow-hidden bg-transparent rounded-t-[28px] border-t border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] select-none">
+    <div ref={drawerRootRef} data-no-arc className="relative flex-1 flex flex-col h-full min-h-0 overflow-hidden bg-transparent rounded-t-[28px] border-t border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] select-none">
       <div className="shrink-0 flex justify-center pt-3 pb-1 pointer-events-none">
         <div className="w-10 h-1 rounded-full bg-white/25" />
       </div>
@@ -324,7 +324,7 @@ function Drawer({
         <div role="status" aria-live="polite" className="fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 pointer-events-none">
           <div className="glass-surface border border-primary-fixed-dim/40 px-5 py-2.5 rounded-lg flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(var(--primary-rgb),0.4)] animate-in zoom-in-95 duration-200 bg-[#020617]/95">
             <span className="material-symbols-outlined text-primary-fixed-dim text-xs animate-spin animate-iris-rotate">settings_backup_restore</span>
-            <span className="font-mono-data text-[10px] font-bold text-primary-fixed-dim tracking-widest uppercase">{toastText}</span>
+            <span className="font-mono-data text-[11px] font-bold text-primary-fixed-dim tracking-widest uppercase">{toastText}</span>
           </div>
         </div>
       )}
@@ -350,13 +350,13 @@ function Drawer({
 
           {!searchQuery && predictedApps.length > 0 && (
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-              <span className="text-[9px] font-label-caps text-primary-fixed-dim/70 tracking-wider uppercase shrink-0 pr-1">Suggested</span>
+              <span className="text-[10.5px] font-label-caps text-primary-fixed-dim/70 tracking-wider uppercase shrink-0 pr-1">Suggested</span>
               {predictedApps.map((app) => (
                 <button
                   key={app.packageId}
                   type="button"
                   onClick={(e) => handleAppClick(e, app)}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] hover:bg-white/10 border border-white/10 text-[10px] font-mono-data text-white/80 shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] hover:bg-white/10 border border-white/10 text-[11px] font-mono-data text-white/80 shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
                 >
                   <span className="truncate max-w-[96px]">{app.label || app.name || app.packageId}</span>
                 </button>
@@ -364,7 +364,7 @@ function Drawer({
             </div>
           )}
 
-          <div data-category-bar className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-[10px] font-label-caps tracking-wider">
+          <div data-category-bar className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-[11px] font-label-caps tracking-wider">
             {['ALL', 'COMMUNICATION', 'MEDIA', 'GAMES', 'SYSTEM', 'PRODUCTIVITY', 'FINANCE', 'SHOPPING', 'TRAVEL', 'HEALTH', 'OTHER'].map(cat => {
               const active = activeCategory === cat
               return (
@@ -405,7 +405,7 @@ function Drawer({
                   key={layout.id}
                   type="button"
                   onClick={() => setDrawerLayout(layout.id)}
-                  className={`relative flex items-center gap-1 px-2.5 py-1.5 rounded-full glass-chip border text-[10px] font-bold font-label-caps tracking-wider active:scale-95 transition-colors ${
+                  className={`relative flex items-center gap-1 px-2.5 py-1.5 rounded-full glass-chip border text-[11px] font-bold font-label-caps tracking-wider active:scale-95 transition-colors ${
                     active
                       ? 'text-primary-fixed-dim border-primary-fixed-dim/40'
                       : 'border-white/10 text-on-surface-variant/70 hover:text-white hover:border-white/20'
@@ -429,7 +429,7 @@ function Drawer({
               value={sortBy}
               aria-label="Sort apps"
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-primary-fixed-dim/10 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[10px] font-bold tracking-wider rounded-full px-2.5 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70 font-label-caps cursor-pointer"
+              className="bg-primary-fixed-dim/10 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[11px] font-bold tracking-wider rounded-full px-2.5 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70 font-label-caps cursor-pointer"
             >
               <option value="A-Z" className="bg-[#020617]">SORT: A-Z</option>
               <option value="Z-A" className="bg-[#020617]">SORT: Z-A</option>
@@ -439,7 +439,7 @@ function Drawer({
 
             <button
               onClick={() => setShowHidden(!showHidden)}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg glass-chip border text-[8px] font-bold font-label-caps tracking-widest active:scale-95 transition-all ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg glass-chip border text-[10px] font-bold font-label-caps tracking-widest active:scale-95 transition-all ${
                 showHidden
                   ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
                   : 'border-outline-variant/30 text-on-surface-variant/50 hover:text-white hover:border-white/10'
@@ -452,7 +452,7 @@ function Drawer({
             {installedApps.some(a => a.isHome) && (
               <button
                 onClick={handleClearAllHome}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg glass-chip border border-error/30 text-error/70 text-[8px] font-bold font-label-caps tracking-widest active:scale-95 transition-all hover:bg-error/10"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg glass-chip border border-error/30 text-error/70 text-[10px] font-bold font-label-caps tracking-widest active:scale-95 transition-all hover:bg-error/10"
               >
                 <span className="material-symbols-outlined text-[11px]">remove_circle</span>
                 <span>CLEAR HOME</span>

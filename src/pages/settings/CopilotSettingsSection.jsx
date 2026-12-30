@@ -96,11 +96,11 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <div className="text-[9px] text-primary-fixed/80 uppercase tracking-widest">Copilot Trigger Style</div>
+            <div className="text-[10.5px] text-primary-fixed/80 uppercase tracking-widest">Copilot Trigger Style</div>
             <button
               type="button"
               onClick={() => previewCopilotTrigger()}
-              className="px-2 py-0.5 rounded bg-primary-fixed/15 border border-primary-fixed/40 text-primary-fixed text-[8px] font-bold uppercase tracking-wider active:scale-95"
+              className="px-2 py-0.5 rounded bg-primary-fixed/15 border border-primary-fixed/40 text-primary-fixed text-[10px] font-bold uppercase tracking-wider active:scale-95"
             >
               Preview Live
             </button>
@@ -124,8 +124,8 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
                       : 'bg-white/5 border-white/10 text-white/60 hover:text-white'
                   }`}
                 >
-                  <div className="text-[10px] font-bold">{opt.label}</div>
-                  <div className="text-[8px] opacity-70">{opt.desc}</div>
+                  <div className="text-[11px] font-bold">{opt.label}</div>
+                  <div className="text-[10px] opacity-70">{opt.desc}</div>
                 </button>
               )
             })}
@@ -134,13 +134,13 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
 
         {!settings.serviceRunning && settings.enabled && (
           <div className="p-2.5 rounded-lg bg-amber-500/15 border border-amber-400/30 flex items-center justify-between gap-2">
-            <span className="text-[8px] text-amber-200">
+            <span className="text-[10px] text-amber-200">
               Requires IRIS Accessibility Service to display pill &amp; read active screens
             </span>
             <button
               type="button"
               onClick={() => openSystemSettings('accessibility')}
-              className="px-2 py-1 rounded bg-amber-400 text-black font-bold text-[8px] uppercase tracking-wider shrink-0"
+              className="px-2 py-1 rounded bg-amber-400 text-black font-bold text-[10px] uppercase tracking-wider shrink-0"
             >
               ENABLE
             </button>
@@ -148,25 +148,25 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
         )}
 
         <div className="space-y-1.5">
-          <p className="text-[10px]">Copilot Operating Mode</p>
+          <p className="text-[11px]">Copilot Operating Mode</p>
           <SettingOptionGrid
             options={PERSONA_MODE_OPTIONS}
             value={settings.personaMode}
             onChange={(v) => applySetting({ personaMode: v })}
             columns={3}
           />
-          <p className="text-[7px] text-on-surface-variant/45">
+          <p className="text-[10px] text-on-surface-variant/45">
             INTERVIEW docks near top camera with Teleprompter &amp; STAR answers; STUDENT enables Problem Solver, Flashcards &amp; Vision Scan. Tap the mode badge in the Copilot header to switch live.
           </p>
         </div>
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <p className="text-[10px]">About Me / Role &amp; @Mentions</p>
+            <p className="text-[11px]">About Me / Role &amp; @Mentions</p>
             <button
               type="button"
               onClick={handleSaveBio}
-              className="px-2 py-0.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[8px] font-bold active:scale-95"
+              className="px-2 py-0.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[10px] font-bold active:scale-95"
             >
               {bioSaved ? 'SAVED!' : 'SAVE PROFILE'}
             </button>
@@ -176,14 +176,14 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
             value={settings.userName || ''}
             onChange={(e) => setSettings((prev) => ({ ...prev, userName: e.target.value }))}
             placeholder="Your name or @mention aliases (e.g. Om, Alex)"
-            className="w-full bg-black/40 border border-outline-variant/30 rounded px-2.5 py-1.5 text-[9.5px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim font-mono-data"
+            className="w-full bg-black/40 border border-outline-variant/30 rounded px-2.5 py-1.5 text-[10.5px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim font-mono-data"
           />
           <textarea
             rows={2}
             value={settings.userBio || ''}
             onChange={(e) => setSettings((prev) => ({ ...prev, userBio: e.target.value }))}
             placeholder="e.g. Manager handling server workgroup — stay calm, coordinate/delegate, don't take blame for team issues (Used by Replies, Interview & Student modes)"
-            className="w-full bg-black/40 border border-outline-variant/30 rounded px-2.5 py-1.5 text-[9.5px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim font-mono-data"
+            className="w-full bg-black/40 border border-outline-variant/30 rounded px-2.5 py-1.5 text-[10.5px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim font-mono-data"
           />
         </div>
 
@@ -199,7 +199,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
         />
 
         <div className="space-y-1.5">
-          <p className="text-[10px]">Default Personal Writing Style</p>
+          <p className="text-[11px]">Default Personal Writing Style</p>
           <SettingOptionGrid
             options={USER_STYLE_OPTIONS}
             value={settings.userStyle}
@@ -209,7 +209,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-[10px]">Auto-Hide Timeout</p>
+          <p className="text-[11px]">Auto-Hide Timeout</p>
           <SettingOptionGrid
             options={TIMEOUT_OPTIONS}
             value={settings.timeoutSec}
@@ -219,7 +219,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-[10px]">Pill Size</p>
+          <p className="text-[11px]">Pill Size</p>
           <SettingOptionGrid
             options={PILL_SIZE_OPTIONS}
             value={settings.pillSize}
@@ -229,7 +229,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-[10px]">Edge Dock Side</p>
+          <p className="text-[11px]">Edge Dock Side</p>
           <SettingOptionGrid
             options={EDGE_SIDE_OPTIONS}
             value={settings.edgeSide}

@@ -123,12 +123,12 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
   return (
     <SettingsSection title="WALLPAPER & COLORS" icon="palette" sectionKey="wallpaperTheme" expandedSections={expandedSections} toggleSection={toggleSection}>
       <div className="space-y-2">
-        <p className="text-[7.5px] text-on-surface-variant/40 uppercase">CHOOSE A THEME COLOR</p>
+        <p className="text-[10px] text-on-surface-variant/40 uppercase">CHOOSE A THEME COLOR</p>
         <SettingOptionGrid options={CORE_THEMES} value={themeColor} onChange={setThemeColor} columns={3} />
       </div>
 
       <div className="space-y-2">
-        <p className="text-[7.5px] text-on-surface-variant/40 uppercase">THEME PRESETS</p>
+        <p className="text-[10px] text-on-surface-variant/40 uppercase">THEME PRESETS</p>
         <div className="grid grid-cols-2 gap-2">
           {Object.values(presets).map(preset => {
             const isActive = preset.themeColor === themeColor && preset.wallpaper === wallpaper && preset.activeLiveWallpaper === activeLiveWallpaper
@@ -139,8 +139,8 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
                     ? 'border-primary-fixed-dim/70 bg-primary-fixed-dim/15'
                     : 'border-white/10 bg-black/20 hover:bg-white/5'
                 }`}>
-                <span className={`text-[9px] font-bold block ${isActive ? 'text-primary-fixed-dim' : 'text-white/80'}`}>{preset.name}</span>
-                <span className="text-[7px] text-white/45">{preset.description}</span>
+                <span className={`text-[10.5px] font-bold block ${isActive ? 'text-primary-fixed-dim' : 'text-white/80'}`}>{preset.name}</span>
+                <span className="text-[10px] text-white/45">{preset.description}</span>
               </button>
             )
           })}
@@ -149,41 +149,41 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="text-[7.5px] text-on-surface-variant/40 uppercase">MATERIAL YOU DYNAMIC COLOR</p>
+          <p className="text-[10px] text-on-surface-variant/40 uppercase">MATERIAL YOU DYNAMIC COLOR</p>
           <button onClick={() => handleDynamicColorToggle(!dynamicColor)}
             className={`w-8 h-4 rounded-full transition-colors ${dynamicColor ? 'bg-primary-fixed-dim' : 'bg-white/10'}`}>
             <div className={`w-3.5 h-3.5 rounded-full bg-white shadow transition-transform ${dynamicColor ? 'translate-x-4' : 'translate-x-0.5'}`} />
           </button>
         </div>
         {dynamicColor && (
-          <p className="text-[8px] text-primary-fixed-dim/60 font-mono-data">Colors extracted from wallpaper</p>
+          <p className="text-[10px] text-primary-fixed-dim/60 font-mono-data">Colors extracted from wallpaper</p>
         )}
       </div>
 
       <div className="space-y-2">
-        <p className="text-[7.5px] text-on-surface-variant/40 uppercase">SELECT LAUNCHER WALLPAPER BACKDROP</p>
+        <p className="text-[10px] text-on-surface-variant/40 uppercase">SELECT LAUNCHER WALLPAPER BACKDROP</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {WallpaperManager.WALLPAPERS.map(wp => (
             <button key={wp.id} onClick={() => handleWallpaperChange(wp.id)}
-              className={`p-2 rounded border text-left transition-all active:scale-95 flex flex-col justify-between h-14 ${wallpaper === wp.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim shadow-[0_0_8px_rgba(var(--primary-rgb),0.15)]' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
-              <span className="font-bold text-[8.5px] truncate">{wp.label}</span>
-              <span className="text-[6.5px] text-on-surface-variant/45 truncate uppercase">{wp.desc}</span>
+              className={`p-2 rounded border text-left transition-all active:scale-95 flex flex-col justify-between min-h-14 ${wallpaper === wp.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim shadow-[0_0_8px_rgba(var(--primary-rgb),0.15)]' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
+              <span className="font-bold text-[10px]">{wp.label}</span>
+              <span className="text-[10px] text-on-surface-variant/45 uppercase">{wp.desc}</span>
             </button>
           ))}
         </div>
 
         <div className="pt-3 border-t border-white/5 flex flex-col gap-2">
-          <p className="text-[7.5px] text-on-surface-variant/40 uppercase">OR CHOOSE YOUR OWN PHOTO</p>
+          <p className="text-[10px] text-on-surface-variant/40 uppercase">OR CHOOSE YOUR OWN PHOTO</p>
           <div className="flex gap-2 items-center">
             <input type="file" accept="image/*" id="wallpaper-file-input" onChange={handleCustomWallpaperUpload} className="hidden" />
             <button onClick={(e) => { Capacitor.isNativePlatform() ? handleCustomWallpaperUpload(e) : document.getElementById('wallpaper-file-input').click() }}
-              className="flex items-center gap-2 px-3 py-2 rounded border border-primary-fixed-dim/30 bg-primary-fixed-dim/10 text-primary-fixed-dim hover:bg-primary-fixed-dim/20 cursor-pointer font-bold text-[9px] uppercase active:scale-95 transition-transform shrink-0">
+              className="flex items-center gap-2 px-3 py-2 rounded border border-primary-fixed-dim/30 bg-primary-fixed-dim/10 text-primary-fixed-dim hover:bg-primary-fixed-dim/20 cursor-pointer font-bold text-[10.5px] uppercase active:scale-95 transition-transform shrink-0">
               <span className="material-symbols-outlined text-xs">photo_camera</span>Choose Photo
             </button>
             {hasCustomWallpaper && (
               <button onClick={() => handleWallpaperChange('CUSTOM')} className={`p-2 rounded border text-left transition-all active:scale-95 flex items-center justify-between h-9 flex-1 ${wallpaper === 'CUSTOM' ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
-                <span className="font-bold text-[8.5px] truncate">Use Custom Wallpaper</span>
-                <span className="text-[6.5px] text-primary-fixed-dim/60 font-mono uppercase bg-primary-fixed-dim/10 px-1 py-0.5 rounded ml-2 shrink-0">ACTIVE</span>
+                <span className="font-bold text-[10px]">Use Custom Wallpaper</span>
+                <span className="text-[10px] text-primary-fixed-dim/60 font-mono uppercase bg-primary-fixed-dim/10 px-1 py-0.5 rounded ml-2 shrink-0">ACTIVE</span>
               </button>
             )}
           </div>
@@ -191,12 +191,12 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
 
         <div className="pt-3 border-t border-white/5 flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <p className="text-[7.5px] text-on-surface-variant/40 uppercase">WALLPAPER EFFECTS</p>
+            <p className="text-[10px] text-on-surface-variant/40 uppercase">WALLPAPER EFFECTS</p>
           </div>
           <SettingSlider label="Wallpaper Blur" value={wallpaperBlur} onChange={handleBlurChange} min="0" max="20" unit="px" />
           <SettingSlider label="Vignette Overlay" value={wallpaperVignette} onChange={handleVignetteChange} min="0" max="100" unit="%" />
           <div className="flex items-center justify-between">
-            <span className="text-[9px] text-white/60 font-mono-data">Daily Rotation</span>
+            <span className="text-[10.5px] text-white/60 font-mono-data">Daily Rotation</span>
             <button onClick={() => handleDailyRotation(!dailyRotation)}
               className={`w-8 h-4 rounded-full transition-colors ${dailyRotation ? 'bg-primary-fixed-dim' : 'bg-white/10'}`}>
               <div className={`w-3.5 h-3.5 rounded-full bg-white shadow transition-transform ${dailyRotation ? 'translate-x-4' : 'translate-x-0.5'}`} />
@@ -205,14 +205,14 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
         </div>
 
         <div className="pt-3 border-t border-white/5 flex flex-col gap-2">
-          <p className="text-[7.5px] text-on-surface-variant/40 uppercase">OR USE A LIVE WALLPAPER</p>
+          <p className="text-[10px] text-on-surface-variant/40 uppercase">OR USE A LIVE WALLPAPER</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {LIVE_WALLPAPERS.map(liveWp => (
-              <button key={liveWp.id} onClick={() => setActiveLiveWallpaper(liveWp.id)} className={`p-2 rounded border text-left transition-all active:scale-95 flex flex-col justify-between h-14 ${activeLiveWallpaper === liveWp.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim shadow-[0_0_8px_rgba(var(--primary-rgb),0.15)]' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
-                <span className="font-bold text-[8.5px] truncate flex items-center gap-1.5">
+              <button key={liveWp.id} onClick={() => setActiveLiveWallpaper(liveWp.id)} className={`p-2 rounded border text-left transition-all active:scale-95 flex flex-col justify-between min-h-14 ${activeLiveWallpaper === liveWp.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim shadow-[0_0_8px_rgba(var(--primary-rgb),0.15)]' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
+                <span className="font-bold text-[10px] flex items-center gap-1.5">
                   <span className="material-symbols-outlined text-[10px] text-primary-fixed-dim">{liveWp.icon}</span>{liveWp.label}
                 </span>
-                <span className="text-[6.5px] text-on-surface-variant/45 truncate uppercase">{liveWp.desc}</span>
+                <span className="text-[10px] text-on-surface-variant/45 uppercase">{liveWp.desc}</span>
               </button>
             ))}
           </div>

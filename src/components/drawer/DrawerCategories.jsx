@@ -46,7 +46,7 @@ function DrawerCategories({ autoCategoriesItems, installedApps, drawerIconSize, 
               {appCount === 0 ? (
                 <div className="flex flex-col items-center justify-center text-white/20">
                   <span className="material-symbols-outlined text-3xl mb-1">folder_open</span>
-                  <span className="text-[9px] font-mono uppercase tracking-wider">Empty</span>
+                  <span className="text-[10.5px] font-mono uppercase tracking-wider">Empty</span>
                 </div>
               ) : appCount === 1 ? (
                 /* Single App: Large Prominent Icon */
@@ -75,10 +75,10 @@ function DrawerCategories({ autoCategoriesItems, installedApps, drawerIconSize, 
 
             {/* Folder Label and Badge */}
             <div className="mt-auto flex items-center justify-between gap-1">
-              <span className="font-bold text-white tracking-wider uppercase truncate" style={{ fontSize: `${catNamePx}px` }}>
+              <span className="font-bold text-white uppercase truncate" style={{ fontSize: `${catNamePx}px` }}>
                 {app.name}
               </span>
-              <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-primary-fixed-dim/15 text-primary-fixed-dim border border-primary-fixed-dim/20 whitespace-nowrap">
+              <span className="text-[10px] font-mono px-1 py-0.5 rounded bg-primary-fixed-dim/15 text-primary-fixed-dim border border-primary-fixed-dim/20 whitespace-nowrap">
                 {appCount} {appCount === 1 ? 'APP' : 'APPS'}
               </span>
             </div>
@@ -95,7 +95,7 @@ function DrawerCategories({ autoCategoriesItems, installedApps, drawerIconSize, 
           <span className="material-symbols-outlined text-3xl">create_new_folder</span>
         </div>
         <span className="text-xs font-bold text-primary-fixed-dim tracking-wider uppercase mt-2">Create Folder</span>
-        <span className="text-[9px] text-primary-fixed-dim/60 text-center px-4 font-mono-data">Organize your apps</span>
+        <span className="text-[10.5px] text-primary-fixed-dim/60 text-center px-4 font-mono-data">Organize your apps</span>
       </div>
     </div>
   )

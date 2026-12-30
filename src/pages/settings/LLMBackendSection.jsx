@@ -71,7 +71,7 @@ export default function LLMBackendSection({ expandedSections, toggleSection, llm
             key={backend.id}
             onClick={() => !backend.disabled && setLlmBackend(backend.id)}
             disabled={backend.disabled}
-            className={`p-3 rounded-lg border text-left transition-all active:scale-95 flex flex-col justify-between h-18 ${
+            className={`p-3 rounded-lg border text-left transition-all active:scale-95 flex flex-col justify-between min-h-18 ${
               llmBackend === backend.id
                 ? 'bg-primary-fixed-dim/10 border-primary-fixed-dim/40 text-primary-fixed-dim'
                 : backend.disabled
@@ -79,19 +79,19 @@ export default function LLMBackendSection({ expandedSections, toggleSection, llm
                   : 'hover:bg-surface-variant/40 border-outline-variant/20 text-on-surface-variant/70'
             }`}
           >
-            <span className="font-bold text-[10px] truncate">{backend.label}</span>
-            <span className="text-[7.5px] text-on-surface-variant/50 mt-1 uppercase truncate">{backend.desc}</span>
+            <span className="font-bold text-[11px]">{backend.label}</span>
+            <span className="text-[10px] text-on-surface-variant/50 mt-1 uppercase">{backend.desc}</span>
           </button>
         ))}
       </div>
 
       {llmBackend === 'ONDEVICE' && (
         <div className="mt-3 space-y-1.5">
-          <div className="p-2.5 bg-[#00f2ff]/5 border border-[#00f2ff]/30 rounded text-[9px] text-[#00f2ff] uppercase leading-relaxed space-y-1">
+          <div className="p-2.5 bg-[#00f2ff]/5 border border-[#00f2ff]/30 rounded text-[10.5px] text-[#00f2ff] uppercase leading-relaxed space-y-1">
             <p className="font-bold">GEMINI NANO ON-DEVICE INFERENCE</p>
             <p>Runs 100% locally on your device via Android AICore. No API key needed. No data leaves your phone.</p>
             <p className="text-on-surface-variant/50">Requires a compatible device (Pixel 9+, Samsung S24+) with Android AICore installed.</p>
-            {genAIDeviceInfo && <p className="text-[8px] opacity-60">Device: {genAIDeviceInfo}</p>}
+            {genAIDeviceInfo && <p className="text-[10px] opacity-60">Device: {genAIDeviceInfo}</p>}
           </div>
         </div>
       )}
@@ -99,14 +99,14 @@ export default function LLMBackendSection({ expandedSections, toggleSection, llm
       {(llmBackend === 'GEMINI' || llmBackend === 'GROQ') && (
         <div className="mt-3 space-y-2">
           <div className="flex items-center justify-between">
-            <p className="text-[8px] text-on-surface-variant/50 uppercase font-mono-data">
+            <p className="text-[10px] text-on-surface-variant/50 uppercase font-mono-data">
               {llmBackend === 'GEMINI' ? `ACTIVE GEMINI MODEL (${geminiModel})` : `ACTIVE GROQ MODEL (${groqModel})`}
             </p>
             <button
               type="button"
               onClick={() => syncLiveModels(true)}
               disabled={syncing}
-              className="px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim font-mono-data text-[8px] font-bold active:scale-95"
+              className="px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim font-mono-data text-[10px] font-bold active:scale-95"
             >
               {syncing ? 'SYNCING...' : syncMsg || '🔄 AUTO-SYNCED'}
             </button>
@@ -125,8 +125,8 @@ export default function LLMBackendSection({ expandedSections, toggleSection, llm
                       : 'hover:bg-surface-variant/40 border-outline-variant/20 text-on-surface-variant/70'
                   }`}
                 >
-                  <span className="font-mono-data text-[9px] font-bold truncate">{mId}</span>
-                  <span className="text-[7px] text-on-surface-variant/40 uppercase shrink-0">
+                  <span className="font-mono-data text-[10.5px] font-bold truncate">{mId}</span>
+                  <span className="text-[10px] text-on-surface-variant/40 uppercase shrink-0">
                     {isSelected ? 'ACTIVE' : 'SELECT'}
                   </span>
                 </button>
@@ -134,7 +134,7 @@ export default function LLMBackendSection({ expandedSections, toggleSection, llm
             })}
           </div>
 
-          <p className="text-[7px] text-on-surface-variant/40 font-mono-data">
+          <p className="text-[10px] text-on-surface-variant/40 font-mono-data">
             100% Automatic: Discontinued models are automatically removed and replaced with the latest available model system-wide.
           </p>
         </div>

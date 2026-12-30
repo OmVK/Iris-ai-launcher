@@ -56,11 +56,11 @@ export default function IrisVaultHub({ glassBg, onNavigate, onTriggerChronoLock,
         <div className="flex items-center gap-2.5">
           <span className="material-symbols-outlined text-yellow-400 text-lg">admin_panel_settings</span>
           <div>
-            <span className="text-[10px] text-yellow-300 font-bold uppercase tracking-wider">IRIS SECURITY REPOSITORY</span>
-            <p className="text-[8px] text-white/50">{lockedApps?.length || 0} Apps Isolated • Files and photos encrypted</p>
+            <span className="text-[11px] text-yellow-300 font-bold uppercase tracking-wider">IRIS SECURITY REPOSITORY</span>
+            <p className="text-[10px] text-white/50">{lockedApps?.length || 0} Apps Isolated • Files and photos encrypted</p>
           </div>
         </div>
-        <span className={`text-[8px] font-bold px-2 py-0.5 rounded border ${isVaultUnlocked ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-red-500/20 text-red-300 border-red-500/40'}`}>
+        <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${isVaultUnlocked ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-red-500/20 text-red-300 border-red-500/40'}`}>
           {isVaultUnlocked ? 'AUTHENTICATED' : 'LOCKED'}
         </span>
       </div>
@@ -91,14 +91,14 @@ export default function IrisVaultHub({ glassBg, onNavigate, onTriggerChronoLock,
                     <span className="material-symbols-outlined text-[11px] text-cyan-400/70">lock</span>
                   )}
                 </div>
-                <p className="text-[9px] text-white/50 mt-0.5 leading-relaxed truncate">
+                <p className="text-[10.5px] text-white/50 mt-0.5 leading-relaxed">
                   {tile.desc}
                 </p>
               </div>
             </div>
 
             <span
-              className="text-[8px] font-bold px-2.5 py-1 rounded border tracking-wider flex-shrink-0"
+              className="text-[10px] font-bold px-2.5 py-1 rounded border tracking-wider flex-shrink-0"
               style={{ color: tile.color, borderColor: `${tile.color}40`, backgroundColor: `${tile.color}10` }}
             >
               {tile.badge}

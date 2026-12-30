@@ -125,7 +125,7 @@ export default function DiagnosticsTerminal({ onClose }) {
 
   return (
     <div className="pb-3 shrink-0 animate-in slide-in-from-top duration-300">
-      <div className="glass-surface border border-[#00f2ff]/40 rounded-xl p-4 font-mono-data text-[10px] space-y-3 shadow-[0_0_20px_rgba(0,242,255,0.15)] bg-[#020617]/95 relative overflow-hidden">
+      <div className="glass-surface border border-[#00f2ff]/40 rounded-xl p-4 font-mono-data text-[11px] space-y-3 shadow-[0_0_20px_rgba(0,242,255,0.15)] bg-[#020617]/95 relative overflow-hidden">
         <div className="scan-line opacity-15" />
         <div className="flex justify-between items-center pb-1.5 border-b border-white/5">
           <span className="text-[#00f2ff] font-bold tracking-widest uppercase flex items-center gap-1.5">
@@ -135,13 +135,13 @@ export default function DiagnosticsTerminal({ onClose }) {
             <span className="material-symbols-outlined text-xs">close</span>
           </button>
         </div>
-        <div className="grid grid-cols-3 gap-2.5 text-center text-[9px] py-1 border-b border-white/5">
+        <div className="grid grid-cols-3 gap-2.5 text-center text-[10.5px] py-1 border-b border-white/5">
           <div className="bg-black/30 p-2 rounded border border-white/5"><span className="text-on-surface-variant/40 block">SPEED</span><strong className="text-white text-xs block mt-0.5">{diagMetrics.speed} t/s</strong></div>
           <div className="bg-black/30 p-2 rounded border border-white/5"><span className="text-on-surface-variant/40 block">FIRST REPLY</span><strong className="text-white text-xs block mt-0.5">{diagMetrics.ttft} ms</strong></div>
           <div className="bg-black/30 p-2 rounded border border-white/5"><span className="text-on-surface-variant/40 block">STATUS</span><strong className={`text-xs block mt-0.5 ${diagMetrics.status.includes('COMPROMISED') ? 'text-error' : 'text-[#00f2ff]'}`}>{diagMetrics.status.split(' / ')[0]}</strong></div>
         </div>
         {backendHealth && (
-          <div className="grid grid-cols-5 gap-1.5 text-center text-[8px] py-1 border-b border-white/5">
+          <div className="grid grid-cols-5 gap-1.5 text-center text-[10px] py-1 border-b border-white/5">
             {Object.entries(backendHealth).map(([backend, info]) => (
               <div key={backend} className={`p-1.5 rounded border ${info.available ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-red-500/30 bg-red-500/5'}`}>
                 <div className={`w-2 h-2 rounded-full mx-auto mb-1 ${info.available ? 'bg-emerald-400' : 'bg-red-400'}`} />
@@ -151,7 +151,7 @@ export default function DiagnosticsTerminal({ onClose }) {
             ))}
           </div>
         )}
-        <div className="bg-black/50 border border-white/5 rounded p-2.5 h-32 overflow-y-auto scroll-container font-mono text-[8px] text-[#dfe2ef]/80 space-y-1 whitespace-pre-wrap">
+        <div className="bg-black/50 border border-white/5 rounded p-2.5 h-32 overflow-y-auto scroll-container font-mono text-[10px] text-[#dfe2ef]/80 space-y-1 whitespace-pre-wrap">
           {diagLogs.length === 0 && !diagRunning && (
             <div className="text-white/30">Run a health check, or type an Android shell command below.</div>
           )}
@@ -167,7 +167,7 @@ export default function DiagnosticsTerminal({ onClose }) {
               type="button"
               onClick={() => runShellCmd(q.cmd)}
               disabled={shellRunning}
-              className="px-2 py-0.5 rounded bg-white/5 hover:bg-[#00f2ff]/15 border border-white/10 hover:border-[#00f2ff]/40 text-[7.5px] text-white/75 hover:text-[#00f2ff] font-bold transition-colors"
+              className="px-2 py-0.5 rounded bg-white/5 hover:bg-[#00f2ff]/15 border border-white/10 hover:border-[#00f2ff]/40 text-[10px] text-white/75 hover:text-[#00f2ff] font-bold transition-colors"
             >
               {q.label}
             </button>
@@ -177,26 +177,26 @@ export default function DiagnosticsTerminal({ onClose }) {
           onSubmit={(e) => { e.preventDefault(); runShellCmd() }}
           className="flex items-center gap-1.5"
         >
-          <span className="text-[#00f2ff] font-bold text-[10px]">$</span>
+          <span className="text-[#00f2ff] font-bold text-[11px]">$</span>
           <input
             type="text"
             value={shellInput}
             onChange={(e) => setShellInput(e.target.value)}
             placeholder="sh -c (e.g. dumpsys battery, ps -A, df -h, ping -c 2 1.1.1.1)..."
-            className="flex-1 bg-black/60 border border-white/15 rounded px-2.5 py-1 text-[9px] text-white outline-none focus:border-[#00f2ff]"
+            className="flex-1 bg-black/60 border border-white/15 rounded px-2.5 py-1 text-[10.5px] text-white outline-none focus:border-[#00f2ff]"
           />
           <button
             type="submit"
             disabled={shellRunning || !shellInput.trim()}
-            className="px-2.5 py-1 rounded bg-[#00f2ff]/20 border border-[#00f2ff]/40 text-[#00f2ff] font-bold text-[8.5px] uppercase disabled:opacity-40"
+            className="px-2.5 py-1 rounded bg-[#00f2ff]/20 border border-[#00f2ff]/40 text-[#00f2ff] font-bold text-[10px] uppercase disabled:opacity-40"
           >
             EXEC
           </button>
         </form>
         <div className="flex gap-2">
           <button onClick={runSelfDiagnostics} disabled={diagRunning} className="flex-grow py-1.5 bg-[#00f2ff]/10 border border-[#00f2ff]/30 text-[#00f2ff] font-bold rounded hover:bg-[#00f2ff]/20 active:scale-[0.98] transition-all">RUN HEALTH CHECK</button>
-          <button onClick={() => setDiagLogs([])} className="px-2.5 py-1.5 bg-white/5 border border-white/10 text-white/60 hover:text-white rounded text-[9px] font-bold">CLEAR</button>
-          <button onClick={onClose} className="px-3.5 py-1.5 bg-[#00f2ff]/5 border border-[#00f2ff]/15 text-[#00f2ff]/60 hover:text-[#00f2ff] rounded text-[9px] font-bold">CLOSE</button>
+          <button onClick={() => setDiagLogs([])} className="px-2.5 py-1.5 bg-white/5 border border-white/10 text-white/60 hover:text-white rounded text-[10.5px] font-bold">CLEAR</button>
+          <button onClick={onClose} className="px-3.5 py-1.5 bg-[#00f2ff]/5 border border-[#00f2ff]/15 text-[#00f2ff]/60 hover:text-[#00f2ff] rounded text-[10.5px] font-bold">CLOSE</button>
         </div>
       </div>
     </div>

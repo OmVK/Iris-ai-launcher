@@ -43,10 +43,10 @@ const TasksWidget = memo(function TasksWidget({
       <div className="flex flex-col gap-2 flex-1">
         <div className="flex justify-between items-center border-b border-white/10 pb-2">
           <div>
-            <h3 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold">
+            <h3 className="font-label-caps text-[11px] text-primary-fixed-dim tracking-widest uppercase font-bold">
               TASKS
             </h3>
-            <p className="text-[8px] font-mono-data text-on-surface-variant/70 uppercase">
+            <p className="text-[10px] font-mono-data text-on-surface-variant/70 uppercase">
               TO DO: {tasks.filter((t) => !t.done).length}
             </p>
           </div>
@@ -57,7 +57,7 @@ const TasksWidget = memo(function TasksWidget({
                 HapticFeedback.light()
                 onClearAll()
               }}
-              className="text-[8px] font-bold text-error border border-error/25 bg-error/10 hover:bg-error/20 px-2 py-0.5 rounded-lg transition-colors"
+              className="text-[10px] font-bold text-error border border-error/25 bg-error/10 hover:bg-error/20 px-2 py-0.5 rounded-lg transition-colors"
             >
               CLEAR ALL
             </button>
@@ -80,13 +80,13 @@ const TasksWidget = memo(function TasksWidget({
             >
               <div className="min-w-0 flex-1 pr-2">
                 <p
-                  className={`font-mono-data text-[10px] font-bold uppercase truncate ${
+                  className={`font-mono-data text-[11px] font-bold uppercase truncate ${
                     task.done ? 'text-on-surface-variant' : 'text-white'
                   }`}
                 >
                   {task.text}
                 </p>
-                <p className="text-[8px] text-primary-fixed-dim/70 font-mono-data mt-0.5 truncate">
+                <p className="text-[10px] text-primary-fixed-dim/70 font-mono-data mt-0.5 truncate">
                   {!task.time || task.time === 'ALL_DAY // DIRECTIVE' ? 'ALL-DAY' : task.time}
                 </p>
               </div>
@@ -114,7 +114,7 @@ const TasksWidget = memo(function TasksWidget({
           ))}
 
           {tasks.length === 0 && (
-            <div className="py-5 text-center text-on-surface-variant/40 font-mono-data text-[8.5px] uppercase border border-dashed border-white/10 rounded-xl bg-black/25">
+            <div className="py-5 text-center text-on-surface-variant/40 font-mono-data text-[10px] uppercase border border-dashed border-white/10 rounded-xl bg-black/25">
               NOTHING TO DO
             </div>
           )}
@@ -126,7 +126,7 @@ const TasksWidget = memo(function TasksWidget({
             value={newTaskText}
             onChange={(e) => onSetNewTaskText(e.target.value)}
             placeholder="ADD A TASK..."
-            className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-[9.5px] font-mono-data text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim placeholder:text-on-surface-variant/40"
+            className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-[10.5px] font-mono-data text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim placeholder:text-on-surface-variant/40"
           />
 
           <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
@@ -135,7 +135,7 @@ const TasksWidget = memo(function TasksWidget({
                 key={p}
                 type="button"
                 onClick={() => applyQuickTime(p)}
-                className={`px-1.5 py-0.5 text-[7.5px] font-mono rounded border transition-colors whitespace-nowrap ${
+                className={`px-1.5 py-0.5 text-[10px] font-mono rounded border transition-colors whitespace-nowrap ${
                   selectedQuickTime === p
                     ? 'border-primary-fixed-dim/50 bg-primary-fixed-dim/20 text-primary-fixed-dim font-bold'
                     : 'border-white/10 bg-white/5 text-white/50 hover:text-white'
@@ -148,7 +148,7 @@ const TasksWidget = memo(function TasksWidget({
 
           <button
             type="submit"
-            className="w-full py-1.5 bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[9px] font-bold rounded-lg hover:bg-primary-fixed-dim/30 transition-colors active:scale-[0.98] uppercase tracking-wider"
+            className="w-full py-1.5 bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[10.5px] font-bold rounded-lg hover:bg-primary-fixed-dim/30 transition-colors active:scale-[0.98] uppercase tracking-wider"
           >
             ADD TASK
           </button>

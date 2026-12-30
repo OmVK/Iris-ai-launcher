@@ -22,7 +22,7 @@ export const ClockWidget = memo(function ClockWidget({ size = 'medium' }) {
       {!use24HourClock && (
         <span className="text-xs text-white/40 font-mono-data mt-1">{ampm}</span>
       )}
-      <span className="text-[9px] text-white/30 font-mono-data mt-2 uppercase">
+      <span className="text-[10.5px] text-white/30 font-mono-data mt-2 uppercase">
         {time.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
       </span>
     </div>
@@ -72,9 +72,9 @@ export const BatteryWidget = memo(function BatteryWidget({ level = 100 }) {
     <div className="p-3 flex flex-col items-center gap-1">
       <div className="relative w-10 h-5 border border-white/20 rounded-sm">
         <div className={`absolute inset-0.5 rounded-sm transition-all ${getColor()}`} style={{ width: `${level}%`, backgroundColor: 'currentColor', opacity: 0.3 }} />
-        <span className="absolute inset-0 flex items-center justify-center text-[9px] font-mono-data text-white/80">{level}%</span>
+        <span className="absolute inset-0 flex items-center justify-center text-[10.5px] font-mono-data text-white/80">{level}%</span>
       </div>
-      <span className="text-[8px] text-white/40 font-mono-data">BATTERY</span>
+      <span className="text-[10px] text-white/40 font-mono-data">BATTERY</span>
     </div>
   )
 })
@@ -87,20 +87,20 @@ export const CalendarWidget = memo(function CalendarWidget() {
   return (
     <div className="p-3">
       <div className="text-center mb-2">
-        <span className="text-[10px] text-white/60 font-mono-data uppercase">
+        <span className="text-[11px] text-white/60 font-mono-data uppercase">
           {today.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
         </span>
       </div>
       <div className="grid grid-cols-7 gap-0.5 text-center">
         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
-          <span key={i} className="text-[7px] text-white/30 font-mono-data">{d}</span>
+          <span key={i} className="text-[10px] text-white/30 font-mono-data">{d}</span>
         ))}
         {[...Array(firstDay)].map((_, i) => <span key={`empty-${i}`} />)}
         {[...Array(daysInMonth)].map((_, i) => {
           const day = i + 1
           const isToday = day === today.getDate()
           return (
-            <span key={day} className={`text-[8px] font-mono-data py-0.5 rounded ${isToday ? 'bg-primary-fixed-dim/20 text-primary-fixed-dim font-bold' : 'text-white/50'}`}>
+            <span key={day} className={`text-[10px] font-mono-data py-0.5 rounded ${isToday ? 'bg-primary-fixed-dim/20 text-primary-fixed-dim font-bold' : 'text-white/50'}`}>
               {day}
             </span>
           )
@@ -151,16 +151,16 @@ export const NotesWidget = memo(function NotesWidget({ notes: externalNotes, onA
     <div className="p-3">
       <div className="space-y-1.5 mb-2 max-h-24 overflow-y-auto scroll-container">
         {activeNotes.length === 0 && (
-          <p className="text-[8px] text-white/30 font-mono-data text-center py-2">No notes yet</p>
+          <p className="text-[10px] text-white/30 font-mono-data text-center py-2">No notes yet</p>
         )}
         {activeNotes.map((note, i) => (
           <div key={i} className="flex items-center justify-between gap-2 bg-black/35 px-2 py-1 rounded border border-white/5">
-            <p className="text-[9px] text-white/80 font-mono-data truncate">{note}</p>
+            <p className="text-[10.5px] text-white/80 font-mono-data truncate">{note}</p>
             {!onAdd && (
               <button
                 type="button"
                 onClick={() => handleDelete(i)}
-                className="text-white/30 hover:text-error text-[10px] leading-none shrink-0"
+                className="text-white/30 hover:text-error text-[11px] leading-none shrink-0"
               >
                 ×
               </button>
@@ -174,12 +174,12 @@ export const NotesWidget = memo(function NotesWidget({ notes: externalNotes, onA
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
           placeholder="Quick note..."
-          className="flex-1 bg-black/50 border border-white/10 rounded px-2 py-1 text-[9px] text-white/80 font-mono-data placeholder:text-white/25 focus:outline-none focus:border-primary-fixed-dim/40"
+          className="flex-1 bg-black/50 border border-white/10 rounded px-2 py-1 text-[10.5px] text-white/80 font-mono-data placeholder:text-white/25 focus:outline-none focus:border-primary-fixed-dim/40"
         />
         <button
           type="button"
           onClick={handleAdd}
-          className="px-2.5 py-1 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/30 text-primary-fixed-dim text-[9px] font-mono-data font-bold active:scale-95"
+          className="px-2.5 py-1 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/30 text-primary-fixed-dim text-[10.5px] font-mono-data font-bold active:scale-95"
         >
           ADD
         </button>

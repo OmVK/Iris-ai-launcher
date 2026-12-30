@@ -101,13 +101,13 @@ function FormattedBlocks({ text }) {
           return (
             <div key={i} className="my-1.5 rounded-xl overflow-hidden border border-white/15 bg-[#020617]/95 shadow-inner">
               <div className="flex items-center justify-between px-3 py-1.5 bg-white/5 border-b border-white/10">
-                <span className="text-[9px] font-mono font-bold tracking-widest text-[var(--primary-color)] uppercase">
+                <span className="text-[10.5px] font-mono font-bold tracking-widest text-[var(--primary-color)] uppercase">
                   {b.lang}
                 </span>
                 <button
                   type="button"
                   onClick={(e) => handleCopyCode(e, b.code, i)}
-                  className="flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[9.5px] font-mono text-white/80 transition-colors"
+                  className="flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[10.5px] font-mono text-white/80 transition-colors"
                 >
                   <span className="material-symbols-outlined text-[12px]">
                     {copiedBlockIdx === i ? 'check' : 'content_copy'}
@@ -198,14 +198,14 @@ export default function ChatMessage({
             )}
 
             {msg.hadImageAttachment && !msg.imagePreview && (
-              <div className="mb-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 text-[10px] font-mono text-white/70">
+              <div className="mb-2 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 text-[11px] font-mono text-white/70">
                 <span className="material-symbols-outlined text-xs">image</span>
                 <span>Image analyzed</span>
               </div>
             )}
 
             {msg.fileName && (
-              <div className="mb-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-[10.5px] font-mono text-[var(--primary-color)]">
+              <div className="mb-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-[11px] font-mono text-[var(--primary-color)]">
                 <span className="material-symbols-outlined text-xs">description</span>
                 <span className="truncate max-w-[180px]">{msg.fileName}</span>
               </div>
@@ -238,7 +238,7 @@ export default function ChatMessage({
             {/* Web Search Citation Pills */}
             {isIris && Array.isArray(msg.sources) && msg.sources.length > 0 && (
               <div className="mt-2.5 pt-2 border-t border-white/10 flex flex-col gap-1">
-                <span className="text-[9px] font-mono uppercase tracking-wider text-white/45 flex items-center gap-1">
+                <span className="text-[10.5px] font-mono uppercase tracking-wider text-white/45 flex items-center gap-1">
                   <span className="material-symbols-outlined text-[11px]">travel_explore</span>
                   <span>Live Web Sources</span>
                 </span>
@@ -250,7 +250,7 @@ export default function ChatMessage({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={e => e.stopPropagation()}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-[10px] font-mono text-[var(--primary-color)] max-w-[200px] truncate transition-colors"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-[11px] font-mono text-[var(--primary-color)] max-w-[200px] truncate transition-colors"
                       title={src.snippet || src.title}
                     >
                       <span className="material-symbols-outlined text-[11px]">open_in_new</span>
@@ -267,7 +267,7 @@ export default function ChatMessage({
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-mono text-white/70 hover:text-[var(--primary-color)] transition-colors"
+                    className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-mono text-white/70 hover:text-[var(--primary-color)] transition-colors"
                     title="Copy response"
                   >
                     <span className="material-symbols-outlined text-[13px]">{copied ? 'check' : 'content_copy'}</span>
@@ -278,7 +278,7 @@ export default function ChatMessage({
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); onSpeak(msg.text) }}
-                      className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-mono text-white/70 hover:text-[var(--primary-color)] transition-colors"
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-mono text-white/70 hover:text-[var(--primary-color)] transition-colors"
                       title="Read aloud"
                     >
                       <span className="material-symbols-outlined text-[13px]">volume_up</span>
@@ -290,7 +290,7 @@ export default function ChatMessage({
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); onRegenerate(index) }}
-                      className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-mono text-white/70 hover:text-[var(--primary-color)] transition-colors"
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-mono text-white/70 hover:text-[var(--primary-color)] transition-colors"
                       title="Regenerate response"
                     >
                       <span className="material-symbols-outlined text-[13px]">refresh</span>
@@ -302,7 +302,7 @@ export default function ChatMessage({
                     <button
                       type="button"
                       onClick={(e) => handleSave(e, 'NOTE')}
-                      className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-mono text-white/70 hover:text-amber-300 transition-colors"
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-mono text-white/70 hover:text-amber-300 transition-colors"
                       title="Save to IRIS Notes"
                     >
                       <span className="material-symbols-outlined text-[13px]">{savedType === 'NOTE' ? 'check' : 'note_add'}</span>
@@ -314,7 +314,7 @@ export default function ChatMessage({
                     <button
                       type="button"
                       onClick={(e) => handleSave(e, 'TASK')}
-                      className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10px] font-mono text-white/70 hover:text-emerald-300 transition-colors"
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-mono text-white/70 hover:text-emerald-300 transition-colors"
                       title="Save to Day Tasks"
                     >
                       <span className="material-symbols-outlined text-[13px]">{savedType === 'TASK' ? 'check' : 'add_task'}</span>
@@ -329,7 +329,7 @@ export default function ChatMessage({
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); onQuickFollowUp('Make your previous response shorter and more concise in 3 bullet points.') }}
-                        className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[9.5px] font-mono text-white/50 hover:text-white transition-colors"
+                        className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10.5px] font-mono text-white/50 hover:text-white transition-colors"
                         title="Summarize shorter"
                       >
                         ✂️ SHORTER
@@ -337,7 +337,7 @@ export default function ChatMessage({
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); onQuickFollowUp('Explain your previous response in deeper detail with concrete examples.') }}
-                        className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[9.5px] font-mono text-white/50 hover:text-white transition-colors"
+                        className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[10.5px] font-mono text-white/50 hover:text-white transition-colors"
                         title="Expand with more detail"
                       >
                         ➕ DEEPER
@@ -358,7 +358,7 @@ export default function ChatMessage({
           </div>
         </div>
 
-        <div className={`text-[9px] uppercase tracking-wider text-white/30 font-mono px-9 flex items-center gap-2.5 ${isIris ? 'justify-start' : 'justify-end'}`}>
+        <div className={`text-[10.5px] uppercase tracking-wider text-white/30 font-mono px-9 flex items-center gap-2.5 ${isIris ? 'justify-start' : 'justify-end'}`}>
           <span>{msg.time} {msg.loading ? '• STREAMING...' : ''}</span>
           {!isIris && (
             <>

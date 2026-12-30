@@ -15,7 +15,7 @@ export default function PinKeypad({ onKeyPress, onBackspace, onClear }) {
       <button
         type="button"
         onClick={onClear}
-        className="h-10 rounded-lg border border-outline-variant/30 bg-surface-container/10 font-label-caps text-[9px] text-on-surface-variant/60 hover:text-white flex items-center justify-center hover:bg-white/5 active:scale-90 transition-all select-none"
+        className="h-10 rounded-lg border border-outline-variant/30 bg-surface-container/10 font-label-caps text-[10.5px] text-on-surface-variant/60 hover:text-white flex items-center justify-center hover:bg-white/5 active:scale-90 transition-all select-none"
       >
         CLR
       </button>

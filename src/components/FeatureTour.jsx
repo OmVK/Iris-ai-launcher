@@ -121,12 +121,12 @@ export default function FeatureTour({ onClose }) {
       onTouchEnd={handleTouchEnd}
     >
       {/* Skip */}
-      <button onClick={onClose} className="absolute top-5 right-5 font-mono-data text-[10px] text-on-surface-variant/40 hover:text-on-surface-variant tracking-wider uppercase transition-colors z-10">
+      <button onClick={onClose} className="absolute top-5 right-5 font-mono-data text-[11px] text-on-surface-variant/40 hover:text-on-surface-variant tracking-wider uppercase transition-colors z-10">
         Skip
       </button>
 
       {/* Step counter */}
-      <div className="absolute top-5 left-5 font-mono-data text-[10px] text-on-surface-variant/30 tracking-wider">
+      <div className="absolute top-5 left-5 font-mono-data text-[11px] text-on-surface-variant/30 tracking-wider">
         {step + 1} / {STEPS.length}
       </div>
 
@@ -155,7 +155,7 @@ export default function FeatureTour({ onClose }) {
         <h1 className="font-mono-data text-lg tracking-[0.3em] uppercase mb-1" style={{ color: current.color }}>
           {current.title}
         </h1>
-        <p className="font-mono-data text-[10px] text-on-surface-variant/40 tracking-[0.2em] uppercase mb-4">
+        <p className="font-mono-data text-[11px] text-on-surface-variant/40 tracking-[0.2em] uppercase mb-4">
           {current.subtitle}
         </p>
         <p className="font-mono-data text-xs text-on-surface-variant/60 leading-relaxed">
@@ -166,13 +166,13 @@ export default function FeatureTour({ onClose }) {
       {/* Nav buttons */}
       <div className="flex gap-4 mt-10">
         {step > 0 && (
-          <button onClick={prev} className="px-6 py-2.5 rounded-lg border border-outline-variant/20 font-mono-data text-[10px] text-on-surface-variant/50 tracking-wider uppercase hover:bg-white/5 transition-all">
+          <button onClick={prev} className="px-6 py-2.5 rounded-lg border border-outline-variant/20 font-mono-data text-[11px] text-on-surface-variant/50 tracking-wider uppercase hover:bg-white/5 transition-all">
             Back
           </button>
         )}
         <button
           onClick={next}
-          className="px-8 py-2.5 rounded-lg border font-mono-data text-[10px] tracking-wider uppercase transition-all active:scale-95"
+          className="px-8 py-2.5 rounded-lg border font-mono-data text-[11px] tracking-wider uppercase transition-all active:scale-95"
           style={{ borderColor: `${current.color}50`, backgroundColor: `${current.color}15`, color: current.color }}
         >
           {step === STEPS.length - 1 ? 'Get Started' : 'Next'}
@@ -180,7 +180,7 @@ export default function FeatureTour({ onClose }) {
       </div>
 
       {/* Keyboard hint */}
-      <div className="absolute bottom-5 font-mono-data text-[8px] text-on-surface-variant/20 tracking-wider">
+      <div className="absolute bottom-5 font-mono-data text-[10px] text-on-surface-variant/20 tracking-wider">
         ← → ARROW KEYS &nbsp;·&nbsp; SPACE TO ADVANCE &nbsp;·&nbsp; ESC TO SKIP
       </div>
     </div>

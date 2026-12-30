@@ -14,21 +14,21 @@ function DrawerList({ filteredApps, drawerIconSize, drawerTextSize, globalIconTh
             style={index >= 25 ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 66px' } : undefined}
             className="drawer-app-item app-icon-item flex items-center justify-between p-3 rounded-lg border transition-colors cursor-pointer border-transparent hover:border-primary-fixed-dim/20 hover:bg-primary-fixed-dim/5"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <DrawerIcon app={app} size={iconSize} iconTheme={globalIconTheme} iconShape={iconShape} lazy={index >= 25} />
-              <div className="flex flex-col">
+              <div className="flex flex-col min-w-0">
                 <span
                   className="font-bold text-white"
                   style={{ fontSize: `${12 * (drawerTextSize / 100)}px` }}
                 >
                   {app.label}
                 </span>
-                <span className="text-[7.5px] text-on-surface-variant/40 mt-0.5">{app.packageId}</span>
+                <span className="text-[10px] text-on-surface-variant/40 mt-0.5 truncate">{app.packageId}</span>
               </div>
             </div>
-            <div className="flex items-center gap-4 text-[8px] text-on-surface-variant/65">
+            <div className="flex items-center gap-2 shrink-0 whitespace-nowrap text-[10px] text-on-surface-variant/65">
               <span>{app.storageSize}</span>
-              <span className="bg-primary-fixed-dim/10 border border-primary-fixed-dim/20 text-primary-fixed-dim px-2 py-0.5 rounded text-[7px] font-bold tracking-wider">{app.cat}</span>
+              <span className="bg-primary-fixed-dim/10 border border-primary-fixed-dim/20 text-primary-fixed-dim px-2 py-0.5 rounded text-[10px] font-bold tracking-wider">{app.cat}</span>
             </div>
           </div>
         )

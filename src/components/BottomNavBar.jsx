@@ -551,7 +551,7 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
                   >
                     {tab.icon}
                   </span>
-                  <span className={`font-label-caps text-[10px] mt-1 tracking-wider transition-colors ${isActive ? 'text-primary-fixed-dim font-bold' : 'text-on-surface-variant/65'}`}>
+                  <span style={{ fontSize: 'min(calc(11px * var(--text-scale, 1)), 3vw)' }} className={`font-label-caps mt-1 tracking-wider transition-colors ${isActive ? 'text-primary-fixed-dim font-bold' : 'text-on-surface-variant/65'}`}>
                     {showAppLabels ? tab.label : <div className="h-1.5 w-1.5 rounded-full bg-current opacity-30 mt-1" />}
                   </span>
                 </button>

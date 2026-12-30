@@ -61,14 +61,14 @@ export default function UnreadChatDigest({ history = [] }) {
   return (
     <div className="pt-2 border-t border-white/10 space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[9px] font-mono-data uppercase tracking-wider text-[#00f2ff]/80">
+        <span className="text-[10.5px] font-mono-data uppercase tracking-wider text-[#00f2ff]/80">
           {grouped.totalMessages} Unread Chat Messages ({grouped.senders.length} senders)
         </span>
         <button
           type="button"
           onClick={handleGenerateDigest}
           disabled={loading}
-          className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9.5px] font-mono-data font-bold bg-[#00f2ff]/15 border border-[#00f2ff]/40 text-[#00f2ff] hover:bg-[#00f2ff]/25 transition-all disabled:opacity-50"
+          className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-mono-data font-bold bg-[#00f2ff]/15 border border-[#00f2ff]/40 text-[#00f2ff] hover:bg-[#00f2ff]/25 transition-all disabled:opacity-50"
         >
           <span className="material-symbols-outlined text-xs">auto_awesome</span>
           <span>{loading ? 'Summarizing...' : (digest ? 'Refresh Digest' : 'AI Catch-Up Digest')}</span>
@@ -76,7 +76,7 @@ export default function UnreadChatDigest({ history = [] }) {
       </div>
 
       {error && (
-        <p className="text-[10px] font-mono-data text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-2.5 py-1.5">
+        <p className="text-[11px] font-mono-data text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-2.5 py-1.5">
           {error}
         </p>
       )}
@@ -96,7 +96,7 @@ export default function UnreadChatDigest({ history = [] }) {
                   setActiveSenderKey(prev => (prev === s.senderKey ? '' : s.senderKey))
                   setReplyDraft('')
                 }}
-                className={`px-2 py-1 rounded-lg text-[9.5px] font-mono-data border transition-all ${
+                className={`px-2 py-1 rounded-lg text-[10.5px] font-mono-data border transition-all ${
                   activeSenderKey === s.senderKey
                     ? 'bg-[#00f2ff]/25 border-[#00f2ff] text-[#00f2ff]'
                     : 'bg-white/5 border-white/10 text-white/75 hover:text-white'
@@ -123,7 +123,7 @@ export default function UnreadChatDigest({ history = [] }) {
             type="button"
             onClick={() => handleSendQuickReply(activeSender)}
             disabled={!replyDraft.trim()}
-            className="px-3 py-1.5 rounded-xl bg-[#00f2ff] text-black text-[10px] font-mono-data font-bold disabled:opacity-40"
+            className="px-3 py-1.5 rounded-xl bg-[#00f2ff] text-black text-[11px] font-mono-data font-bold disabled:opacity-40"
           >
             SEND
           </button>
@@ -131,7 +131,7 @@ export default function UnreadChatDigest({ history = [] }) {
       )}
 
       {replyStatus && (
-        <p className="text-[9.5px] font-mono-data text-emerald-400">{replyStatus}</p>
+        <p className="text-[10.5px] font-mono-data text-emerald-400">{replyStatus}</p>
       )}
     </div>
   )

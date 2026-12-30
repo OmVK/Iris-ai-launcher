@@ -17,7 +17,7 @@ export default function PinnedContacts({ contacts = [], onCall, onMessage: _onMe
     <div className="pinned-contacts-container w-full">
       <div className="flex items-center gap-1 px-2 mb-1">
         <span className="material-symbols-outlined text-[10px] text-white/20">contacts</span>
-        <span className="text-[8px] text-white/20 font-mono-data tracking-wider">PINNED</span>
+        <span className="text-[10px] text-white/20 font-mono-data tracking-wider">PINNED</span>
       </div>
       <div className="flex gap-3 overflow-x-auto no-scrollbar px-2 py-1">
         {contacts.map((contact, index) => (
@@ -40,14 +40,14 @@ export default function PinnedContacts({ contacts = [], onCall, onMessage: _onMe
               </div>
               {contact.unread > 0 && (
                 <div className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[var(--primary-color)] flex items-center justify-center">
-                  <span className="text-[7px] text-black font-bold">{contact.unread > 9 ? '9+' : contact.unread}</span>
+                  <span className="text-[10px] text-black font-bold">{contact.unread > 9 ? '9+' : contact.unread}</span>
                 </div>
               )}
               {contact.lastCallTime && (
                 <div className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-green-400/60" />
               )}
             </div>
-            <span className="text-[8px] text-white/40 font-mono-data truncate max-w-[52px] text-center group-hover:text-white/60 transition-colors">
+            <span className="text-[10px] text-white/40 font-mono-data truncate max-w-[52px] text-center group-hover:text-white/60 transition-colors">
               {contact.name?.split(' ')[0] || 'Unknown'}
             </span>
           </button>

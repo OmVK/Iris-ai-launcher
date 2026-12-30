@@ -79,7 +79,7 @@ export default function HomeScreenWidgetHost({ widgets = [], onAddWidget, onRemo
               <span className="material-symbols-outlined text-white/40 text-sm">
                 {WIDGET_TYPES[widget.type]?.icon || 'widgets'}
               </span>
-              <span className="text-[9px] text-white/30 font-mono-data uppercase">
+              <span className="text-[10.5px] text-white/30 font-mono-data uppercase">
                 {WIDGET_TYPES[widget.type]?.label || widget.type}
               </span>
             </div>
@@ -112,7 +112,7 @@ export default function HomeScreenWidgetHost({ widgets = [], onAddWidget, onRemo
           className="w-full py-8 rounded-xl border border-dashed border-white/10 flex flex-col items-center justify-center gap-2 hover:border-white/20 hover:bg-white/5 transition-all"
         >
           <span className="material-symbols-outlined text-white/20 text-2xl">widgets</span>
-          <span className="text-[10px] text-white/20 font-mono-data">ADD WIDGET</span>
+          <span className="text-[11px] text-white/20 font-mono-data">ADD WIDGET</span>
         </button>
       )}
 
@@ -136,7 +136,7 @@ function WidgetRenderer({ type, data }) {
     default:
       return (
         <div className="flex items-center justify-center h-16">
-          <span className="text-[9px] text-white/20 font-mono-data">WIDGET CONTENT</span>
+          <span className="text-[10.5px] text-white/20 font-mono-data">WIDGET CONTENT</span>
         </div>
       )
   }
@@ -189,7 +189,7 @@ function WeatherMiniWidget({ data }) {
       <span className="material-symbols-outlined text-white/60 text-lg">cloud</span>
       <div>
         <span className="text-xs text-white/60 font-mono-data">{data?.temp || '--'}°</span>
-        <span className="text-[9px] text-white/30 font-mono-data block">{data?.condition || 'N/A'}</span>
+        <span className="text-[10.5px] text-white/30 font-mono-data block">{data?.condition || 'N/A'}</span>
       </div>
     </div>
   )
@@ -202,7 +202,7 @@ function NotesWidget({ data }) {
       value={note}
       onChange={(e) => setNote(e.target.value)}
       placeholder="Quick note..."
-      className="w-full h-16 bg-transparent text-[10px] text-white/60 font-mono-data resize-none focus:outline-none placeholder:text-white/20"
+      className="w-full h-16 bg-transparent text-[11px] text-white/60 font-mono-data resize-none focus:outline-none placeholder:text-white/20"
     />
   )
 }
@@ -221,13 +221,13 @@ function WidgetPicker({ onSelect, onClose }) {
               className="flex flex-col items-center gap-2 p-3 rounded-xl bg-white/5 hover:bg-white/10 transition-all"
             >
               <span className="material-symbols-outlined text-white/50 text-lg">{config.icon}</span>
-              <span className="text-[9px] text-white/50 font-mono-data">{config.label}</span>
+              <span className="text-[10.5px] text-white/50 font-mono-data">{config.label}</span>
             </button>
           ))}
         </div>
         <button
           onClick={onClose}
-          className="w-full mt-4 py-2 rounded-xl bg-white/5 text-white/30 text-[10px] font-mono-data hover:bg-white/10 transition-all"
+          className="w-full mt-4 py-2 rounded-xl bg-white/5 text-white/30 text-[11px] font-mono-data hover:bg-white/10 transition-all"
         >
           CANCEL
         </button>

@@ -103,7 +103,7 @@ export default function HomeScreenFolder({ folder, installedApps = [], onOpen, o
             <div key={`empty-${i}`} className="aspect-square rounded-lg bg-white/[0.02] border border-white/5" />
           ))}
         </div>
-        <span className="text-[9px] font-bold text-white/80 font-mono-data truncate block text-center mt-1 w-full">
+        <span className="text-[10.5px] font-bold text-white/80 font-mono-data truncate block text-center mt-1 w-full">
           {folderName}
         </span>
       </div>
@@ -154,7 +154,7 @@ function FolderExpandedView({ folder, apps, folderName, setFolderName, isEditing
           <div className="flex items-center gap-2">
             <button
               onClick={() => onRemove?.(folder.id)}
-              className="text-[9px] text-red-400/50 font-mono-data hover:text-red-400"
+              className="text-[10.5px] text-red-400/50 font-mono-data hover:text-red-400"
             >
               DELETE
             </button>
@@ -182,7 +182,7 @@ function FolderExpandedView({ folder, apps, folderName, setFolderName, isEditing
                     <span className="material-symbols-outlined text-primary-fixed-dim text-lg">{app.icon || 'apps'}</span>
                   )}
                 </div>
-                <span className="text-[8px] text-white/60 font-mono-data truncate max-w-[60px] text-center">
+                <span className="text-[10px] text-white/60 font-mono-data truncate max-w-[60px] text-center">
                   {app.label}
                 </span>
               </button>

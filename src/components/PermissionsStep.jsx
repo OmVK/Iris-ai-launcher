@@ -20,7 +20,7 @@ export default function PermissionsStep({
           Permissions
         </h2>
         <div className="flex items-center justify-center gap-2 mt-1">
-          <span className="text-[9px] text-on-surface-variant/70 uppercase">
+          <span className="text-[10.5px] text-on-surface-variant/70 uppercase">
             ALLOWED: {grantedCount} / {totalCount}
           </span>
           <div className="w-16 h-1 bg-white/10 rounded-full overflow-hidden">
@@ -60,7 +60,7 @@ export default function PermissionsStep({
                   <p className="text-[11px] font-bold uppercase truncate text-white/90">
                     {perm.label}
                   </p>
-                  <p className="text-[8px] text-on-surface-variant/60 uppercase truncate">
+                  <p className="text-[10px] text-on-surface-variant/60 uppercase truncate">
                     {perm.desc}
                   </p>
                 </div>
@@ -73,12 +73,12 @@ export default function PermissionsStep({
                     HapticFeedback.light()
                     requestPermission(perm.id)
                   }}
-                  className="px-3 py-1 bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[9px] rounded-lg active:scale-95 uppercase font-bold tracking-wider shrink-0 hover:bg-primary-fixed-dim/25 transition-all"
+                  className="px-3 py-1 bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[10.5px] rounded-lg active:scale-95 uppercase font-bold tracking-wider shrink-0 hover:bg-primary-fixed-dim/25 transition-all"
                 >
                   GRANT
                 </button>
               ) : (
-                <span className="text-[9px] text-success font-bold uppercase tracking-widest shrink-0 pr-1 flex items-center gap-1">
+                <span className="text-[10.5px] text-success font-bold uppercase tracking-widest shrink-0 pr-1 flex items-center gap-1">
                   ALLOWED
                 </span>
               )}
@@ -95,7 +95,7 @@ export default function PermissionsStep({
               HapticFeedback.light()
               onGrantAll()
             }}
-            className="w-full py-2 bg-primary-fixed-dim/10 border border-primary-fixed-dim/30 text-primary-fixed-dim font-bold rounded-xl hover:bg-primary-fixed-dim/20 transition-all active:scale-95 uppercase tracking-widest text-[10px]"
+            className="w-full py-2 bg-primary-fixed-dim/10 border border-primary-fixed-dim/30 text-primary-fixed-dim font-bold rounded-xl hover:bg-primary-fixed-dim/20 transition-all active:scale-95 uppercase tracking-widest text-[11px]"
           >
             GRANT ALL HARDWARE BRIDGES
           </button>

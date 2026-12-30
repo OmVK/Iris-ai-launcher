@@ -56,13 +56,13 @@ export default function AppLockSection({ expandedSections, toggleSection }) {
             {!hasNotifAccess && (
               <button 
                 onClick={handleRequestAccess}
-                className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500 hover:text-black border border-amber-400/50 rounded font-mono text-[9px] uppercase tracking-wider transition-all"
+                className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500 hover:text-black border border-amber-400/50 rounded font-mono text-[10.5px] uppercase tracking-wider transition-all"
               >
                 Enable Access
               </button>
             )}
           </div>
-          <p className="text-[10px] text-white/60 font-mono leading-relaxed">
+          <p className="text-[11px] text-white/60 font-mono leading-relaxed">
             {hasNotifAccess
               ? 'All notifications, previews, and alerts from locked apps are automatically intercepted and wiped from the system notification panel.'
               : 'Android Notification Access permission is required so IRIS can automatically wipe notifications from locked apps in the background.'}
@@ -72,11 +72,11 @@ export default function AppLockSection({ expandedSections, toggleSection }) {
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs text-white/70 font-mono-data">ENROLLED APPS</p>
-            <p className="text-[10px] text-white/30 font-mono-data">{lockedAppList.length} app{lockedAppList.length !== 1 ? 's' : ''} locked</p>
+            <p className="text-[11px] text-white/30 font-mono-data">{lockedAppList.length} app{lockedAppList.length !== 1 ? 's' : ''} locked</p>
           </div>
           <button
             onClick={() => setShowEnrolled(!showEnrolled)}
-            className="text-[10px] text-white/40 font-mono-data hover:text-white/60"
+            className="text-[11px] text-white/40 font-mono-data hover:text-white/60"
           >
             {showEnrolled ? 'HIDE' : 'VIEW'}
           </button>
@@ -85,17 +85,17 @@ export default function AppLockSection({ expandedSections, toggleSection }) {
         {showEnrolled && (
           <div className="max-h-40 overflow-y-auto space-y-1 no-scrollbar">
             {lockedAppList.length === 0 ? (
-              <p className="text-[10px] text-white/20 font-mono-data text-center py-4">No apps enrolled in lock</p>
+              <p className="text-[11px] text-white/20 font-mono-data text-center py-4">No apps enrolled in lock</p>
             ) : (
               lockedAppList.map(app => (
                 <div key={app.packageId} className="flex items-center justify-between py-1.5 px-2 rounded-lg bg-white/5">
                   <div className="flex items-center gap-2">
                     <span className="material-symbols-rounded text-white/40 text-xs">lock</span>
-                    <span className="text-[10px] text-white/60 font-mono-data">{app.label}</span>
+                    <span className="text-[11px] text-white/60 font-mono-data">{app.label}</span>
                   </div>
                   <button
                     onClick={() => toggleAppLock(app.packageId)}
-                    className="text-[9px] text-red-400/60 font-mono-data hover:text-red-400"
+                    className="text-[10.5px] text-red-400/60 font-mono-data hover:text-red-400"
                   >
                     UNLOCK
                   </button>
@@ -108,13 +108,13 @@ export default function AppLockSection({ expandedSections, toggleSection }) {
         <div className="h-px bg-white/5" />
 
         <div>
-          <p className="text-[10px] text-white/30 font-mono-data mb-2">LOCK TIMEOUT</p>
+          <p className="text-[11px] text-white/30 font-mono-data mb-2">LOCK TIMEOUT</p>
           <div className="grid grid-cols-2 gap-1.5">
             {['Immediate', '30 seconds', '1 minute', '5 minutes', 'Screen off'].map(option => (
               <button
                 key={option}
                 onClick={() => handleSetTimeout(option)}
-                className={`py-2 px-3 rounded-lg text-[10px] font-mono-data transition-all ${
+                className={`py-2 px-3 rounded-lg text-[11px] font-mono-data transition-all ${
                   timeoutSetting === option
                     ? 'bg-[rgba(var(--primary-rgb),0.2)] text-[var(--primary-color)] border border-[var(--primary-color)]/30'
                     : 'bg-white/5 text-white/40 hover:bg-white/10 border border-transparent'

@@ -7,11 +7,11 @@ export default function SettingsSection({ title, icon, sectionKey, expandedSecti
         onClick={() => toggleSection(sectionKey)}
         className="w-full flex items-center justify-between font-label-caps text-xs text-on-surface-variant tracking-wider py-1 focus:outline-none spring-press"
       >
-        <span className="flex items-center gap-1.5 font-semibold text-primary-fixed-dim">
+        <span className="flex items-center gap-1.5 min-w-0 text-left font-semibold text-primary-fixed-dim">
           <span className="material-symbols-outlined text-sm">{icon}</span>
           {title}
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 pl-2">
           {badge}
           <span
             className="material-symbols-outlined text-sm text-primary-fixed-dim transition-transform duration-300"

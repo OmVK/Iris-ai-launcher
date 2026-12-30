@@ -14,7 +14,7 @@ export default function FileCreator({ onCreated, onCancel }) {
     <form onSubmit={handleSubmit} className="absolute inset-0 bg-surface-container/95 backdrop-blur p-4 flex flex-col gap-3">
       <h3 className="font-label-caps text-label-caps text-primary-fixed-dim">NEW FILE</h3>
       <div className="flex flex-col gap-1">
-        <label className="text-[9px] text-on-surface-variant">FILE NAME</label>
+        <label className="text-[10.5px] text-on-surface-variant">FILE NAME</label>
         <input
           value={fileName}
           onChange={e => setFileName(e.target.value)}
@@ -25,7 +25,7 @@ export default function FileCreator({ onCreated, onCancel }) {
         />
       </div>
       <div className="flex-1 flex flex-col gap-1">
-        <label className="text-[9px] text-on-surface-variant">CONTENT</label>
+        <label className="text-[10.5px] text-on-surface-variant">CONTENT</label>
         <textarea
           value={fileContent}
           onChange={e => setFileContent(e.target.value)}
@@ -35,8 +35,8 @@ export default function FileCreator({ onCreated, onCancel }) {
         />
       </div>
       <div className="flex gap-2 justify-end">
-        <button type="button" onClick={onCancel} className="px-3 py-1.5 rounded hover:bg-white/10 text-on-surface-variant text-[10px]">CANCEL</button>
-        <button type="submit" className="px-4 py-1.5 rounded bg-primary-fixed-dim/20 text-primary-fixed-dim border border-primary-fixed-dim/40 hover:bg-primary-fixed-dim/30 text-[10px] font-bold">CREATE FILE</button>
+        <button type="button" onClick={onCancel} className="px-3 py-1.5 rounded hover:bg-white/10 text-on-surface-variant text-[11px]">CANCEL</button>
+        <button type="submit" className="px-4 py-1.5 rounded bg-primary-fixed-dim/20 text-primary-fixed-dim border border-primary-fixed-dim/40 hover:bg-primary-fixed-dim/30 text-[11px] font-bold">CREATE FILE</button>
       </div>
     </form>
   )

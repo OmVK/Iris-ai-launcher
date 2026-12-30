@@ -36,16 +36,16 @@ export default function SetupVaultStep({ onNext }) {
         <h2 className="text-base font-bold text-primary-fixed-dim uppercase tracking-widest">
           Vault Security
         </h2>
-        <p className="text-[9px] text-on-surface-variant/70 uppercase tracking-wider mt-0.5">
+        <p className="text-[10.5px] text-on-surface-variant/70 uppercase tracking-wider mt-0.5">
           Personal 4-Digit PIN
         </p>
       </div>
 
-      <p className="bg-black/50 border border-primary-fixed-dim/20 rounded-xl p-3 text-left text-[10px] text-white/90 leading-relaxed font-sans">
+      <p className="bg-black/50 border border-primary-fixed-dim/20 rounded-xl p-3 text-left text-[11px] text-white/90 leading-relaxed font-sans">
         Your PIN or fingerprint opens the IRIS Private Vault and locked apps. If you skip this step, the current time (HHMM) opens the vault once, then you choose a PIN.
       </p>
 
-      <p className="text-[9px] uppercase tracking-widest text-on-surface-variant/70 font-bold">
+      <p className="text-[10.5px] uppercase tracking-widest text-on-surface-variant/70 font-bold">
         {saved ? 'VAULT PIN IS SET' : firstPin ? 'CONFIRM YOUR PIN' : 'CREATE YOUR PIN'}
       </p>
 
@@ -59,7 +59,7 @@ export default function SetupVaultStep({ onNext }) {
               />
             ))}
           </div>
-          {message && <p className="text-[9px] text-error uppercase">{message}</p>}
+          {message && <p className="text-[10.5px] text-error uppercase">{message}</p>}
           <PinKeypad onKeyPress={handleKeyPress} onBackspace={() => setPin(p => p.slice(0, -1))} onClear={() => setPin('')} />
         </div>
       )}

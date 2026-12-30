@@ -179,7 +179,7 @@ export default function WidgetCardWrapper({
         <div className="flex items-center justify-between px-3 py-1.5 mb-2 rounded-xl bg-[#080d16]/95 border border-primary-fixed-dim/40 text-primary-fixed-dim">
           <div className="flex items-center gap-2 cursor-grab active:cursor-grabbing min-w-0 pr-2">
             <span className="material-symbols-outlined text-sm opacity-80 shrink-0">drag_indicator</span>
-            <span className="text-[9px] font-mono uppercase tracking-wider font-bold truncate text-white/90">
+            <span className="text-[10.5px] font-mono uppercase tracking-wider font-bold truncate text-white/90">
               {label}
             </span>
           </div>
@@ -220,7 +220,7 @@ export default function WidgetCardWrapper({
                 HapticFeedback.light()
                 toggleWidgetSpan(id)
               }}
-              className="px-2 h-6 rounded flex items-center gap-0.5 text-[8.5px] font-mono bg-white/5 hover:bg-primary-fixed-dim/20 border border-white/5"
+              className="px-2 h-6 rounded flex items-center gap-0.5 text-[10px] font-mono bg-white/5 hover:bg-primary-fixed-dim/20 border border-white/5"
               title="Cycle Width"
             >
               <span className="material-symbols-outlined text-xs">aspect_ratio</span>
@@ -272,11 +272,11 @@ export default function WidgetCardWrapper({
             <span className="text-xs font-mono-data text-white/90 uppercase tracking-wider font-semibold">
               {label}
             </span>
-            <span className="text-[9px] bg-primary-fixed-dim/20 text-primary-fixed-dim border border-primary-fixed-dim/30 px-1.5 py-0.5 rounded font-mono">
+            <span className="text-[10.5px] bg-primary-fixed-dim/20 text-primary-fixed-dim border border-primary-fixed-dim/30 px-1.5 py-0.5 rounded font-mono">
               MIN
             </span>
           </div>
-          <span className="text-[8.5px] text-white/40 font-mono tracking-widest uppercase">
+          <span className="text-[10px] text-white/40 font-mono tracking-widest uppercase">
             TAP TO EXPAND
           </span>
         </div>

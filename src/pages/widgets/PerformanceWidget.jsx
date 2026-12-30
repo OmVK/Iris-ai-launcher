@@ -20,10 +20,10 @@ const PerformanceWidget = memo(function PerformanceWidget({
     >
       <div className="flex justify-between items-start mb-3">
         <div>
-          <h2 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold">
+          <h2 className="font-label-caps text-[11px] text-primary-fixed-dim tracking-widest uppercase font-bold">
             {isDiagnosticRunning ? 'Freeing memory...' : 'Performance'}
           </h2>
-          <p className="font-mono-data text-on-surface-variant/70 text-[8.5px] uppercase mt-0.5 tracking-wider">
+          <p className="font-mono-data text-on-surface-variant/70 text-[10px] uppercase mt-0.5 tracking-wider">
             {isDiagnosticRunning ? 'CLOSING IDLE APPS' : 'TAP TO FREE MEMORY'}
           </p>
         </div>
@@ -61,7 +61,7 @@ const PerformanceWidget = memo(function PerformanceWidget({
               >
                 {batteryLevel ?? '--'}%
               </span>
-              <span className="text-[8px] tracking-wider text-on-surface-variant/70 font-label-caps uppercase mt-0.5">
+              <span className="text-[10px] tracking-wider text-on-surface-variant/70 font-label-caps uppercase mt-0.5">
                 {isCharging ? 'CHARGING' : 'BATTERY'}
               </span>
             </div>
@@ -69,13 +69,13 @@ const PerformanceWidget = memo(function PerformanceWidget({
         </div>
 
         <div className="sm:col-span-2 font-mono-data space-y-2 bg-black/45 p-3 rounded-xl border border-white/5">
-          <div className="flex justify-between text-[10px]">
+          <div className="flex justify-between text-[11px]">
             <span className="text-on-surface-variant/70">SYSTEM:</span>
             <span className="text-primary-fixed-dim font-bold truncate max-w-[140px]">{osVersion}</span>
           </div>
 
           <div className="space-y-1">
-            <div className="flex justify-between text-[9px]">
+            <div className="flex justify-between text-[10.5px]">
               <span className="text-on-surface-variant/70">MEMORY:</span>
               <span className="text-white font-bold">{usedMem}G / {totalMem}G</span>
             </div>
@@ -87,12 +87,12 @@ const PerformanceWidget = memo(function PerformanceWidget({
             </div>
           </div>
 
-          <div className="flex justify-between items-center text-[10px] pt-1">
+          <div className="flex justify-between items-center text-[11px] pt-1">
             <span className="text-on-surface-variant/70">CPU TEMP:</span>
             <span className="text-white font-bold">{cpuTemp ? `${parseFloat(cpuTemp).toFixed(1)}°C` : 'N/A'}</span>
           </div>
 
-          <div className="flex justify-between items-center text-[10px]">
+          <div className="flex justify-between items-center text-[11px]">
             <span className="text-on-surface-variant/70">POWER:</span>
             <span className={`font-bold ${isCharging ? 'text-green-400' : 'text-primary-fixed-dim'}`}>
               {isCharging ? 'CHARGING' : 'ON BATTERY'}

@@ -121,7 +121,7 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
     <>
       {/* Active Engine Provider Selector */}
       <div className="space-y-1.5 mb-3">
-        <p className="text-[8px] text-cyan-400 font-bold uppercase font-mono-data tracking-wider">ACTIVE SPEECH ENGINE PROVIDER</p>
+        <p className="text-[10px] text-cyan-400 font-bold uppercase font-mono-data tracking-wider">ACTIVE SPEECH ENGINE PROVIDER</p>
         <div className="grid grid-cols-2 gap-1.5 font-mono">
           {ENGINE_PROVIDERS.map(p => (
             <button
@@ -140,8 +140,8 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
                 <span className="material-symbols-outlined text-xs text-cyan-400">{p.icon}</span>
                 {voiceEngineProvider === p.id && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>}
               </div>
-              <span className="font-mono text-[8px] mt-1 font-bold truncate">{p.label}</span>
-              <span className="text-[6px] text-on-surface-variant/40 uppercase truncate">{p.desc}</span>
+              <span className="font-mono text-[10px] mt-1 font-bold">{p.label}</span>
+              <span className="text-[10px] text-on-surface-variant/40 uppercase">{p.desc}</span>
             </button>
           ))}
         </div>
@@ -152,9 +152,9 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <span className="material-symbols-outlined text-xs text-cyan-400">key</span>
-            <span className="text-[9px] font-bold text-cyan-200 font-mono">CARTESIA SONIC 3.5 API KEY</span>
+            <span className="text-[10.5px] font-bold text-cyan-200 font-mono">CARTESIA SONIC 3.5 API KEY</span>
           </div>
-          <span className={`text-[7px] font-mono px-2 py-0.5 rounded border ${
+          <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
             cartesiaKey ? 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300' : 'bg-rose-500/20 border-rose-500/40 text-rose-300'
           }`}>
             {cartesiaKey ? 'KEY CONFIGURED' : 'NO API KEY'}
@@ -167,11 +167,11 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
             placeholder="Paste Cartesia API key..."
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
-            className="flex-1 bg-black/60 border border-outline-variant/30 rounded px-2.5 py-1.5 text-[10px] text-cyan-300 placeholder:text-on-surface-variant/30 focus:border-cyan-400 outline-none font-mono"
+            className="flex-1 bg-black/60 border border-outline-variant/30 rounded px-2.5 py-1.5 text-[11px] text-cyan-300 placeholder:text-on-surface-variant/30 focus:border-cyan-400 outline-none font-mono"
           />
           <button
             onClick={handleSaveKey}
-            className={`px-3 py-1.5 rounded text-[8px] font-bold font-mono transition-all active:scale-95 shrink-0 border ${
+            className={`px-3 py-1.5 rounded text-[10px] font-bold font-mono transition-all active:scale-95 shrink-0 border ${
               isSaved
                 ? 'bg-emerald-500/30 border-emerald-400 text-emerald-300'
                 : 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/30'
@@ -182,13 +182,13 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-1">
-          <p className="text-[7px] text-on-surface-variant/50 leading-relaxed font-mono">
+          <p className="text-[10px] text-on-surface-variant/50 leading-relaxed font-mono">
             Powers ultra-realistic studio human speech using Sonic 3.5.
           </p>
           <button
             onClick={handleTestConnection}
             disabled={testStatus?.loading}
-            className="px-2.5 py-1 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 font-mono text-[8px] font-bold hover:bg-indigo-500/30 active:scale-95 disabled:opacity-50 shrink-0 flex items-center gap-1"
+            className="px-2.5 py-1 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 font-mono text-[10px] font-bold hover:bg-indigo-500/30 active:scale-95 disabled:opacity-50 shrink-0 flex items-center gap-1"
           >
             <span className="material-symbols-outlined text-[10px]">sensors</span>
             {testStatus?.loading ? 'TESTING...' : 'TEST KEY'}
@@ -196,7 +196,7 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
         </div>
 
         {testStatus && (
-          <div className={`p-1.5 rounded text-[8px] font-mono leading-tight border ${
+          <div className={`p-1.5 rounded text-[10px] font-mono leading-tight border ${
             testStatus.loading 
               ? 'bg-amber-500/10 border-amber-500/30 text-amber-300' 
               : testStatus.success 
@@ -225,17 +225,17 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-sm text-cyan-400">assistant</span>
-                <span className="text-[9px] font-bold font-mono text-white uppercase tracking-wider">ANDROID DEFAULT DIGITAL ASSISTANT</span>
+                <span className="text-[10.5px] font-bold font-mono text-white uppercase tracking-wider">ANDROID DEFAULT DIGITAL ASSISTANT</span>
               </div>
-              <span className="text-[7.5px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">ZERO IDLE MIC</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">ZERO IDLE MIC</span>
             </div>
-            <p className="text-[8px] font-mono text-white/60 leading-relaxed">
+            <p className="text-[10px] font-mono text-white/60 leading-relaxed">
               Set IRIS as your system Digital Assistant to wake IRIS Voice AI from any app by holding the Power Button or pressing your Bluetooth headset button — without keeping the microphone open in the background.
             </p>
             <button
               type="button"
               onClick={() => openSystemSettings('assistant')}
-              className="w-full py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-mono font-bold text-[9px] uppercase tracking-wider transition-all active:scale-95"
+              className="w-full py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-mono font-bold text-[10.5px] uppercase tracking-wider transition-all active:scale-95"
             >
               SET IRIS AS DEFAULT DIGITAL ASSISTANT
             </button>
@@ -245,7 +245,7 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
       
       {/* Voice Profiles Grid */}
       <div className="space-y-1.5 mt-2">
-        <p className="text-[8px] text-on-surface-variant/40 uppercase font-mono-data">VOICE ENGINE TIMBRE & PROFILE</p>
+        <p className="text-[10px] text-on-surface-variant/40 uppercase font-mono-data">VOICE ENGINE TIMBRE & PROFILE</p>
         <div className="grid grid-cols-2 gap-1.5">
           {VOICE_OPTIONS.map(v => (
             <button
@@ -256,10 +256,10 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
               }`}
             >
               <div className="flex items-center justify-between w-full">
-                <span className="font-mono-data text-[9px] truncate">{v.label}</span>
+                <span className="font-mono-data text-[10.5px] truncate">{v.label}</span>
                 {voiceTimbre === v.id && <span className="material-symbols-outlined text-xs text-cyan-400">volume_up</span>}
               </div>
-              <span className="text-[7px] text-on-surface-variant/40 uppercase truncate">{v.desc}</span>
+              <span className="text-[10px] text-on-surface-variant/40 uppercase">{v.desc}</span>
             </button>
           ))}
         </div>
@@ -269,11 +269,11 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
       <SettingSlider label="SPEECH RATE (SPEED)" value={voiceRate} onChange={setVoiceRate} min="0.5" max="2.5" step="0.1" unit="x" />
       
       <div className="flex items-center justify-between gap-4 mt-3 pt-2 border-t border-white/5">
-        <p className="text-[9px] text-on-surface-variant/50 uppercase leading-relaxed border-l-2 border-primary-fixed-dim/30 pl-2">
+        <p className="text-[10.5px] text-on-surface-variant/50 uppercase leading-relaxed border-l-2 border-primary-fixed-dim/30 pl-2">
           Multi-profile voice synthesis engine active.
         </p>
         <button onClick={handlePreview}
-          className="px-3 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold active:scale-95 transition-transform text-[9px] shrink-0 flex items-center gap-1">
+          className="px-3 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold active:scale-95 transition-transform text-[10.5px] shrink-0 flex items-center gap-1">
           <span className="material-symbols-outlined text-[12px]">play_arrow</span>
           TEST VOICE
         </button>

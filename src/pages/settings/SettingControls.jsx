@@ -6,8 +6,8 @@ export function SettingToggle({ label, sublabel, icon, value, onChange }) {
           <span className="material-symbols-outlined text-primary-fixed-dim text-sm">{icon}</span>
         </div>
         <div>
-          <p className="font-mono-data text-[10px]">{label}</p>
-          {sublabel && <p className="font-label-caps text-[7.5px] text-on-surface-variant/40">{sublabel}</p>}
+          <p className="font-mono-data text-[11px]">{label}</p>
+          {sublabel && <p className="font-label-caps text-[10px] text-on-surface-variant/40">{sublabel}</p>}
         </div>
       </div>
       <button
@@ -30,7 +30,7 @@ export function SettingToggle({ label, sublabel, icon, value, onChange }) {
 export function SettingSlider({ label, value, onChange, min, max, step, unit, description }) {
   return (
     <div className="space-y-1.5">
-      <div className="flex justify-between items-center text-[10px]">
+      <div className="flex justify-between items-center text-[11px]">
         <span>{label}</span>
         <span className="text-primary-fixed-dim font-bold">{value}{unit || ''}</span>
       </div>
@@ -43,7 +43,7 @@ export function SettingSlider({ label, value, onChange, min, max, step, unit, de
         min={min}
         step={step}
       />
-      {description && <p className="text-[7px] text-on-surface-variant/45">{description}</p>}
+      {description && <p className="text-[10px] text-on-surface-variant/45">{description}</p>}
     </div>
   )
 }
@@ -64,7 +64,7 @@ export function SettingOptionGrid({ options, value, onChange, columns = 3 }) {
         <button
           key={opt.id}
           onClick={() => onChange(opt.id)}
-          className={`p-2 rounded border text-[9.5px] font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
+          className={`p-2 rounded border text-[10.5px] font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
             value === opt.id
               ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim shadow-[0_0_8px_rgba(var(--primary-rgb),0.2)]'
               : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'

@@ -95,7 +95,7 @@ export default function SessionSidebar({
               >
                 <div className="flex flex-col min-w-0 flex-1 pr-2">
                   <span className="truncate font-sans text-[12px] font-semibold">{s.name}</span>
-                  <span className="text-[9.5px] font-mono text-white/35">{msgCount} messages</span>
+                  <span className="text-[10.5px] font-mono text-white/35">{msgCount} messages</span>
                 </div>
                 {sessions.length > 1 && (
                   <button

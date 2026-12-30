@@ -29,7 +29,7 @@ const PingWidget = memo(function PingWidget({
       className="iris-card border border-white/10 rounded-2xl p-4 relative flex flex-col items-center justify-between text-center cursor-pointer hover:border-primary-fixed-dim/40 transition-transform active:scale-[0.98] w-full h-full overflow-hidden shadow-[0_8px_24px_rgba(0,0,0,0.45)] group"
     >
       <div className="flex items-center justify-between w-full pb-1 border-b border-white/5">
-        <span className="text-on-surface-variant/70 text-[8.5px] font-mono-data uppercase tracking-wider font-bold">
+        <span className="text-on-surface-variant/70 text-[10px] font-mono-data uppercase tracking-wider font-bold">
           NETWORK PING
         </span>
         <div className="flex items-center gap-1.5">
@@ -38,14 +38,14 @@ const PingWidget = memo(function PingWidget({
               isPingTesting ? 'bg-primary-fixed-dim animate-ping' : 'bg-green-400'
             }`}
           />
-          <span className="text-[7.5px] font-mono text-white/50 uppercase">
+          <span className="text-[10px] font-mono text-white/50 uppercase">
             {isPingTesting ? 'PROBING...' : 'LIVE'}
           </span>
         </div>
       </div>
 
       <div className="flex items-center justify-between font-mono-data w-full my-2">
-        <span className="text-on-surface-variant/80 text-[9px] uppercase tracking-wide">RESPONSE TIME</span>
+        <span className="text-on-surface-variant/80 text-[10.5px] uppercase tracking-wide">RESPONSE TIME</span>
         <span className="text-primary-fixed-dim text-xl font-bold">
           {pingResult} <span className="text-xs font-normal text-white/70">ms</span>
         </span>
@@ -67,7 +67,7 @@ const PingWidget = memo(function PingWidget({
         })}
       </div>
 
-      <span className="text-[7.5px] text-on-surface-variant/50 uppercase mt-2 block text-center font-mono-data leading-none">
+      <span className="text-[10px] text-on-surface-variant/50 uppercase mt-2 block text-center font-mono-data leading-none">
         LOSS: {lossRate}% • TAP TO TEST
       </span>
     </section>

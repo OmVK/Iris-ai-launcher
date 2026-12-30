@@ -13,10 +13,10 @@ export default function LetterFilterBar({ activeLetter, setActiveLetter }) {
         <button
           key={letter}
           onPointerDown={(e) => { e.stopPropagation(); setActiveLetter(letter === 'ALL' ? null : activeLetter === letter ? null : letter) }}
-          className={`flex-1 text-center py-1.5 font-mono-data font-bold transition-all select-none ${
+          className={`${letter === 'ALL' ? 'shrink-0 pr-1' : 'flex-1 min-w-0'} text-center py-1.5 font-mono-data font-bold transition-all select-none ${
             (letter === 'ALL' && !activeLetter) || activeLetter === letter
-              ? 'text-primary-fixed-dim text-[9px]'
-              : 'text-on-surface-variant/40 text-[7px]'
+              ? 'text-primary-fixed-dim text-[10.5px]'
+              : 'text-on-surface-variant/40 text-[10px]'
           }`}
           style={{ minWidth: 0 }}
         >

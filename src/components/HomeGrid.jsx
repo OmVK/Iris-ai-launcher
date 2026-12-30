@@ -17,7 +17,7 @@ export default function HomeGrid({
   const homeApps = installedApps.filter(app => app.isHome && !(Array.isArray(lockedApps) && lockedApps.includes(app.packageId)))
 
   const iconPixel = 48 * (homeIconSize / 100)
-  const fontPixel = 8 * (homeTextSize / 100)
+  const fontPixel = 10 * (homeTextSize / 100)
   const activeTheme = (globalIconTheme || 'DEFAULT').toUpperCase()
   const shapeStyle = getIconContainerStyle(iconShape || activeTheme, iconPixel)
   const useVectorGlyph = activeTheme === 'GLYPH_ONLY' || activeTheme === 'RETRO' || activeTheme === 'SOLID'
@@ -87,7 +87,7 @@ export default function HomeGrid({
                   fontSize: `${fontPixel}px`,
                   color: activeTheme === 'RETRO' ? '#39ff14' : undefined,
                 }}
-                className="font-label-caps tracking-widest uppercase transition-colors text-center truncate w-full px-0.5 text-on-surface-variant/70 group-hover:text-primary-fixed-dim"
+                className="font-label-caps tracking-normal uppercase transition-colors text-center truncate w-full px-0.5 text-on-surface-variant/70 group-hover:text-primary-fixed-dim"
               >
                 {app.label}
               </span>

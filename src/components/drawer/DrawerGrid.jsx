@@ -21,13 +21,13 @@ const DrawerGridItem = memo(function DrawerGridItem({
       <div
         onContextMenu={(e) => onContextMenu(e, app)}
         onClick={(e) => onAppClick(e, app)}
-        className="drawer-app-item flex flex-col items-center gap-1.5 p-1.5 rounded-xl cursor-pointer select-none active:scale-95"
+        className="drawer-app-item flex flex-col items-center gap-1.5 px-0.5 py-1.5 rounded-xl cursor-pointer select-none active:scale-95"
       >
         <DrawerIcon app={app} size={iconMaxPx} iconTheme={globalIconTheme} iconShape={iconShape} lazy={lazy} />
         {showAppLabels && (
           <span
-            className="font-label-caps text-center leading-tight truncate w-full text-on-surface-variant block px-0.5"
-            style={{ fontSize: `${9 * (drawerTextSize / 100)}px` }}
+            className="font-label-caps text-center leading-tight truncate w-full text-on-surface-variant block"
+            style={{ fontSize: `${10 * (drawerTextSize / 100)}px` }}
           >
             {app.label}
           </span>

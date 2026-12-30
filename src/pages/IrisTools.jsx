@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect } from 'react'
 import { TOOLS } from '../tools/irisToolsData'
 import ResultDisplay from '../components/ToolResultDisplay'
 import { useThemeStore } from '../stores/themeStore'
+import { useAppStore } from '../stores/appStore'
 import { registerOpenPicker } from '../utils/openPicker'
 import ThreatDashboard from '../components/ThreatDashboard'
 import CommandReference from '../components/CommandReference'
@@ -48,6 +49,8 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
     }
   }, [tool, inputVals, onNavigate, onTriggerChronoLock, onTriggerVault])
 
+  const pageTarget = useAppStore(s => s.pageTarget)
+
   const handleToolClick = (t) => {
     const seeded = {}
     if (Array.isArray(t.inputs)) {
@@ -59,6 +62,13 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
     setInputVals(seeded)
     setResult(null)
   }
+
+  useEffect(() => {
+    const target = TOOLS.find(t => t.id === pageTarget)
+    if (!target) return
+    useAppStore.getState().setPageTarget(null)
+    handleToolClick(target)
+  }, [pageTarget])
 
   const handleBack = useCallback(() => {
     setActiveTool(null)
@@ -106,7 +116,7 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
                   </div>
                   <div>
                     <h2 className="font-mono-data text-sm text-on-surface-variant tracking-wider uppercase">{tool.name}</h2>
-                    <p className="font-mono-data text-[9px] text-on-surface-variant/40">{tool.desc}</p>
+                    <p className="font-mono-data text-[10.5px] text-on-surface-variant/40">{tool.desc}</p>
                   </div>
                 </div>
 
@@ -114,7 +124,7 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
                   <div className="space-y-3 mb-4">
                     {tool.inputs.map(inp => (
                       <div key={inp.key} className="flex flex-col gap-1">
-                        <label className="font-mono-data text-[9px] text-on-surface-variant/50 tracking-widest uppercase">{inp.label}</label>
+                        <label className="font-mono-data text-[10.5px] text-on-surface-variant/50 tracking-widest uppercase">{inp.label}</label>
                         {inp.type === 'textarea' ? (
                           <textarea
                             value={inputVals[inp.key] || ''}
@@ -225,7 +235,7 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
           <h1 className="font-mono-data text-lg text-primary-fixed-dim tracking-widest uppercase mb-1">
             IRIS <span className="text-on-surface-variant/40">{'//'}</span> Tools
           </h1>
-          <p className="font-mono-data text-[10px] text-on-surface-variant/40 tracking-wider">
+          <p className="font-mono-data text-[11px] text-on-surface-variant/40 tracking-wider">
             CYBERSECURITY & NETWORK UTILITIES
           </p>
         </div>
@@ -247,8 +257,8 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
                 </div>
               </div>
               <div className="flex flex-col gap-0.5">
-                <span className="font-label-caps text-[10px] font-bold text-on-surface-variant/80 tracking-wider uppercase group-hover:text-white">{t.name}</span>
-                <span className="font-mono-data text-[8px] text-on-surface-variant/35 tracking-wide leading-relaxed">{t.desc}</span>
+                <span className="font-label-caps text-[11px] font-bold text-on-surface-variant/80 tracking-wider uppercase group-hover:text-white">{t.name}</span>
+                <span className="font-mono-data text-[10px] text-on-surface-variant/35 tracking-wide leading-relaxed">{t.desc}</span>
               </div>
             </button>
           ))}

@@ -20,9 +20,9 @@ export default function LiveConfigModal({ liveSetupEngine, setLiveSetupEngine, l
           <span className="text-[#00f2ff] font-bold tracking-widest uppercase flex items-center gap-1.5"><span className="material-symbols-outlined text-sm">settings_voice</span>LIVE VOICE SETUP</span>
           <button onClick={onClose} className="text-on-surface-variant/40 hover:text-white"><span className="material-symbols-outlined text-sm">close</span></button>
         </div>
-        <p className="text-[10px] text-on-surface-variant/80 leading-relaxed uppercase">Choose which AI answers in live voice chat.</p>
+        <p className="text-[11px] text-on-surface-variant/80 leading-relaxed uppercase">Choose which AI answers in live voice chat.</p>
         <div className="space-y-1.5">
-          <label className="text-[9px] text-[#00f2ff] uppercase">AI SERVICE</label>
+          <label className="text-[10.5px] text-[#00f2ff] uppercase">AI SERVICE</label>
           <ThemedSelect value={liveSetupEngine} onChange={e => handleEngineChange(e.target.value)} className="w-full bg-black/50 border border-outline-variant/35 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#00f2ff]">
             <option value="GEMINI">Google Gemini Pro (Online)</option>
             <option value="GROQ">Groq Cloud Llama-3 (Online)</option>
@@ -32,19 +32,19 @@ export default function LiveConfigModal({ liveSetupEngine, setLiveSetupEngine, l
         </div>
         {['GEMINI', 'GROQ'].includes(liveSetupEngine) && (
           <div className="space-y-1.5">
-            <label className="text-[9px] text-[#00f2ff] uppercase">{liveSetupEngine} API KEY</label>
+            <label className="text-[10.5px] text-[#00f2ff] uppercase">{liveSetupEngine} API KEY</label>
             <input type="password" placeholder={`Enter your ${liveSetupEngine} API key...`} value={liveSetupKey} onChange={e => setLiveSetupKey(e.target.value)} className="w-full bg-black/50 border border-outline-variant/35 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#00f2ff]" />
           </div>
         )}
         {liveSetupEngine === 'OLLAMA' && (
-          <div className="p-2.5 bg-[#00f2ff]/5 border border-[#00f2ff]/30 rounded text-[9px] text-[#00f2ff] uppercase leading-relaxed">Make sure Ollama is running at http://localhost:11434 and has a model downloaded.</div>
+          <div className="p-2.5 bg-[#00f2ff]/5 border border-[#00f2ff]/30 rounded text-[10.5px] text-[#00f2ff] uppercase leading-relaxed">Make sure Ollama is running at http://localhost:11434 and has a model downloaded.</div>
         )}
         {liveSetupEngine === 'ONDEVICE' && (
-          <div className="p-2.5 bg-[#00f2ff]/5 border border-[#00f2ff]/30 rounded text-[9px] text-[#00f2ff] uppercase leading-relaxed">Gemini Nano runs 100% on-device. No API key required. Requires a compatible device with Android AICore (Pixel 9+, Samsung S24+).</div>
+          <div className="p-2.5 bg-[#00f2ff]/5 border border-[#00f2ff]/30 rounded text-[10.5px] text-[#00f2ff] uppercase leading-relaxed">Gemini Nano runs 100% on-device. No API key required. Requires a compatible device with Android AICore (Pixel 9+, Samsung S24+).</div>
         )}
         <div className="flex gap-2 pt-2 border-t border-white/5 justify-end">
-          <button onClick={onClose} className="px-3 py-1.5 rounded hover:bg-white/10 text-on-surface-variant text-[10px]">CANCEL</button>
-          <button onClick={onSave} className="px-4 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold active:scale-95 transition-transform text-[10px]">SAVE AND START</button>
+          <button onClick={onClose} className="px-3 py-1.5 rounded hover:bg-white/10 text-on-surface-variant text-[11px]">CANCEL</button>
+          <button onClick={onSave} className="px-4 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold active:scale-95 transition-transform text-[11px]">SAVE AND START</button>
         </div>
       </div>
     </div>

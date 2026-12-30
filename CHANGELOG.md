@@ -2,6 +2,16 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.0.6] - 2026-12-30
+- **Easier to read**: Very small text is larger in the whole app, and long descriptions wrap instead of being cut off.
+- **Text Size**: New slider in Settings, Layout & Grid, from 90% to 130%. App names keep their own sliders.
+- **Backups**: Backups protected with a password now include tasks, voice notes, chats, remembered facts, custom voice commands and split-screen pairs. Private photos and videos are not included.
+- **Backups**: Restoring keeps what you added after the backup and adds the saved items next to it. Items that cannot be restored are reported.
+- **Private Vault**: Asks before deleting a photo, video or recording. Deleting Secure Files and failed unlock photos needs a second tap.
+- **Failed unlock photos**: The date and the delete button are always visible.
+- **App drawer**: Fills the whole screen when Global DPI Scale is not 100%.
+- **Search**: Results such as Wi-Fi Inspector open the tool itself, and settings results open their section.
+
 ## [1.0.5] - 2026-12-30
 - **Privacy**: Secure Files in the IRIS Vault are now encrypted. Files you already have are converted without losing any.
 - **Privacy**: Secure Files are never used for AI answers. Before, a short matching part could be sent with a question.

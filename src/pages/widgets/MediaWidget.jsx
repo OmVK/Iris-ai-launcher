@@ -113,12 +113,12 @@ const MediaWidget = memo(function MediaWidget({
             >
               album
             </span>
-            <h3 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold truncate">
+            <h3 className="font-label-caps text-[11px] text-primary-fixed-dim tracking-widest uppercase font-bold truncate">
               MEDIA
             </h3>
           </div>
 
-          <div className="flex border border-white/10 rounded-lg overflow-hidden bg-black/50 p-0.5 text-[7.5px] font-mono shrink-0">
+          <div className="flex border border-white/10 rounded-lg overflow-hidden bg-black/50 p-0.5 text-[10px] font-mono shrink-0">
             {[
               { id: 'SYSTEM', label: 'PLAYER' },
               { id: 'STREAM', label: 'STREAM' },
@@ -147,7 +147,7 @@ const MediaWidget = memo(function MediaWidget({
 
           <div className="text-center w-full px-1">
             <p className="font-mono-data text-xs font-bold text-white truncate">{displayTitle}</p>
-            <p className="text-[8px] font-mono-data text-primary-fixed-dim/75 uppercase tracking-wider mt-0.5 truncate">
+            <p className="text-[10px] font-mono-data text-primary-fixed-dim/75 uppercase tracking-wider mt-0.5 truncate">
               {displaySubtitle}
             </p>
           </div>
@@ -158,7 +158,7 @@ const MediaWidget = memo(function MediaWidget({
             <ThemedSelect
               value={systemPlayer}
               onChange={(e) => onSetSystemPlayer(e.target.value)}
-              className="flex-1 min-w-0 bg-black/60 border border-white/10 rounded-lg px-2 py-1.5 text-[9px] font-mono-data text-primary-fixed-dim focus:outline-none cursor-pointer truncate"
+              className="flex-1 min-w-0 bg-black/60 border border-white/10 rounded-lg px-2 py-1.5 text-[10.5px] font-mono-data text-primary-fixed-dim focus:outline-none cursor-pointer truncate"
             >
               {installedPlayers.map((player) => (
                 <option key={player.packageId} value={player.packageId}>
@@ -174,7 +174,7 @@ const MediaWidget = memo(function MediaWidget({
                 HapticFeedback.light()
                 onLaunchSystemPlayer()
               }}
-              className="px-2.5 py-1.5 rounded-lg bg-primary-fixed-dim/15 border border-primary-fixed-dim/30 text-primary-fixed-dim text-[8.5px] font-mono font-bold hover:bg-primary-fixed-dim/25 transition-colors shrink-0 flex items-center gap-1 active:scale-95"
+              className="px-2.5 py-1.5 rounded-lg bg-primary-fixed-dim/15 border border-primary-fixed-dim/30 text-primary-fixed-dim text-[10px] font-mono font-bold hover:bg-primary-fixed-dim/25 transition-colors shrink-0 flex items-center gap-1 active:scale-95"
             >
               <span className="material-symbols-outlined text-[11px]">open_in_new</span>
               OPEN

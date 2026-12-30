@@ -628,18 +628,18 @@ export default function Widgets() {
       </div>
 
       {isEditMode && (
-        <div className="rounded-xl px-4 py-2.5 border border-amber-400/40 bg-amber-500/10 flex items-center justify-between text-[9.5px] font-mono text-amber-200">
+        <div className="rounded-xl px-4 py-2.5 border border-amber-400/40 bg-amber-500/10 flex items-center justify-between text-[10.5px] font-mono text-amber-200">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-sm text-amber-400">pan_tool</span>
             <span>
               <strong>LAYOUT EDIT MODE:</strong> Drag or use arrows to reorder, cycle width (1C / 2C / FULL), or tap{' '}
-              <strong>+ EMPTY SPACE</strong>.
+              <strong>EMPTY SPACE</strong>.
             </span>
           </div>
           <button
             type="button"
             onClick={() => setIsEditMode(false)}
-            className="px-2.5 py-1 rounded bg-amber-400 text-black font-bold text-[8.5px] uppercase tracking-wider shrink-0 ml-2"
+            className="px-2.5 py-1 rounded bg-amber-400 text-black font-bold text-[10px] uppercase tracking-wider shrink-0 ml-2"
           >
             LOCK
           </button>

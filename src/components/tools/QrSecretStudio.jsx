@@ -114,7 +114,7 @@ export default function QrSecretStudio({ glassBg }) {
           <button
             key={tab.id}
             onClick={() => { setActiveTab(tab.id); setErrorMsg('') }}
-            className={`flex-1 py-2 rounded-lg text-[10px] tracking-wider uppercase font-bold flex items-center justify-center gap-1.5 transition-all ${
+            className={`flex-1 py-2 rounded-lg text-[11px] tracking-wider uppercase font-bold flex items-center justify-center gap-1.5 transition-all ${
               activeTab === tab.id
                 ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 shadow'
                 : 'text-white/40 hover:text-white border border-transparent'
@@ -127,7 +127,7 @@ export default function QrSecretStudio({ glassBg }) {
       </div>
 
       {errorMsg && (
-        <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-300 text-[10px] flex items-center gap-1.5">
+        <div className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-300 text-[11px] flex items-center gap-1.5">
           <span className="material-symbols-outlined text-xs">error</span>
           <span>{errorMsg}</span>
         </div>
@@ -144,7 +144,7 @@ export default function QrSecretStudio({ glassBg }) {
               <button
                 key={t.id}
                 onClick={() => setQrType(t.id)}
-                className={`px-3 py-1 rounded text-[10px] uppercase font-bold border transition-all ${
+                className={`px-3 py-1 rounded text-[11px] uppercase font-bold border transition-all ${
                   qrType === t.id ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-black/20 border-white/5 text-white/40'
                 }`}
               >
@@ -155,7 +155,7 @@ export default function QrSecretStudio({ glassBg }) {
 
           {qrType === 'TEXT' ? (
             <div className="space-y-1.5">
-              <label className="text-[9px] text-white/50 tracking-widest uppercase">CONTENT / URL</label>
+              <label className="text-[10.5px] text-white/50 tracking-widest uppercase">CONTENT / URL</label>
               <textarea
                 value={qrText}
                 onChange={e => setQrText(e.target.value)}
@@ -167,7 +167,7 @@ export default function QrSecretStudio({ glassBg }) {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div className="space-y-1">
-                <label className="text-[9px] text-white/50 tracking-widest uppercase">NETWORK NAME (SSID)</label>
+                <label className="text-[10.5px] text-white/50 tracking-widest uppercase">NETWORK NAME (SSID)</label>
                 <input
                   type="text"
                   value={wifiSsid}
@@ -177,7 +177,7 @@ export default function QrSecretStudio({ glassBg }) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[9px] text-white/50 tracking-widest uppercase">PASSWORD</label>
+                <label className="text-[10.5px] text-white/50 tracking-widest uppercase">PASSWORD</label>
                 <input
                   type="password"
                   value={wifiPass}
@@ -203,12 +203,12 @@ export default function QrSecretStudio({ glassBg }) {
                   <path d={qr.path} fill="#00f2ff" />
                 </svg>
               ) : (
-                <div className="w-44 h-44 flex items-center justify-center text-center text-[10px] text-red-300">
+                <div className="w-44 h-44 flex items-center justify-center text-center text-[11px] text-red-300">
                   This text is too long for a QR code.
                 </div>
               )}
             </div>
-            <p className="text-[9px] text-white/40 font-mono tracking-wider">Scan with any camera or IRIS Vision</p>
+            <p className="text-[10.5px] text-white/40 font-mono tracking-wider">Scan with any camera or IRIS Vision</p>
           </div>
         </div>
       )}
@@ -217,7 +217,7 @@ export default function QrSecretStudio({ glassBg }) {
       {activeTab === 'ENCRYPT' && (
         <div className="p-4 rounded-xl border border-white/10 space-y-3" style={{ backgroundColor: glassBg }}>
           <div className="space-y-1.5">
-            <label className="text-[9px] text-white/50 tracking-widest uppercase">SECRET MESSAGE / TEXT</label>
+            <label className="text-[10.5px] text-white/50 tracking-widest uppercase">SECRET MESSAGE / TEXT</label>
             <textarea
               value={plainText}
               onChange={e => setPlainText(e.target.value)}
@@ -228,7 +228,7 @@ export default function QrSecretStudio({ glassBg }) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[9px] text-white/50 tracking-widest uppercase">ENCRYPTION PASSPHRASE</label>
+            <label className="text-[10.5px] text-white/50 tracking-widest uppercase">ENCRYPTION PASSPHRASE</label>
             <input
               type="password"
               value={secretKey}
@@ -240,7 +240,7 @@ export default function QrSecretStudio({ glassBg }) {
 
           <button
             onClick={handleEncrypt}
-            className="w-full py-2.5 bg-cyan-500 hover:bg-cyan-400 text-black font-bold uppercase tracking-widest text-[10px] rounded-lg transition-all"
+            className="w-full py-2.5 bg-cyan-500 hover:bg-cyan-400 text-black font-bold uppercase tracking-widest text-[11px] rounded-lg transition-all"
           >
             ENCRYPT WITH AES-256 GCM
           </button>
@@ -248,15 +248,15 @@ export default function QrSecretStudio({ glassBg }) {
           {cipherText && (
             <div className="p-3 bg-black/60 rounded-xl border border-cyan-500/30 space-y-2 mt-2">
               <div className="flex items-center justify-between">
-                <span className="text-[9px] text-cyan-400 font-bold uppercase tracking-wider">ENCRYPTED CIPHER OUTPUT:</span>
+                <span className="text-[10.5px] text-cyan-400 font-bold uppercase tracking-wider">ENCRYPTED CIPHER OUTPUT:</span>
                 <button
                   onClick={() => copyText(cipherText)}
-                  className="text-[9px] text-cyan-300 hover:text-white px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/30 font-bold"
+                  className="text-[10.5px] text-cyan-300 hover:text-white px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/30 font-bold"
                 >
                   {copied ? 'COPIED!' : 'COPY'}
                 </button>
               </div>
-              <p className="font-mono text-[9px] text-white/70 break-all p-2 rounded bg-white/5 border border-white/5">{cipherText}</p>
+              <p className="font-mono text-[10.5px] text-white/70 break-all p-2 rounded bg-white/5 border border-white/5">{cipherText}</p>
             </div>
           )}
         </div>
@@ -266,7 +266,7 @@ export default function QrSecretStudio({ glassBg }) {
       {activeTab === 'DECRYPT' && (
         <div className="p-4 rounded-xl border border-white/10 space-y-3" style={{ backgroundColor: glassBg }}>
           <div className="space-y-1.5">
-            <label className="text-[9px] text-white/50 tracking-widest uppercase">ENCRYPTED CIPHER STRING</label>
+            <label className="text-[10.5px] text-white/50 tracking-widest uppercase">ENCRYPTED CIPHER STRING</label>
             <textarea
               value={decryptInput}
               onChange={e => setDecryptInput(e.target.value)}
@@ -277,7 +277,7 @@ export default function QrSecretStudio({ glassBg }) {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[9px] text-white/50 tracking-widest uppercase">PASSPHRASE</label>
+            <label className="text-[10.5px] text-white/50 tracking-widest uppercase">PASSPHRASE</label>
             <input
               type="password"
               value={decryptKey}
@@ -289,14 +289,14 @@ export default function QrSecretStudio({ glassBg }) {
 
           <button
             onClick={handleDecrypt}
-            className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black font-bold uppercase tracking-widest text-[10px] rounded-lg transition-all"
+            className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 text-black font-bold uppercase tracking-widest text-[11px] rounded-lg transition-all"
           >
             DECRYPT SECRET
           </button>
 
           {decryptedResult && (
             <div className="p-3 bg-black/60 rounded-xl border border-emerald-500/30 space-y-2 mt-2">
-              <span className="text-[9px] text-emerald-400 font-bold uppercase tracking-wider">DECRYPTED REVEAL:</span>
+              <span className="text-[10.5px] text-emerald-400 font-bold uppercase tracking-wider">DECRYPTED REVEAL:</span>
               <p className="font-mono text-xs text-emerald-200 p-2.5 rounded bg-emerald-950/30 border border-emerald-500/20">{decryptedResult}</p>
             </div>
           )}

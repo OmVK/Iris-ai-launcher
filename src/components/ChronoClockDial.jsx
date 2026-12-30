@@ -21,7 +21,7 @@ export default function ChronoClockDial({ statusState, onBiometricTap, onCapture
             fingerprint
           </span>
         </div>
-        <span className="text-[7.5px] font-label-caps tracking-widest text-primary-fixed-dim/70 bg-primary-fixed-dim/15 px-2.5 py-0.5 rounded-full border border-primary-fixed-dim/35 shadow-[0_0_8px_rgba(var(--primary-rgb),0.15)] uppercase">
+        <span className="text-[10px] font-label-caps tracking-widest text-primary-fixed-dim/70 bg-primary-fixed-dim/15 px-2.5 py-0.5 rounded-full border border-primary-fixed-dim/35 shadow-[0_0_8px_rgba(var(--primary-rgb),0.15)] uppercase">
           TAP TO USE FINGERPRINT
         </span>
       </button>

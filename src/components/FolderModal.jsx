@@ -158,7 +158,7 @@ export default function FolderModal({
                     <span className="material-symbols-outlined text-white/80" style={{ fontSize: '24px' }}>{app.icon || 'rocket_launch'}</span>
                   )}
                 </div>
-                <span className="text-[9px] text-white/70 font-medium truncate w-full text-center tracking-wide">{app.label}</span>
+                <span className="text-[10.5px] text-white/70 font-medium truncate w-full text-center tracking-wide">{app.label}</span>
               </div>
             )) : (
               <div className="col-span-4 py-12 text-center text-white/40 text-sm font-medium">

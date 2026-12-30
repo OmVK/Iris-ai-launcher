@@ -55,19 +55,19 @@ export default function ResultDisplay({ tool, result, copied, copyToClipboard })
         {result.sha256 && (
           <div>
             <div className="flex items-center justify-between mb-1">
-              <span className="text-on-surface-variant/50 tracking-wider uppercase text-[9px]">SHA-256</span>
+              <span className="text-on-surface-variant/50 tracking-wider uppercase text-[10.5px]">SHA-256</span>
               <CopyBtn text={result.sha256} id="sha256" />
             </div>
-            <div className="bg-black/40 rounded-lg p-2 text-[10px] text-on-surface-variant break-all font-mono-data select-all">{result.sha256}</div>
+            <div className="bg-black/40 rounded-lg p-2 text-[11px] text-on-surface-variant break-all font-mono-data select-all">{result.sha256}</div>
           </div>
         )}
         {result.sha1 && (
           <div>
             <div className="flex items-center justify-between mb-1">
-              <span className="text-on-surface-variant/50 tracking-wider uppercase text-[9px]">SHA-1</span>
+              <span className="text-on-surface-variant/50 tracking-wider uppercase text-[10.5px]">SHA-1</span>
               <CopyBtn text={result.sha1} id="sha1" />
             </div>
-            <div className="bg-black/40 rounded-lg p-2 text-[10px] text-on-surface-variant break-all font-mono-data select-all">{result.sha1}</div>
+            <div className="bg-black/40 rounded-lg p-2 text-[11px] text-on-surface-variant break-all font-mono-data select-all">{result.sha1}</div>
           </div>
         )}
       </div>
@@ -86,10 +86,10 @@ export default function ResultDisplay({ tool, result, copied, copyToClipboard })
         {items.map(item => (
           <div key={item.id}>
             <div className="flex items-center justify-between mb-1">
-              <span className="text-on-surface-variant/50 tracking-wider uppercase text-[9px]">{item.label}</span>
+              <span className="text-on-surface-variant/50 tracking-wider uppercase text-[10.5px]">{item.label}</span>
               <CopyBtn text={item.value} id={item.id} />
             </div>
-            <div className="bg-black/40 rounded-lg p-2 text-[10px] text-on-surface-variant break-all font-mono-data select-all">{item.value}</div>
+            <div className="bg-black/40 rounded-lg p-2 text-[11px] text-on-surface-variant break-all font-mono-data select-all">{item.value}</div>
           </div>
         ))}
       </div>

@@ -335,7 +335,7 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
           <h2 className="font-label-caps text-label-caps text-primary-fixed-dim tracking-[0.25em] text-xs font-bold leading-none">
             {mode === 'CREATE' ? 'CREATE YOUR VAULT PIN' : mode === 'CONFIRM' ? 'CONFIRM YOUR VAULT PIN' : 'UNLOCK YOUR VAULT'}
           </h2>
-          <p className="font-mono-data text-[7.5px] text-on-surface-variant/40 tracking-wider uppercase mt-1">
+          <p className="font-mono-data text-[10px] text-on-surface-variant/40 tracking-wider uppercase mt-1">
             {mode !== 'UNLOCK' ? 'CHOOSE 4 DIGITS. THIS REPLACES THE CLOCK CODE.' : usesClockCode ? 'FINGERPRINT, OR CURRENT TIME AS HHMM' : 'FINGERPRINT OR VAULT PIN'}
           </p>
         </div>
@@ -394,9 +394,9 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
         />
 
         {/* Dynamic scrolling Diagnostic Logs panel */}
-        <div className="w-full bg-black/60 rounded border border-outline-variant/20 p-2.5 h-20 overflow-y-auto scroll-container font-mono-data text-[7.5px] leading-relaxed text-on-surface-variant flex flex-col gap-1.5">
+        <div className="w-full bg-black/60 rounded border border-outline-variant/20 p-2.5 h-20 overflow-y-auto scroll-container font-mono-data text-[10px] leading-relaxed text-on-surface-variant flex flex-col gap-1.5">
           {logs.map((log, idx) => (
-            <p key={idx} className="truncate select-text">
+            <p key={idx} className="shrink-0 truncate select-text">
               {log}
             </p>
           ))}

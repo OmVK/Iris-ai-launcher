@@ -21,6 +21,7 @@ export const useThemeStore = create((set, get) => ({
     } catch { return false }
   })(),
   dpiScale: getLSNum('dpi_scale', 100),
+  textSize: getLSNum('text_size', 100),
   gridColumns: getLSNum('grid_columns', 5),
   gridRows: getLSNum('grid_rows', 5),
   homeIconSize: getLSNum('home_icon_size', 100),
@@ -80,6 +81,7 @@ export const useThemeStore = create((set, get) => ({
   },
   setHasCustomWallpaper: (v) => set({ hasCustomWallpaper: v }),
   setDpiScale: (v) => { try { localStorage.setItem('dpi_scale', v) } catch {} set({ dpiScale: v }) },
+  setTextSize: (v) => { try { localStorage.setItem('text_size', v) } catch {} set({ textSize: v }) },
   setGridColumns: (v) => { try { localStorage.setItem('grid_columns', v) } catch {} set({ gridColumns: v }) },
   setGridRows: (v) => { try { localStorage.setItem('grid_rows', v) } catch {} set({ gridRows: v }) },
   setHomeIconSize: (v) => { try { localStorage.setItem('home_icon_size', v) } catch {} set({ homeIconSize: v }) },

@@ -8,7 +8,7 @@ export default function SetupReadyStep({ city, onComplete }) {
         <h2 className="text-base font-bold text-success uppercase tracking-widest neon-glow">
           All set
         </h2>
-        <p className="text-[9px] text-on-surface-variant/70 uppercase tracking-wider mt-0.5">
+        <p className="text-[10.5px] text-on-surface-variant/70 uppercase tracking-wider mt-0.5">
           IRIS is ready to use
         </p>
       </div>
@@ -17,7 +17,7 @@ export default function SetupReadyStep({ city, onComplete }) {
         <span className="material-symbols-outlined text-3xl text-success">check_circle</span>
       </div>
 
-      <div className="bg-black/60 border border-success/30 rounded-xl p-3 text-left space-y-2 text-[10px] font-mono">
+      <div className="bg-black/60 border border-success/30 rounded-xl p-3 text-left space-y-2 text-[11px] font-mono">
         <div className="flex justify-between items-center text-white/90">
           <span>VERSION</span>
           <span className="text-success font-bold">{APP_VERSION}</span>
@@ -49,7 +49,7 @@ export default function SetupReadyStep({ city, onComplete }) {
         <button
           type="button"
           onClick={() => onComplete({ startTour: false })}
-          className="w-full py-2.5 bg-white/5 border border-white/10 text-white/80 font-semibold rounded-xl hover:bg-white/10 transition-all active:scale-95 uppercase tracking-widest text-[10px]"
+          className="w-full py-2.5 bg-white/5 border border-white/10 text-white/80 font-semibold rounded-xl hover:bg-white/10 transition-all active:scale-95 uppercase tracking-widest text-[11px]"
         >
           GO TO HOME SCREEN
         </button>

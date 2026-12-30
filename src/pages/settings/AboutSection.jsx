@@ -119,11 +119,11 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
         <div className="flex flex-col gap-2">
           <Row label="App" value="IRIS AI Launcher" />
           <div className="flex items-center justify-between gap-2 cursor-pointer select-none" onClick={handleVersionTap}>
-            <span className="text-on-surface-variant/40 text-[9px] uppercase shrink-0">Version</span>
-            <span className="text-on-surface-variant text-right text-[10px] break-all hover:text-cyan-400 transition-colors">v{APP_VERSION}</span>
+            <span className="text-on-surface-variant/40 text-[10.5px] uppercase shrink-0">Version</span>
+            <span className="text-on-surface-variant text-right text-[11px] break-all hover:text-cyan-400 transition-colors">v{APP_VERSION}</span>
           </div>
           {showHint && (
-            <p className="font-mono-data text-[8px] text-cyan-400/50 text-center animate-pulse">Keep tapping...</p>
+            <p className="font-mono-data text-[10px] text-cyan-400/50 text-center animate-pulse">Keep tapping...</p>
           )}
           <Row label="Platform" value={isNative ? `Android ${deviceInfo?.sdkVersion || '—'}` : 'Web Browser'} />
           {deviceInfo && (
@@ -143,7 +143,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
             type="button"
             onClick={handleCheckUpdates}
             disabled={checkingUpdate || downloadProgress !== null}
-            className="w-full py-2 px-3 rounded-xl bg-primary-fixed/15 hover:bg-primary-fixed/25 border border-primary-fixed/35 text-primary-fixed text-[10px] font-bold tracking-wider uppercase transition-all disabled:opacity-50"
+            className="w-full py-2 px-3 rounded-xl bg-primary-fixed/15 hover:bg-primary-fixed/25 border border-primary-fixed/35 text-primary-fixed text-[11px] font-bold tracking-wider uppercase transition-all disabled:opacity-50"
           >
             {checkingUpdate ? 'CHECKING...' : 'CHECK FOR UPDATES'}
           </button>
@@ -152,14 +152,14 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
             <button
               type="button"
               onClick={onTriggerFeatureTour}
-              className="w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/75 text-[10px] font-bold tracking-wider uppercase transition-all"
+              className="w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/75 text-[11px] font-bold tracking-wider uppercase transition-all"
             >
               REPLAY FEATURE TOUR
             </button>
           )}
 
           {updateStatus && (
-            <p className="text-[9.5px] text-white/75 leading-snug">{updateStatus}</p>
+            <p className="text-[10.5px] text-white/75 leading-snug">{updateStatus}</p>
           )}
 
           {downloadProgress !== null && (
@@ -173,12 +173,12 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
 
           {updateInfo?.hasUpdate && (
             <div className="p-2.5 rounded-xl bg-primary-fixed/[0.06] border border-primary-fixed/30 space-y-2">
-              <div className="flex items-center justify-between text-[10px]">
+              <div className="flex items-center justify-between text-[11px]">
                 <span className="text-primary-fixed font-bold">v{updateInfo.latestVersion}</span>
                 {updateInfo.apkSizeMb && <span className="text-white/50">{updateInfo.apkSizeMb}</span>}
               </div>
               {updateInfo.releaseNotes && (
-                <p className="text-[9.5px] text-white/65 font-sans line-clamp-4 whitespace-pre-line">
+                <p className="text-[10.5px] text-white/65 font-sans line-clamp-4 whitespace-pre-line">
                   {updateInfo.releaseNotes}
                 </p>
               )}
@@ -186,7 +186,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
                 type="button"
                 onClick={handleInstallUpdate}
                 disabled={downloadProgress !== null}
-                className="w-full py-1.5 px-3 rounded-lg bg-primary-fixed text-black text-[10px] font-bold uppercase tracking-wider hover:bg-primary-fixed/90 transition-all disabled:opacity-50"
+                className="w-full py-1.5 px-3 rounded-lg bg-primary-fixed text-black text-[11px] font-bold uppercase tracking-wider hover:bg-primary-fixed/90 transition-all disabled:opacity-50"
               >
                 {downloadProgress !== null ? `DOWNLOADING ${downloadProgress}%` : (updateInfo.isPatch ? 'DOWNLOAD & INSTALL PATCH' : 'DOWNLOAD & INSTALL APK')}
               </button>
@@ -195,7 +195,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
         </div>
 
         <div className="border-t border-white/5 pt-3">
-          <p className="text-[9px] text-on-surface-variant/40 uppercase leading-relaxed border-l-2 border-primary-fixed-dim/30 pl-2">
+          <p className="text-[10.5px] text-on-surface-variant/40 uppercase leading-relaxed border-l-2 border-primary-fixed-dim/30 pl-2">
             IRIS is an AI-powered Android launcher with offline voice control, security tools and a private vault.
           </p>
         </div>
@@ -207,8 +207,8 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
 function Row({ label, value }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className="text-on-surface-variant/40 text-[9px] uppercase shrink-0">{label}</span>
-      <span className="text-on-surface-variant text-right text-[10px] break-all">{value}</span>
+      <span className="text-on-surface-variant/40 text-[10.5px] uppercase shrink-0">{label}</span>
+      <span className="text-on-surface-variant text-right text-[11px] break-all">{value}</span>
     </div>
   )
 }

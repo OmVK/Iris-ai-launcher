@@ -3,11 +3,12 @@ import { Preferences } from '@capacitor/preferences'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { APP_VERSION } from './constants'
 import { encryptBackupPayload, decryptBackupPayload } from './encryptedBackup'
+import { PERSONAL_DATA_KEYS, mergeSavedData } from './backupMerge'
 import { isProtectedKey, secureDataReady, SecureStorage, VAULT_FILES_KEY } from './secureStorage'
 
 const BACKUP_VERSION = 1
 
-async function createBackupBundle({ includeVaultFiles = false } = {}) {
+async function createBackupBundle({ includePersonalData = false } = {}) {
   const bundle = {
     version: BACKUP_VERSION,
     createdAt: new Date().toISOString(),
@@ -43,11 +44,13 @@ async function createBackupBundle({ includeVaultFiles = false } = {}) {
     }
   } catch {}
 
-  if (includeVaultFiles) {
+  if (includePersonalData) {
     await secureDataReady
-    const vaultFiles = localStorage.getItem(VAULT_FILES_KEY)
-    if (vaultFiles) bundle.localStorage[VAULT_FILES_KEY] = vaultFiles
-    else if (SecureStorage.hasStored(VAULT_FILES_KEY)) throw new Error('Secure Files could not be unlocked. Restart IRIS and try again.')
+    for (const key of [...PERSONAL_DATA_KEYS, VAULT_FILES_KEY]) {
+      const value = localStorage.getItem(key)
+      if (value) bundle.localStorage[key] = value
+      else if (SecureStorage.hasStored(key)) throw new Error('Some of your data could not be unlocked. Restart IRIS and try again.')
+    }
   }
 
   const storeKeys = [
@@ -108,7 +111,7 @@ export async function exportBackup(filename) {
 
 export async function exportEncryptedBackup(password, filename) {
   try {
-    const bundle = await createBackupBundle({ includeVaultFiles: true })
+    const bundle = await createBackupBundle({ includePersonalData: true })
     const envelope = await encryptBackupPayload(bundle, password)
     const json = JSON.stringify(envelope, null, 2)
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
@@ -170,18 +173,25 @@ export async function importBackup(filePathOrJson, options = {}) {
 
     await secureDataReady
     let migratedCount = 0
+    let failedCount = 0
 
     for (const [key, value] of Object.entries(bundle.localStorage || {})) {
       try {
         if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
-        localStorage.setItem(key, value)
         if (isProtectedKey(key)) {
-          if (await SecureStorage.whenSaved(key) === false) continue
+          const merged = mergeSavedData(key, localStorage.getItem(key), value)
+          localStorage.setItem(key, merged)
+          await SecureStorage.whenSaved(key)
+          if (await SecureStorage.getItem(key) !== merged) throw new Error(`${key} was not saved`)
         } else {
+          localStorage.setItem(key, value)
           try { await Preferences.set({ key, value }) } catch {}
         }
         migratedCount++
-      } catch (e) { /* skip */ }
+      } catch (e) {
+        failedCount++
+        console.warn('Backup entry could not be restored:', key, e)
+      }
     }
 
     for (const [key, value] of Object.entries(bundle.stores || {})) {
@@ -191,7 +201,7 @@ export async function importBackup(filePathOrJson, options = {}) {
       } catch (e) { /* skip */ }
     }
 
-    return { success: true, migratedCount, createdAt: bundle.createdAt, appVersion: bundle.appVersion }
+    return { success: true, migratedCount, failedCount, createdAt: bundle.createdAt, appVersion: bundle.appVersion }
   } catch (e) {
     console.error('Backup import failed:', e)
     return { success: false, error: e.message }

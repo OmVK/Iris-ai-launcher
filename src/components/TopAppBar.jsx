@@ -124,7 +124,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
 
   const { isListening, isSpeaking, isGenerating, showVoiceOverlay, activeUserTranscript, activeAiResponse } = useAssistantStore(useShallow(s => ({ isListening: s.isListening, isSpeaking: s.isSpeaking, isGenerating: s.isGenerating, showVoiceOverlay: s.showVoiceOverlay, activeUserTranscript: s.activeUserTranscript, activeAiResponse: s.activeAiResponse })))
   const totalUnread = useBadgeStore(s => s.totalUnread)
-  const { islandProfile, islandWidthScale, islandHeightScale, islandTopMargin, notifPopupsEnabled } = useThemeStore(useShallow(s => ({ islandProfile: s.islandProfile, islandWidthScale: s.islandWidthScale, islandHeightScale: s.islandHeightScale, islandTopMargin: s.islandTopMargin, notifPopupsEnabled: s.notifPopupsEnabled })))
+  const { islandProfile, islandWidthScale, islandHeightScale, islandTopMargin, notifPopupsEnabled, textSize } = useThemeStore(useShallow(s => ({ islandProfile: s.islandProfile, islandWidthScale: s.islandWidthScale, islandHeightScale: s.islandHeightScale, islandTopMargin: s.islandTopMargin, notifPopupsEnabled: s.notifPopupsEnabled, textSize: s.textSize })))
   const { activeNotification, activeGlow, dismissActive, history } = useNotificationStore(useShallow(s => ({ activeNotification: s.activeNotification, activeGlow: s.activeGlow, dismissActive: s.dismissActive, history: s.history })))
 
   useEffect(() => {
@@ -427,7 +427,8 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
   const hasAiBody = Boolean(isAiActive && !expanded && !isPoppingNotif && (activeUserTranscript || activeAiResponse || aiStepBadges.length > 0 || magicPortalPills.length > 0))
   const notifWidth = Math.min(typeof window !== 'undefined' ? window.innerWidth - 24 : 356, 356)
   // Height accounts for the top 30px camera punch-hole bridge + 62px unobstructed notification bay below the hole
-  const notifHeight = 94
+  const largeTextRoom = Math.max(0, textSize - 100)
+  const notifHeight = 94 + Math.round(largeTextRoom * 0.5)
 
   useEffect(() => {
     const el = aiBodyRef.current
@@ -485,7 +486,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
   }
 
   const expWidth = 360
-  const expHeight = expandedTab === 'zero_screen' ? 330 : expandedTab === 'notif_log' ? 315 : 240
+  const expHeight = expandedTab === 'zero_screen' ? 330 : expandedTab === 'notif_log' ? 315 : 258 + Math.round(largeTextRoom * 2.4)
 
   const aiWakeWidth = Math.min(316, collapsedWidth + 82)
   const aiWakeHeight = collapsedHeight + 10
@@ -740,7 +741,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                     style={{ backgroundColor: activeNotification.color, boxShadow: `0 0 8px ${activeNotification.color}` }}
                   />
                   <span
-                    className="text-[9px] font-bold uppercase tracking-widest truncate font-mono-data"
+                    className="text-[10.5px] font-bold uppercase tracking-widest truncate font-mono-data"
                     style={{ color: activeNotification.color }}
                   >
                     {activeNotification.appName}
@@ -757,7 +758,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
 
                 {/* Right of Punch-Hole: Time + Quick Archive & Close Controls */}
                 <div className="flex items-center justify-end gap-1.5 flex-1 min-w-0 pl-2">
-                  <span className="text-[8.5px] font-mono-data text-white/45">{activeNotification.time}</span>
+                  <span className="text-[10px] font-mono-data text-white/45">{activeNotification.time}</span>
                   <button
                     type="button"
                     onClick={(e) => {
@@ -798,12 +799,12 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
 
                 <div className="flex-1 min-w-0 flex flex-col justify-center">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-bold text-white/95 truncate leading-tight">
+                    <span className="text-[11px] font-bold text-white/95 truncate leading-tight">
                       {activeNotification.title}
                     </span>
                     {activeNotification.scamRisk && (
                       <span
-                        className="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400 text-amber-300 text-[8.5px] font-mono-data font-bold tracking-wider shrink-0 shadow-[0_0_10px_rgba(245,158,11,0.35)]"
+                        className="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400 text-amber-300 text-[10px] font-mono-data font-bold tracking-wider shrink-0 shadow-[0_0_10px_rgba(245,158,11,0.35)]"
                         title={activeNotification.scamRisk}
                       >
                         ⚠ SCAM RISK
@@ -818,13 +819,13 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                           navigator.clipboard?.writeText?.(activeNotification.otpCode)
                           dismissActive()
                         }}
-                        className="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-300 text-[8.5px] font-mono-data font-bold tracking-wider shrink-0 shadow-[0_0_10px_rgba(16,185,129,0.35)] active:scale-95"
+                        className="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400 text-emerald-300 text-[10px] font-mono-data font-bold tracking-wider shrink-0 shadow-[0_0_10px_rgba(16,185,129,0.35)] active:scale-95"
                       >
                         COPY OTP: {activeNotification.otpCode}
                       </button>
                     )}
                   </div>
-                  <p className="text-[10px] text-white/80 line-clamp-2 font-sans mt-0.5 leading-snug">
+                  <p className="text-[11px] text-white/80 line-clamp-2 font-sans mt-0.5 leading-snug">
                     {activeNotification.text}
                   </p>
                 </div>
@@ -852,7 +853,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
           <div className="flex items-center justify-between h-[24px] shrink-0">
             <div className="flex items-center gap-1.5 flex-1 min-w-0 pr-2">
               <span className="material-symbols-outlined text-primary-fixed-dim shrink-0" style={{ fontSize: 13, fontVariationSettings: "'FILL' 1" }}>fingerprint</span>
-              <span className="font-mono-data text-[10px] text-primary-fixed-dim font-bold tracking-wider truncate">{time}</span>
+              <span className="font-mono-data text-[11px] text-primary-fixed-dim font-bold tracking-wider whitespace-nowrap">{time}</span>
             </div>
 
             {/* Center Camera Cutout Clearance (Auto-Adapted to Device Cutout) */}
@@ -860,7 +861,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
 
             <div className="flex items-center justify-end gap-1.5 flex-1 min-w-0 pl-2">
               <span className="material-symbols-outlined text-on-surface-variant/50" style={{ fontSize: 11 }}>{weatherIcon}</span>
-              <span className="font-mono-data text-[9px] text-on-surface-variant/50">{weatherTemp}</span>
+              <span className="font-mono-data text-[10.5px] text-on-surface-variant/50">{weatherTemp}</span>
               <button
                 type="button"
                 onClick={(e) => {
@@ -904,7 +905,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                           }
                         : undefined
                     }
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-medium shrink-0 bg-white/10 border border-white/15 text-white/90 ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium shrink-0 bg-white/10 border border-white/15 text-white/90 ${
                       b.undo ? 'cursor-pointer active:scale-95 hover:bg-white/20 transition-transform' : ''
                     }`}
                     title={b.undo ? 'Tap to Undo' : undefined}
@@ -932,7 +933,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                         window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.value)}`, '_system')
                       }
                     }}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-medium shrink-0 bg-primary-fixed-dim/20 border border-primary-fixed-dim/50 text-primary-fixed-dim active:scale-95 transition-transform"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium shrink-0 bg-primary-fixed-dim/20 border border-primary-fixed-dim/50 text-primary-fixed-dim active:scale-95 transition-transform"
                   >
                     <span>{p.label}</span>
                   </button>
@@ -979,7 +980,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
               }}
             >
               <span className="material-symbols-outlined text-primary-fixed-dim shrink-0" style={{ fontSize: 13, fontVariationSettings: "'FILL' 1" }}>fingerprint</span>
-              <span className="font-mono-data text-[10px] text-primary-fixed-dim font-bold tracking-wider truncate">{time}</span>
+              <span className="font-mono-data text-[11px] text-primary-fixed-dim font-bold tracking-wider whitespace-nowrap">{time}</span>
             </div>
 
             {/* Center reserved gap for the physical punch-hole camera (Auto-Adapted to Device Cutout) */}
@@ -997,7 +998,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                     setNowBarTimer(null)
                     setNowBarRemainingSec(0)
                   }}
-                  className="px-1.5 py-0.5 rounded-full bg-primary-fixed-dim/20 border border-primary-fixed-dim/50 text-primary-fixed-dim font-mono-data text-[8.5px] font-bold tracking-wider shrink-0 active:scale-95"
+                  className="px-1.5 py-0.5 rounded-full bg-primary-fixed-dim/20 border border-primary-fixed-dim/50 text-primary-fixed-dim font-mono-data text-[10px] font-bold tracking-wider shrink-0 active:scale-95"
                 >
                   {`${String(Math.floor(nowBarRemainingSec / 60)).padStart(2, '0')}:${String(nowBarRemainingSec % 60).padStart(2, '0')}`}
                 </button>
@@ -1015,7 +1016,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                   }}
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: 11 }}>mark_email_unread</span>
-                  <span className="font-mono-data text-[8.5px] font-bold">{history.length}</span>
+                  <span className="font-mono-data text-[10px] font-bold">{history.length}</span>
                 </div>
               )}
               <div
@@ -1029,7 +1030,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                 }}
               >
                 <span className="material-symbols-outlined text-on-surface-variant/50" style={{ fontSize: 11 }}>{weatherIcon}</span>
-                <span className="font-mono-data text-[9px] text-on-surface-variant/50">{weatherTemp}</span>
+                <span className="font-mono-data text-[10.5px] text-on-surface-variant/50">{weatherTemp}</span>
               </div>
               <div
                 className="flex items-center gap-0.5"
@@ -1044,7 +1045,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                 <span className={`material-symbols-outlined ${isLowBattery ? 'text-error animate-pulse' : isCharging ? 'text-green-400' : 'text-on-surface-variant/50'}`} style={{ fontSize: 11 }}>
                   {battery.charging ? 'battery_charging_full' : 'battery_full'}
                 </span>
-                <span className={`font-mono-data text-[9px] ${isLowBattery ? 'text-error' : isCharging ? 'text-green-400' : 'text-on-surface-variant/50'}`}>{battery.level}</span>
+                <span className={`font-mono-data text-[10.5px] ${isLowBattery ? 'text-error' : isCharging ? 'text-green-400' : 'text-on-surface-variant/50'}`}>{battery.level}</span>
               </div>
             </div>
           </div>
@@ -1058,7 +1059,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
               <div className="flex items-center justify-between h-[26px] shrink-0">
                 <div className="flex items-center gap-1.5 flex-1 min-w-0">
                   <span className="material-symbols-outlined text-primary-fixed-dim text-xs" style={{ fontVariationSettings: "'FILL' 1" }}>fingerprint</span>
-                  <span className="font-mono-data text-[10px] text-primary-fixed-dim font-bold tracking-wider">{time}</span>
+                  <span className="font-mono-data text-[11px] text-primary-fixed-dim font-bold tracking-wider">{time}</span>
                   {degradedCount > 0 && (
                     <button
                       type="button"
@@ -1072,7 +1073,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                       title="View permission status"
                     >
                       <span className="material-symbols-outlined text-[10px]">warning</span>
-                      <span className="font-mono-data text-[8px] font-bold">{degradedCount}</span>
+                      <span className="font-mono-data text-[10px] font-bold">{degradedCount}</span>
                     </button>
                   )}
                 </div>
@@ -1083,13 +1084,13 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                 <div className="flex items-center justify-end gap-2 flex-1 min-w-0">
                   <div className="flex items-center gap-0.5">
                     <span className="material-symbols-outlined text-on-surface-variant/60 text-xs">{weatherIcon}</span>
-                    <span className="font-mono-data text-[9px] text-on-surface-variant/60">{weatherTemp}</span>
+                    <span className="font-mono-data text-[10.5px] text-on-surface-variant/60">{weatherTemp}</span>
                   </div>
                   <div className="flex items-center gap-0.5">
                     <span className={`material-symbols-outlined text-xs ${isLowBattery ? 'text-error' : isCharging ? 'text-green-400' : 'text-on-surface-variant/60'}`}>
                       {battery.charging ? 'battery_charging_full' : 'battery_full'}
                     </span>
-                    <span className="font-mono-data text-[9px] text-on-surface-variant/60">{battery.level}%</span>
+                    <span className="font-mono-data text-[10.5px] text-on-surface-variant/60">{battery.level}%</span>
                   </div>
                   <button
                     type="button"
@@ -1106,7 +1107,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); setExpandedTab('telemetry'); HapticFeedback.light() }}
-                  className={`py-1 px-1.5 rounded-lg font-mono-data text-[8.5px] font-bold tracking-wider transition-colors truncate ${expandedTab === 'telemetry'
+                  className={`py-1 px-1.5 rounded-lg font-mono-data text-[10px] font-bold tracking-wider transition-colors ${expandedTab === 'telemetry'
                     ? 'bg-primary-fixed-dim/30 text-primary-fixed-dim border border-primary-fixed-dim/40 shadow-[0_0_8px_rgba(var(--primary-rgb),0.25)]'
                     : 'text-white/45 hover:text-white/75'
                     }`}
@@ -1116,7 +1117,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); setExpandedTab('zero_screen'); HapticFeedback.light() }}
-                  className={`py-1 px-1.5 rounded-lg font-mono-data text-[8.5px] font-bold tracking-wider transition-colors flex items-center justify-center gap-1 truncate ${expandedTab === 'zero_screen'
+                  className={`py-1 px-1.5 rounded-lg font-mono-data text-[10px] font-bold tracking-wider transition-colors flex items-center justify-center gap-1 ${expandedTab === 'zero_screen'
                     ? 'bg-[#ff007f]/30 text-[#ff007f] border border-[#ff007f]/40 shadow-[0_0_10px_rgba(255,0,127,0.25)]'
                     : 'text-white/45 hover:text-white/75'
                     }`}
@@ -1127,7 +1128,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); setExpandedTab('notif_log'); HapticFeedback.light() }}
-                  className={`py-1 px-1.5 rounded-lg font-mono-data text-[8.5px] font-bold tracking-wider transition-colors flex items-center justify-center gap-1 truncate ${expandedTab === 'notif_log'
+                  className={`py-1 px-1.5 rounded-lg font-mono-data text-[10px] font-bold tracking-wider transition-colors flex items-center justify-center gap-1 ${expandedTab === 'notif_log'
                     ? 'bg-amber-500/30 text-amber-300 border border-amber-400/50 shadow-[0_0_10px_rgba(245,158,11,0.25)]'
                     : 'text-white/45 hover:text-white/75'
                     }`}

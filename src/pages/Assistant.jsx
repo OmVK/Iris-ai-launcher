@@ -491,11 +491,11 @@ export default function Assistant({
           >
             {llmBackend === 'OLLAMA' && (
               <div className="p-3 border-b border-white/5 flex flex-col gap-2">
-                <div className="flex justify-between items-center text-[10px]">
+                <div className="flex justify-between items-center text-[11px]">
                   <span className="text-white/50 font-mono uppercase">Ollama Server</span>
-                  <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase ${ollamaStatus === 'online' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>{ollamaStatus}</span>
+                  <span className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded uppercase ${ollamaStatus === 'online' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>{ollamaStatus}</span>
                 </div>
-                <div className="flex gap-1.5 text-[10px]">
+                <div className="flex gap-1.5 text-[11px]">
                   <button type="button" onClick={fetchOllamaModels} className="flex-1 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/70">Rescan</button>
                   <button type="button" onClick={() => { setShowOllamaManager(!showOllamaManager); setShowSidebarDrawer(false) }} className="flex-1 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] font-bold">Models</button>
                 </div>
@@ -506,7 +506,7 @@ export default function Assistant({
 
         {/* Toast Feedback Banner */}
         {toastBanner && (
-          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-[#020617]/95 border border-[var(--primary-color)]/40 text-[var(--primary-color)] text-[10.5px] font-mono shadow-xl animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-[#020617]/95 border border-[var(--primary-color)]/40 text-[var(--primary-color)] text-[11px] font-mono shadow-xl animate-in fade-in zoom-in-95 duration-150">
             {toastBanner}
           </div>
         )}
@@ -567,7 +567,7 @@ export default function Assistant({
             {/* Active Incognito Zero-Trace Status Strip */}
             {isPrivateSession && (
               <div className="px-3.5 py-1.5 bg-purple-950/60 border-b border-purple-500/30 flex items-center justify-between gap-2 z-20">
-                <div className="flex items-center gap-1.5 text-[10px] font-mono text-purple-200 truncate">
+                <div className="flex items-center gap-1.5 text-[11px] font-mono text-purple-200 truncate">
                   <span className="material-symbols-outlined text-xs text-purple-300">visibility_off</span>
                   <span className="truncate"><strong>INCOGNITO ZERO-TRACE:</strong> Chats, images &amp; web searches are never saved</span>
                 </div>
@@ -575,14 +575,14 @@ export default function Assistant({
                   <button
                     type="button"
                     onClick={() => { burnIncognitoChat(); showToast('🔥 Incognito memory burned') }}
-                    className="px-2 py-0.5 rounded bg-red-500/20 hover:bg-red-500/30 border border-red-400/40 text-red-200 text-[9.5px] font-mono font-bold transition-colors"
+                    className="px-2 py-0.5 rounded bg-red-500/20 hover:bg-red-500/30 border border-red-400/40 text-red-200 text-[10.5px] font-mono font-bold transition-colors"
                   >
                     🔥 BURN
                   </button>
                   <button
                     type="button"
                     onClick={() => togglePrivate()}
-                    className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white/80 text-[9.5px] font-mono transition-colors"
+                    className="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white/80 text-[10.5px] font-mono transition-colors"
                   >
                     EXIT
                   </button>
@@ -593,12 +593,12 @@ export default function Assistant({
             {/* Missing API Key Banner */}
             {keysLoaded && ((llmBackend === 'GEMINI' && !getGeminiKey()) || (llmBackend === 'GROQ' && !getGroqKey()) || (llmBackend === 'NVIDIA' && !hasNvidiaKey())) && (
               <div className="mx-3 mt-2 z-30 px-3.5 py-2.5 bg-[#020617]/90 backdrop-blur-xl border border-red-500/35 rounded-xl flex flex-col gap-2 shadow-lg">
-                <div className="flex justify-between items-center text-red-400 font-bold uppercase text-[10px]">
+                <div className="flex justify-between items-center text-red-400 font-bold uppercase text-[11px]">
                   <span className="flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-[14px]">key_off</span>
                     <span>{llmBackend} API KEY REQUIRED</span>
                   </span>
-                  <button type="button" onClick={() => setShowKeyInput(!showKeyInput)} className="px-2.5 py-1 bg-white/10 hover:bg-white/15 rounded-lg text-white text-[9.5px]">
+                  <button type="button" onClick={() => setShowKeyInput(!showKeyInput)} className="px-2.5 py-1 bg-white/10 hover:bg-white/15 rounded-lg text-white text-[10.5px]">
                     {showKeyInput ? 'CANCEL' : 'CONFIGURE KEY'}
                   </button>
                 </div>
@@ -611,10 +611,10 @@ export default function Assistant({
                       onChange={e => setTempKeyVal(e.target.value)}
                       className="flex-1 bg-white/5 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white focus:outline-none"
                     />
-                    <button type="button" onClick={() => testConnection(llmBackend, tempKeyVal.trim())} disabled={testingConnection || !tempKeyVal.trim()} className="px-2.5 bg-amber-500/20 text-amber-300 rounded-lg font-bold text-[10px]">
+                    <button type="button" onClick={() => testConnection(llmBackend, tempKeyVal.trim())} disabled={testingConnection || !tempKeyVal.trim()} className="px-2.5 bg-amber-500/20 text-amber-300 rounded-lg font-bold text-[11px]">
                       {testingConnection ? '...' : 'TEST'}
                     </button>
-                    <button type="button" onClick={saveApiKey} className="px-3 bg-[var(--primary-color)] text-[#020617] rounded-lg font-bold text-[10px]">
+                    <button type="button" onClick={saveApiKey} className="px-3 bg-[var(--primary-color)] text-[#020617] rounded-lg font-bold text-[11px]">
                       SAVE
                     </button>
                   </div>
@@ -639,14 +639,14 @@ export default function Assistant({
                     <button
                       type="button"
                       onClick={() => setShowPinFallback(true)}
-                      className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[10px] font-mono uppercase"
+                      className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[11px] font-mono uppercase"
                     >
                       Use vault PIN
                     </button>
                     <button
                       type="button"
                       onClick={() => setChatUnlocked(true)}
-                      className="px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] border border-[rgba(var(--primary-rgb),0.3)] text-[var(--primary-color)] text-[10px] font-mono uppercase"
+                      className="px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] border border-[rgba(var(--primary-rgb),0.3)] text-[var(--primary-color)] text-[11px] font-mono uppercase"
                     >
                       Quick Resume
                     </button>
@@ -704,7 +704,7 @@ export default function Assistant({
                   {isDefaultSingleSystemMsg && (
                     <div className="my-auto py-2 flex flex-col gap-3">
                       <div className="text-center space-y-1">
-                        <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10px] font-mono ${
+                        <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-mono ${
                           isPrivateSession
                             ? 'bg-purple-500/20 border-purple-400/40 text-purple-200'
                             : 'bg-[rgba(var(--primary-rgb),0.12)] border-[rgba(var(--primary-rgb),0.25)] text-[var(--primary-color)]'
@@ -756,7 +756,7 @@ export default function Assistant({
                               <div className="text-xs font-semibold text-white/90 group-hover:text-[var(--primary-color)] transition-colors">
                                 {card.title}
                               </div>
-                              <div className="text-[10.5px] text-white/45 line-clamp-2 mt-0.5 leading-snug">
+                              <div className="text-[11px] text-white/45 line-clamp-3 mt-0.5 leading-snug">
                                 {card.desc}
                               </div>
                             </div>
@@ -804,7 +804,7 @@ export default function Assistant({
                       className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/85 hover:text-[var(--primary-color)] transition-all active:scale-95"
                     >
                       <span className="material-symbols-outlined text-lg text-emerald-400">photo_camera</span>
-                      <span className="text-[9.5px] font-mono font-semibold">Take Photo</span>
+                      <span className="text-[10.5px] font-mono font-semibold">Take Photo</span>
                     </button>
                     <button
                       type="button"
@@ -812,7 +812,7 @@ export default function Assistant({
                       className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/85 hover:text-[var(--primary-color)] transition-all active:scale-95"
                     >
                       <span className="material-symbols-outlined text-lg text-cyan-400">photo_library</span>
-                      <span className="text-[9.5px] font-mono font-semibold">Gallery</span>
+                      <span className="text-[10.5px] font-mono font-semibold">Gallery</span>
                     </button>
                     <button
                       type="button"
@@ -820,7 +820,7 @@ export default function Assistant({
                       className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/85 hover:text-[var(--primary-color)] transition-all active:scale-95"
                     >
                       <span className="material-symbols-outlined text-lg text-amber-400">upload_file</span>
-                      <span className="text-[9.5px] font-mono font-semibold">Text / File</span>
+                      <span className="text-[10.5px] font-mono font-semibold">Text / File</span>
                     </button>
                     <button
                       type="button"
@@ -828,7 +828,7 @@ export default function Assistant({
                       className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/85 hover:text-[var(--primary-color)] transition-all active:scale-95"
                     >
                       <span className="material-symbols-outlined text-lg text-purple-400">content_paste</span>
-                      <span className="text-[9.5px] font-mono font-semibold">Clipboard</span>
+                      <span className="text-[10.5px] font-mono font-semibold">Clipboard</span>
                     </button>
                     <button
                       type="button"
@@ -836,7 +836,7 @@ export default function Assistant({
                       className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/85 hover:text-[var(--primary-color)] transition-all active:scale-95"
                     >
                       <span className="material-symbols-outlined text-lg text-sky-400">notifications</span>
-                      <span className="text-[9.5px] font-mono font-semibold">Notifs</span>
+                      <span className="text-[10.5px] font-mono font-semibold">Notifs</span>
                     </button>
                     <button
                       type="button"
@@ -844,7 +844,7 @@ export default function Assistant({
                       className="flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/85 hover:text-[var(--primary-color)] transition-all active:scale-95"
                     >
                       <span className="material-symbols-outlined text-lg text-rose-400">monitoring</span>
-                      <span className="text-[9.5px] font-mono font-semibold">Device Stats</span>
+                      <span className="text-[10.5px] font-mono font-semibold">Device Stats</span>
                     </button>
                   </div>
                 )}
@@ -860,7 +860,7 @@ export default function Assistant({
                         setWebSearchEnabled(next)
                         showToast(next ? '🌐 Live Web Search Enabled' : '🌐 Live Web Search Off (Auto-detect)')
                       }}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-mono font-semibold shrink-0 transition-all ${
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-mono font-semibold shrink-0 transition-all ${
                         webSearchEnabled
                           ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.25)]'
                           : 'bg-white/5 hover:bg-white/10 border-white/10 text-white/70'
@@ -874,7 +874,7 @@ export default function Assistant({
                     <button
                       type="button"
                       onClick={() => handlePickNativeImage('CAMERA')}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-mono text-white/75 hover:text-[var(--primary-color)] shrink-0 transition-colors"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono text-white/75 hover:text-[var(--primary-color)] shrink-0 transition-colors"
                     >
                       <span className="material-symbols-outlined text-[13px]">photo_camera</span>
                       <span>Camera</span>
@@ -884,7 +884,7 @@ export default function Assistant({
                     <button
                       type="button"
                       onClick={() => handlePickNativeImage('GALLERY')}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-mono text-white/75 hover:text-[var(--primary-color)] shrink-0 transition-colors"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono text-white/75 hover:text-[var(--primary-color)] shrink-0 transition-colors"
                     >
                       <span className="material-symbols-outlined text-[13px]">image</span>
                       <span>Gallery</span>
@@ -894,7 +894,7 @@ export default function Assistant({
                     <button
                       type="button"
                       onClick={() => handleOpenLiveMode()}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[rgba(var(--primary-rgb),0.14)] hover:bg-[rgba(var(--primary-rgb),0.24)] border border-[rgba(var(--primary-rgb),0.3)] text-[10px] font-mono font-bold text-[var(--primary-color)] shrink-0 transition-colors"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[rgba(var(--primary-rgb),0.14)] hover:bg-[rgba(var(--primary-rgb),0.24)] border border-[rgba(var(--primary-rgb),0.3)] text-[11px] font-mono font-bold text-[var(--primary-color)] shrink-0 transition-colors"
                     >
                       <span className="material-symbols-outlined text-[13px]">record_voice_over</span>
                       <span>Live Voice</span>
@@ -908,7 +908,7 @@ export default function Assistant({
                         setWakeWordEnabled(next)
                         showToast(next ? '🎙️ "Hey Iris" Wake Word Active (Screen-On Standby)' : '🎙️ "Hey Iris" Wake Word Off')
                       }}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-mono font-semibold shrink-0 transition-all ${
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-mono font-semibold shrink-0 transition-all ${
                         wakeWordEnabled
                           ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200 shadow-[0_0_10px_rgba(6,182,212,0.25)]'
                           : 'bg-white/5 hover:bg-white/10 border-white/10 text-white/60'
@@ -923,7 +923,7 @@ export default function Assistant({
                     <button
                       type="button"
                       onClick={() => submitPrompt('Good morning')}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-mono text-amber-300/90 hover:text-amber-200 shrink-0 transition-colors"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono text-amber-300/90 hover:text-amber-200 shrink-0 transition-colors"
                     >
                       <span className="material-symbols-outlined text-[13px]">wb_sunny</span>
                       <span>Morning</span>
@@ -932,7 +932,7 @@ export default function Assistant({
                     <button
                       type="button"
                       onClick={() => submitPrompt('Focus mode')}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-mono text-purple-300/90 hover:text-purple-200 shrink-0 transition-colors"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono text-purple-300/90 hover:text-purple-200 shrink-0 transition-colors"
                     >
                       <span className="material-symbols-outlined text-[13px]">self_improvement</span>
                       <span>Focus Mode</span>
@@ -941,7 +941,7 @@ export default function Assistant({
                     <button
                       type="button"
                       onClick={() => submitPrompt('Boost RAM and check battery status')}
-                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] font-mono text-emerald-300/90 hover:text-emerald-200 shrink-0 transition-colors"
+                      className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono text-emerald-300/90 hover:text-emerald-200 shrink-0 transition-colors"
                     >
                       <span className="material-symbols-outlined text-[13px]">bolt</span>
                       <span>Boost &amp; Status</span>
@@ -951,7 +951,7 @@ export default function Assistant({
                     <button
                       type="button"
                       onClick={() => setShowDiagTerminal(!showDiagTerminal)}
-                      className={`flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-mono shrink-0 transition-colors ${
+                      className={`flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-mono shrink-0 transition-colors ${
                         showDiagTerminal
                           ? 'bg-[rgba(var(--primary-rgb),0.2)] border-[var(--primary-color)]/40 text-[var(--primary-color)]'
                           : 'bg-white/5 hover:bg-white/10 border-white/10 text-white/55'
@@ -970,8 +970,8 @@ export default function Assistant({
                       <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/10 border border-[var(--primary-color)]/40 w-fit">
                         <img src={attachedImage.dataUrl} alt="Preview" className="w-10 h-10 rounded-lg object-cover border border-white/15" />
                         <div className="flex flex-col">
-                          <span className="text-[10.5px] font-mono text-white/90 truncate max-w-[150px]">{attachedImage.name}</span>
-                          <span className="text-[9px] font-mono text-emerald-300">Vision Ready (Gemini &amp; Groq)</span>
+                          <span className="text-[11px] font-mono text-white/90 truncate max-w-[150px]">{attachedImage.name}</span>
+                          <span className="text-[10.5px] font-mono text-emerald-300">Vision Ready (Gemini &amp; Groq)</span>
                         </div>
                         <button
                           type="button"
@@ -986,8 +986,8 @@ export default function Assistant({
                       <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/10 border border-amber-400/40 w-fit">
                         <span className="material-symbols-outlined text-amber-300 text-lg">description</span>
                         <div className="flex flex-col">
-                          <span className="text-[10.5px] font-mono text-white/90 truncate max-w-[160px]">{attachedFile.name}</span>
-                          <span className="text-[9px] font-mono text-amber-300">{Math.max(1, Math.round((attachedFile.size || 500) / 1024))} KB • Text Attached</span>
+                          <span className="text-[11px] font-mono text-white/90 truncate max-w-[160px]">{attachedFile.name}</span>
+                          <span className="text-[10.5px] font-mono text-amber-300">{Math.max(1, Math.round((attachedFile.size || 500) / 1024))} KB • Text Attached</span>
                         </div>
                         <button
                           type="button"
@@ -1017,14 +1017,14 @@ export default function Assistant({
                       <button
                         type="button"
                         onClick={() => { try { handleExitLiveModeOnly() } catch { setIsLiveVoice(false) } }}
-                        className="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 font-mono font-bold text-[10.5px] tracking-widest transition-all"
+                        className="flex-1 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/80 font-mono font-bold text-[11px] tracking-widest transition-all"
                       >
                         BACK TO TEXT
                       </button>
                       <button
                         type="button"
                         onClick={() => { isSpeaking ? stopSpeaking() : (isListening ? stopVoiceInput() : startVoiceInput()) }}
-                        className={`flex-1 py-2.5 rounded-xl font-mono font-bold text-[10.5px] tracking-widest transition-all ${
+                        className={`flex-1 py-2.5 rounded-xl font-mono font-bold text-[11px] tracking-widest transition-all ${
                           isListening
                             ? 'bg-[rgba(var(--primary-rgb),0.2)] border border-[var(--primary-color)]/40 text-[var(--primary-color)] animate-pulse'
                             : 'bg-white/10 hover:bg-white/15 text-white'
@@ -1035,7 +1035,7 @@ export default function Assistant({
                       <button
                         type="button"
                         onClick={() => { try { handleStopLiveModeCompletely() } catch { setIsLiveVoice(false) } }}
-                        className="flex-1 py-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-300 font-mono font-bold text-[10.5px] tracking-widest transition-all"
+                        className="flex-1 py-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-300 font-mono font-bold text-[11px] tracking-widest transition-all"
                       >
                         END LIVE
                       </button>

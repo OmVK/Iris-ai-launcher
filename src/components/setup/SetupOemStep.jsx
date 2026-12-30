@@ -7,7 +7,7 @@ export default function SetupOemStep({ oemData, oemBatteryDone, onOpenOemSetting
         <h2 className="text-base font-bold text-[#ff9800] uppercase tracking-widest">
           Background Protection
         </h2>
-        <p className="text-[9px] text-[#ff9800]/80 uppercase tracking-wider mt-0.5">
+        <p className="text-[10.5px] text-[#ff9800]/80 uppercase tracking-wider mt-0.5">
           For {oemData?.brand || 'your'} phones
         </p>
       </div>
@@ -17,13 +17,13 @@ export default function SetupOemStep({ oemData, oemBatteryDone, onOpenOemSetting
       </div>
 
       <div className="text-left bg-black/50 border border-[#ff9800]/25 rounded-xl p-3.5 space-y-2.5">
-        <p className="text-[10px] text-white/90 leading-relaxed font-sans">
+        <p className="text-[11px] text-white/90 leading-relaxed font-sans">
           Your phone may stop IRIS in the background to save power. To keep voice control, widgets and reminders working, exempt IRIS from battery killers:
         </p>
 
         {oemData?.steps && (
           <div className="bg-[#ff9800]/10 border border-[#ff9800]/20 rounded-lg p-2.5">
-            <p className="text-[10px] text-[#ff9800] font-semibold leading-relaxed font-mono">
+            <p className="text-[11px] text-[#ff9800] font-semibold leading-relaxed font-mono">
               {oemData.steps}
             </p>
           </div>
@@ -43,7 +43,7 @@ export default function SetupOemStep({ oemData, oemBatteryDone, onOpenOemSetting
         <button
           type="button"
           onClick={onBatteryOptimization}
-          className="w-full py-2 bg-white/5 border border-white/10 text-white/70 font-semibold rounded-lg hover:bg-white/10 transition-all active:scale-95 uppercase tracking-widest text-[10px] flex items-center justify-center gap-2"
+          className="w-full py-2 bg-white/5 border border-white/10 text-white/70 font-semibold rounded-lg hover:bg-white/10 transition-all active:scale-95 uppercase tracking-widest text-[11px] flex items-center justify-center gap-2"
         >
           <span className="material-symbols-outlined text-sm">battery_charging_full</span>
           ALLOW IN BACKGROUND
@@ -51,7 +51,7 @@ export default function SetupOemStep({ oemData, oemBatteryDone, onOpenOemSetting
       </div>
 
       {oemBatteryDone && (
-        <p className="text-[9px] text-success uppercase tracking-widest animate-fade-in font-bold">
+        <p className="text-[10.5px] text-success uppercase tracking-widest animate-fade-in font-bold">
           [✓] System settings opened — confirm exemption and proceed
         </p>
       )}
@@ -59,7 +59,7 @@ export default function SetupOemStep({ oemData, oemBatteryDone, onOpenOemSetting
       <button
         type="button"
         onClick={onNext}
-        className="w-full py-2.5 bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold rounded-lg hover:bg-primary-fixed-dim/30 transition-all active:scale-95 uppercase tracking-widest text-[10px]"
+        className="w-full py-2.5 bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold rounded-lg hover:bg-primary-fixed-dim/30 transition-all active:scale-95 uppercase tracking-widest text-[11px]"
       >
         {oemBatteryDone ? 'CONTINUE' : 'SKIP FOR NOW'}
       </button>

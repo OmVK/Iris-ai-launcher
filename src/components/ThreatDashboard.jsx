@@ -95,13 +95,13 @@ export default function ThreatDashboard({ glassBg, onTriggerVault }) {
           </span>
         </div>
         <div className="flex-1">
-          <p className="font-mono-data text-[10px] text-white/60 uppercase tracking-widest">Security Score</p>
+          <p className="font-mono-data text-[11px] text-white/60 uppercase tracking-widest">Security Score</p>
           <p className="font-mono-data text-xs text-white/90 mt-0.5">
             {scanResults ? `${scanResults.threats.length} issue(s) detected` : securityLog.lastScan ? `Last scan: ${new Date(securityLog.lastScan).toLocaleDateString()}` : 'No scans yet'}
           </p>
         </div>
         <button onClick={runSecurityScan} disabled={scanning}
-          className="px-3 py-1.5 rounded-lg border border-[#00f2ff]/30 text-[#00f2ff] font-mono-data text-[9px] uppercase tracking-wider hover:bg-[#00f2ff]/10 active:scale-95 transition-all disabled:opacity-40">
+          className="px-3 py-1.5 rounded-lg border border-[#00f2ff]/30 text-[#00f2ff] font-mono-data text-[10.5px] uppercase tracking-wider hover:bg-[#00f2ff]/10 active:scale-95 transition-all disabled:opacity-40">
           {scanning ? 'SCANNING...' : 'RUN SCAN'}
         </button>
       </div>
@@ -111,10 +111,10 @@ export default function ThreatDashboard({ glassBg, onTriggerVault }) {
         <>
           {/* Device Info */}
           <div className="p-3 rounded-xl border border-white/10" style={{ backgroundColor: glassBg }}>
-            <p className="font-mono-data text-[9px] text-white/40 uppercase tracking-widest mb-2">Vault Status</p>
+            <p className="font-mono-data text-[10.5px] text-white/40 uppercase tracking-widest mb-2">Vault Status</p>
             <div className="grid grid-cols-2 gap-2">
               {Object.entries(scanResults.info).map(([key, val]) => (
-                <div key={key} className="flex justify-between text-[9px] font-mono-data">
+                <div key={key} className="flex justify-between text-[10.5px] font-mono-data">
                   <span className="text-white/40 uppercase">{key.replace(/([A-Z])/g, ' $1').trim()}</span>
                   <span className={`font-bold ${val === 'YES' ? 'text-[#39ff14]' : val === 'NO' ? 'text-red-400' : 'text-white/70'}`}>{val}</span>
                 </div>
@@ -124,7 +124,7 @@ export default function ThreatDashboard({ glassBg, onTriggerVault }) {
 
           {scanResults.photoCount > 0 && onTriggerVault && (
             <button onClick={() => { setVaultTab('THREATS'); onTriggerVault() }}
-              className="w-full py-2 rounded-lg border border-[#00f2ff]/30 text-[#00f2ff] font-mono-data text-[9px] uppercase tracking-wider active:scale-95 transition-all">
+              className="w-full py-2 rounded-lg border border-[#00f2ff]/30 text-[#00f2ff] font-mono-data text-[10.5px] uppercase tracking-wider active:scale-95 transition-all">
               View photos in vault
             </button>
           )}
@@ -132,16 +132,16 @@ export default function ThreatDashboard({ glassBg, onTriggerVault }) {
           {/* Threats */}
           {scanResults.threats.length > 0 && (
             <div className="space-y-2">
-              <p className="font-mono-data text-[9px] text-white/40 uppercase tracking-widest">Detected Issues</p>
+              <p className="font-mono-data text-[10.5px] text-white/40 uppercase tracking-widest">Detected Issues</p>
               {scanResults.threats.map(threat => (
                 <div key={threat.id} className="flex items-start gap-3 p-3 rounded-xl border border-white/10" style={{ backgroundColor: glassBg }}>
                   <span className="material-symbols-outlined text-sm mt-0.5" style={{ color: severityColor[threat.severity] }}>{threat.icon}</span>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-data text-[10px] text-white/90 font-bold">{threat.title}</span>
-                      <span className="font-mono-data text-[7px] uppercase px-1.5 py-0.5 rounded" style={{ backgroundColor: severityColor[threat.severity] + '20', color: severityColor[threat.severity] }}>{threat.severity}</span>
+                      <span className="font-mono-data text-[11px] text-white/90 font-bold">{threat.title}</span>
+                      <span className="font-mono-data text-[10px] uppercase px-1.5 py-0.5 rounded" style={{ backgroundColor: severityColor[threat.severity] + '20', color: severityColor[threat.severity] }}>{threat.severity}</span>
                     </div>
-                    <p className="font-mono-data text-[9px] text-white/50 mt-0.5">{threat.desc}</p>
+                    <p className="font-mono-data text-[10.5px] text-white/50 mt-0.5">{threat.desc}</p>
                   </div>
                 </div>
               ))}
@@ -151,7 +151,7 @@ export default function ThreatDashboard({ glassBg, onTriggerVault }) {
           {scanResults.threats.length === 0 && (
             <div className="p-4 rounded-xl border border-[#39ff14]/20 text-center" style={{ backgroundColor: glassBg }}>
               <span className="material-symbols-outlined text-[#39ff14] text-2xl">verified_user</span>
-              <p className="font-mono-data text-[10px] text-[#39ff14] mt-2 uppercase tracking-widest">No Issues Found In These Checks</p>
+              <p className="font-mono-data text-[11px] text-[#39ff14] mt-2 uppercase tracking-widest">No Issues Found In These Checks</p>
             </div>
           )}
         </>

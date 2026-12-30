@@ -34,12 +34,12 @@ export default function SetupWelcomeStep({ oemInfo, onNext }) {
         <h1 className="text-2xl font-black tracking-[0.25em] text-primary-fixed-dim neon-glow uppercase">
           IRIS
         </h1>
-        <p className="text-[10px] tracking-widest text-primary-fixed-dim/70 uppercase mt-1">
+        <p className="text-[11px] tracking-widest text-primary-fixed-dim/70 uppercase mt-1">
           AI launcher v{APP_VERSION}
         </p>
       </div>
 
-      <div className="p-3 bg-black/60 border border-primary-fixed-dim/20 rounded-xl text-left space-y-1.5 text-[10px] font-mono">
+      <div className="p-3 bg-black/60 border border-primary-fixed-dim/20 rounded-xl text-left space-y-1.5 text-[11px] font-mono">
         <div className="flex justify-between text-on-surface-variant/60">
           <span>PHONE</span>
           <span className="text-primary-fixed-dim font-bold">{hostDisplay}</span>
@@ -55,7 +55,7 @@ export default function SetupWelcomeStep({ oemInfo, onNext }) {
       </div>
 
       <div className="space-y-2">
-        <p className="text-[9px] uppercase tracking-widest text-on-surface-variant/70 font-bold">
+        <p className="text-[10.5px] uppercase tracking-widest text-on-surface-variant/70 font-bold">
           Choose a color
         </p>
         <div className="flex items-center justify-center gap-2">

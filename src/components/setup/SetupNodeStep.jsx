@@ -46,7 +46,7 @@ export default function SetupNodeStep({
         <h2 className="text-base font-bold text-primary-fixed-dim uppercase tracking-widest">
           Weather
         </h2>
-        <p className="text-[9px] text-on-surface-variant/70 uppercase tracking-wider mt-0.5">
+        <p className="text-[10.5px] text-on-surface-variant/70 uppercase tracking-wider mt-0.5">
           Choose your city
         </p>
       </div>
@@ -55,7 +55,7 @@ export default function SetupNodeStep({
         <span className="material-symbols-outlined text-2xl text-primary-fixed-dim">satellite_alt</span>
       </div>
 
-      <p className="text-[10px] text-on-surface-variant/80 uppercase leading-relaxed font-sans">
+      <p className="text-[11px] text-on-surface-variant/80 uppercase leading-relaxed font-sans">
         {detected
           ? 'We found your city from your location.'
           : 'Use your location or pick a city for the weather.'}
@@ -80,7 +80,7 @@ export default function SetupNodeStep({
               type="button"
               disabled={detectingLocation}
               onClick={onDetectLocation}
-              className="w-full py-2.5 bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold rounded-xl hover:bg-primary-fixed-dim/25 transition-all active:scale-95 uppercase tracking-widest text-[10px] flex items-center justify-center gap-2"
+              className="w-full py-2.5 bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold rounded-xl hover:bg-primary-fixed-dim/25 transition-all active:scale-95 uppercase tracking-widest text-[11px] flex items-center justify-center gap-2"
             >
               <span className="material-symbols-outlined text-sm">
                 {detectingLocation ? 'refresh' : 'near_me'}
@@ -91,7 +91,7 @@ export default function SetupNodeStep({
 
           <div className="flex items-center gap-2 my-1">
             <div className="h-px bg-white/10 flex-1" />
-            <span className="text-[8px] text-on-surface-variant/50 uppercase">OR TYPE A CITY</span>
+            <span className="text-[10px] text-on-surface-variant/50 uppercase">OR TYPE A CITY</span>
             <div className="h-px bg-white/10 flex-1" />
           </div>
 
@@ -110,7 +110,7 @@ export default function SetupNodeStep({
                 key={p}
                 type="button"
                 onClick={() => chooseCity(p)}
-                className={`px-2 py-1 rounded text-[9px] font-bold uppercase tracking-wider border transition-all ${
+                className={`px-2 py-1 rounded text-[10.5px] font-bold uppercase tracking-wider border transition-all ${
                   city === p
                     ? 'bg-primary-fixed-dim/30 border-primary-fixed-dim text-primary-fixed-dim shadow-[0_0_10px_rgba(var(--primary-rgb),0.3)]'
                     : 'bg-black/40 border-white/10 text-on-surface-variant/70 hover:border-white/20'

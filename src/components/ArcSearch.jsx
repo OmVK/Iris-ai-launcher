@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useSearchViewModel } from '../utils/SearchViewModel'
 import { safeEvaluate } from '../utils/safeMath'
 import { useThemeStore } from '../stores/themeStore'
+import { useAppStore } from '../stores/appStore'
 import { useAppsStore } from '../stores/appsStore'
 import { getIconContainerStyle } from '../utils/IconShapeMask'
 import { animateSpring, SPRING_PRESETS } from '../utils/springPhysics'
@@ -305,7 +306,7 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
               className="flex items-center gap-1.5 cursor-pointer group truncate"
               title="Tap to rename folder"
             >
-              <span className="text-xs font-bold font-mono-data text-white/90 uppercase tracking-wider truncate group-hover:text-primary-fixed transition-colors">
+              <span className="text-xs font-bold font-mono-data text-white/90 uppercase truncate group-hover:text-primary-fixed transition-colors">
                 {folderName}
               </span>
               <span className="material-symbols-outlined text-[10px] text-white/30 group-hover:text-primary-fixed/70 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -314,14 +315,14 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
             </div>
           )}
 
-          <span className="text-[9px] font-mono text-primary-fixed/60 bg-primary-fixed/10 px-1.5 py-0.5 rounded border border-primary-fixed/20 flex-shrink-0">
+          <span className="text-[10.5px] font-mono text-primary-fixed/60 bg-primary-fixed/10 px-1.5 py-0.5 rounded border border-primary-fixed/20 flex-shrink-0">
             {favoriteApps.length}
           </span>
 
           {/* Mini preview when collapsed */}
           {!isFolderOpen && favoriteApps.length > 0 && (
             <div className="flex items-center -space-x-1.5 overflow-hidden pl-1 flex-shrink-0">
-              {favoriteApps.slice(0, 4).map(app => (
+              {favoriteApps.slice(0, 3).map(app => (
                 <div key={app.packageId || app.id} className="w-4 h-4 rounded-full border border-black/60 overflow-hidden bg-black/40 flex-shrink-0">
                   {app.icon && typeof app.icon === 'string' && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/')) ? (
                     <img src={app.icon} alt="" className="w-full h-full object-contain" />
@@ -334,7 +335,7 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
           )}
 
           {!isFolderOpen && (
-            <span className="text-[8.5px] font-mono text-white/35 hidden sm:inline tracking-wider truncate">
+            <span className="text-[10px] font-mono text-white/35 hidden sm:inline tracking-wider truncate">
               (PULL DOWN TO EXPAND)
             </span>
           )}
@@ -344,7 +345,7 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
         <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
           <button
             onClick={() => setIsPickerOpen(true)}
-            className="flex items-center gap-1 px-2 py-1 rounded-lg text-[9px] font-mono text-primary-fixed bg-primary-fixed/10 hover:bg-primary-fixed/20 border border-primary-fixed/30 transition-all active:scale-95"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-mono text-primary-fixed bg-primary-fixed/10 hover:bg-primary-fixed/20 border border-primary-fixed/30 transition-all active:scale-95"
             title="Add Apps to Folder"
           >
             <span className="material-symbols-outlined text-xs">add</span>
@@ -395,7 +396,7 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
                 className="border-2 border-dashed border-white/10 hover:border-primary-fixed/40 rounded-xl p-4 flex flex-col items-center justify-center gap-1 cursor-pointer group transition-all"
               >
                 <span className="material-symbols-outlined text-primary-fixed/50 text-2xl group-hover:scale-110 transition-transform">add_circle</span>
-                <span className="text-[10px] font-mono text-white/50 group-hover:text-primary-fixed tracking-wider uppercase">Tap to add your favorite apps</span>
+                <span className="text-[11px] font-mono text-white/50 group-hover:text-primary-fixed tracking-wider uppercase">Tap to add your favorite apps</span>
               </div>
             ) : (
               <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-2.5">
@@ -437,7 +438,7 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
                       </div>
 
                       {/* App Label */}
-                      <span className="text-[9.5px] font-mono-data text-white/80 group-hover:text-primary-fixed truncate max-w-full text-center tracking-tight">
+                      <span className="text-[10.5px] font-mono-data text-white/80 group-hover:text-primary-fixed truncate max-w-full text-center tracking-tight">
                         {app.label || app.name || 'App'}
                       </span>
                     </div>
@@ -451,7 +452,7 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
                   title="Add more apps"
                 >
                   <span className="material-symbols-outlined text-base">add</span>
-                  <span className="text-[8px] font-mono uppercase tracking-wider">ADD</span>
+                  <span className="text-[10px] font-mono uppercase tracking-wider">ADD</span>
                 </button>
               </div>
             )}
@@ -519,7 +520,7 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
                       />
                       <div className="truncate">
                         <p className="text-xs font-mono-data font-semibold truncate">{app.label || app.name || appId}</p>
-                        <p className="text-[8.5px] font-mono text-white/30 truncate">{appId}</p>
+                        <p className="text-[10px] font-mono text-white/30 truncate">{appId}</p>
                       </div>
                     </div>
 
@@ -565,7 +566,10 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
   const effectiveInstalledApps = (installedApps && installedApps.length > 0) ? installedApps : storeInstalledApps
 
   const handleLaunch = React.useCallback((app) => launchApp(app), [launchApp])
-  const handleNavigate = React.useCallback((page) => setActivePage(page), [setActivePage])
+  const handleNavigate = React.useCallback((page, target = null) => {
+    useAppStore.getState().setPageTarget(target)
+    setActivePage(page)
+  }, [setActivePage])
 
   const { 
     query, 
@@ -790,7 +794,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             {/* ALL APPS Chip */}
             <button
               onClick={() => handleModeClick('all')}
-              className={`flex items-center gap-1 text-[10px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
+              className={`flex items-center gap-1 text-[11px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
                 activeSource === 'all' && !query.startsWith('/')
                   ? 'bg-primary-fixed/20 text-primary-fixed border-primary-fixed/40 shadow-[0_0_8px_rgba(var(--primary-rgb),0.2)] font-semibold'
                   : 'bg-white/[0.03] text-white/50 border-white/10 hover:bg-white/[0.08] hover:text-white'
@@ -804,7 +808,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             {/* SHORTCUTS & ACTIONS Chip */}
             <button
               onClick={() => handleModeClick('shortcuts')}
-              className={`flex items-center gap-1 text-[10px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
+              className={`flex items-center gap-1 text-[11px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
                 activeSource === 'shortcuts' || query.trim().startsWith('/shortcuts')
                   ? 'bg-cyan-500/25 text-cyan-300 border-cyan-400/50 shadow-[0_0_10px_rgba(6,182,212,0.3)] font-semibold'
                   : 'bg-white/[0.03] text-white/50 border-white/10 hover:bg-white/[0.08] hover:text-white'
@@ -818,7 +822,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             {/* CALCULATOR Chip */}
             <button
               onClick={() => handleModeClick('calculator')}
-              className={`flex items-center gap-1 text-[10px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
+              className={`flex items-center gap-1 text-[11px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
                 activeSource === 'calculator' || query.trim().startsWith('/calculator')
                   ? 'bg-emerald-500/25 text-emerald-300 border-emerald-400/50 shadow-[0_0_10px_rgba(16,185,129,0.3)] font-semibold'
                   : 'bg-white/[0.03] text-white/50 border-white/10 hover:bg-white/[0.08] hover:text-white'
@@ -832,7 +836,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             {/* UNIT CONVERTER Chip */}
             <button
               onClick={() => handleModeClick('unit')}
-              className={`flex items-center gap-1 text-[10px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
+              className={`flex items-center gap-1 text-[11px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
                 activeSource === 'unit' || query.trim().startsWith('/unit')
                   ? 'bg-purple-500/25 text-purple-300 border-purple-400/50 shadow-[0_0_10px_rgba(168,85,247,0.3)] font-semibold'
                   : 'bg-white/[0.03] text-white/50 border-white/10 hover:bg-white/[0.08] hover:text-white'
@@ -846,7 +850,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             {/* CONTACTS Chip */}
             <button
               onClick={() => handleModeClick('contact')}
-              className={`flex items-center gap-1 text-[10px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
+              className={`flex items-center gap-1 text-[11px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
                 activeSource === 'contact' || query.trim().startsWith('/contact')
                   ? 'bg-sky-500/25 text-sky-300 border-sky-400/50 shadow-[0_0_10px_rgba(56,189,248,0.3)] font-semibold'
                   : 'bg-white/[0.03] text-white/50 border-white/10 hover:bg-white/[0.08] hover:text-white'
@@ -860,7 +864,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             {/* FILES Chip */}
             <button
               onClick={() => handleModeClick('files')}
-              className={`flex items-center gap-1 text-[10px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
+              className={`flex items-center gap-1 text-[11px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
                 activeSource === 'files' || query.trim().startsWith('/files')
                   ? 'bg-amber-500/25 text-amber-300 border-amber-400/50 shadow-[0_0_10px_rgba(245,158,11,0.3)] font-semibold'
                   : 'bg-white/[0.03] text-white/50 border-white/10 hover:bg-white/[0.08] hover:text-white'
@@ -874,7 +878,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             {/* WEB SEARCH Chip */}
             <button
               onClick={() => handleModeClick('search')}
-              className={`flex items-center gap-1 text-[10px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
+              className={`flex items-center gap-1 text-[11px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
                 activeSource === 'search' || query.trim().startsWith('/search')
                   ? 'bg-primary-fixed/25 text-primary-fixed border-primary-fixed/50 shadow-[0_0_10px_rgba(var(--primary-rgb),0.3)] font-semibold'
                   : 'bg-white/[0.03] text-white/50 border-white/10 hover:bg-white/[0.08] hover:text-white'
@@ -890,7 +894,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             {/* DEEP SEARCH Toggle Chip */}
             <button
               onClick={toggleExpandedSearch}
-              className={`flex items-center gap-1 text-[10px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
+              className={`flex items-center gap-1 text-[11px] font-mono-data px-2.5 py-1 rounded-full transition-all flex-shrink-0 active:scale-95 border ${
                 isExpandedSearch
                   ? 'bg-primary-fixed-dim/20 text-primary-fixed border border-primary-fixed/30 shadow-[0_0_10px_rgba(var(--primary-rgb),0.2)] font-semibold'
                   : 'bg-surface-container/50 text-white/50 border border-white/10 hover:bg-white/5'
@@ -917,7 +921,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
 
         {isSearching && (
           <div className="glass-surface border border-primary-fixed/20 rounded-2xl p-4 shadow-lg">
-            <div className="flex items-center gap-2 text-[10px] text-primary-fixed/50 font-mono-data">
+            <div className="flex items-center gap-2 text-[11px] text-primary-fixed/50 font-mono-data">
               <span className="w-1.5 h-1.5 rounded-full bg-primary-fixed animate-pulse" />
               Processing...
             </div>
@@ -943,10 +947,10 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
               >
                 <div className="flex items-center gap-2 mb-2">
                   <span className="material-symbols-outlined text-green-400 text-sm">calculate</span>
-                  <span className="text-[9px] text-green-400/60 uppercase font-mono-data tracking-widest">CALCULATOR</span>
+                  <span className="text-[10.5px] text-green-400/60 uppercase font-mono-data tracking-widest">CALCULATOR</span>
                 </div>
                 <p className="text-sm text-white/90 font-mono-data">{calculatorResult.expression} = <span className="text-green-400 font-bold">{calculatorResult.result}</span></p>
-                <p className="text-[9px] text-green-400/40 mt-1">Tap to copy</p>
+                <p className="text-[10.5px] text-green-400/40 mt-1">Tap to copy</p>
               </button>
             )}
 
@@ -957,10 +961,10 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
               >
                 <div className="flex items-center gap-2 mb-2">
                   <span className="material-symbols-outlined text-purple-400 text-sm">straighten</span>
-                  <span className="text-[9px] text-purple-400/60 uppercase font-mono-data tracking-widest">UNIT CONVERSION</span>
+                  <span className="text-[10.5px] text-purple-400/60 uppercase font-mono-data tracking-widest">UNIT CONVERSION</span>
                 </div>
                 <p className="text-sm text-white/90 font-mono-data">{unitResult.value} {unitResult.fromUnit} = <span className="text-purple-400 font-bold">{unitResult.result} {unitResult.toUnit}</span></p>
-                <p className="text-[9px] text-purple-400/40 mt-1">Tap to copy</p>
+                <p className="text-[10.5px] text-purple-400/40 mt-1">Tap to copy</p>
               </button>
             )}
           </>
@@ -977,7 +981,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
                     </div>
                     <div className="flex-1 min-w-0">
                       <span className="text-sm font-medium truncate flex font-mono-data tracking-wider text-white/90">{res.label}</span>
-                      <span className="text-[10px] text-white/40 font-mono-data block truncate">{res.sublabel}</span>
+                      <span className="text-[11px] text-white/40 font-mono-data block truncate">{res.sublabel}</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-3 pr-2">
@@ -1025,7 +1029,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
                   )}
                   <div className="flex-1 min-w-0">
                     <span className={`text-sm font-medium truncate flex font-mono-data tracking-wider block ${i === 0 ? 'text-primary-fixed' : 'text-white/80'}`}>{res.label}</span>
-                    {res.sublabel && <span className="text-[9px] text-white/30 font-mono-data block truncate">{res.sublabel}</span>}
+                    {res.sublabel && <span className="text-[10.5px] text-white/30 font-mono-data block truncate">{res.sublabel}</span>}
                   </div>
                   {res.type === 'app' && res.infoAction && (
                     <span
@@ -1042,7 +1046,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
                       <span className="material-symbols-outlined text-sm">info</span>
                     </span>
                   )}
-                  {i === 0 && <span className="text-[9px] font-bold text-[#0a0e17] bg-primary-fixed uppercase tracking-widest px-2 py-0.5 rounded shadow-[0_0_8px_rgba(var(--primary-rgb),0.5)]">ENTER</span>}
+                  {i === 0 && <span className="text-[10.5px] font-bold text-[#0a0e17] bg-primary-fixed uppercase tracking-widest px-2 py-0.5 rounded shadow-[0_0_8px_rgba(var(--primary-rgb),0.5)]">ENTER</span>}
                 </button>
               )
             ))}
@@ -1052,7 +1056,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
         {query && results.length === 0 && !isSearching && !calculatorResult && !unitResult && activeSource !== 'calculator' && activeSource !== 'unit' && (
           <div className="glass-surface border border-primary-fixed/10 rounded-2xl p-6 text-center">
             <span className="material-symbols-outlined text-primary-fixed/30 text-4xl block mb-2">search_off</span>
-            <p className="text-[10px] text-primary-fixed/40 font-mono-data uppercase">No results found for &quot;{query}&quot;</p>
+            <p className="text-[11px] text-primary-fixed/40 font-mono-data uppercase">No results found for &quot;{query}&quot;</p>
           </div>
         )}
       </div>

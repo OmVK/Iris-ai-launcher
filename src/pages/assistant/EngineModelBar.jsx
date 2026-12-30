@@ -44,7 +44,7 @@ export default function EngineModelBar({
         <ThemedSelect
           value={activeBackend}
           onChange={e => { onSetBackend(e.target.value); if (e.target.value === 'OLLAMA') onFetchOllamaModels() }}
-          className="appearance-none bg-transparent text-white/90 text-[10.5px] font-semibold px-1.5 py-0.5 focus:outline-none cursor-pointer"
+          className="appearance-none bg-transparent text-white/90 text-[11px] font-semibold px-1.5 py-0.5 focus:outline-none cursor-pointer"
         >
           <option value="GEMINI" className="bg-[#0f172a]">Gemini Auto</option>
           <option value="GROQ" className="bg-[#0f172a]">Groq LPU Auto</option>
@@ -57,7 +57,7 @@ export default function EngineModelBar({
 
       {/* Ollama model selector only when Ollama is active; Cloud engines use Auto-Sync badge */}
       {activeBackend === 'OLLAMA' ? (
-        <div className="relative flex items-center text-[10px] font-mono text-[var(--primary-color)] shrink-0">
+        <div className="relative flex items-center text-[11px] font-mono text-[var(--primary-color)] shrink-0">
           <ThemedSelect
             value={selectedOllamaModel}
             onChange={e => { onSetOllamaModel(e.target.value); localStorage.setItem('ollama_model', e.target.value) }}
@@ -74,7 +74,7 @@ export default function EngineModelBar({
         </div>
       ) : (
         <div
-          className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(var(--primary-rgb),0.1)] border border-[rgba(var(--primary-rgb),0.25)] text-[9.5px] font-mono text-[var(--primary-color)] shrink-0"
+          className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(var(--primary-rgb),0.1)] border border-[rgba(var(--primary-rgb),0.25)] text-[10.5px] font-mono text-[var(--primary-color)] shrink-0"
           title={`Auto-Synced Model: ${activeModelBadge}`}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -87,7 +87,7 @@ export default function EngineModelBar({
         <ThemedSelect
           value={assistantPersona}
           onChange={e => onSetPersona && onSetPersona(e.target.value)}
-          className="appearance-none bg-transparent text-[var(--primary-color)] text-[10.5px] font-semibold pr-3.5 py-0.5 focus:outline-none cursor-pointer"
+          className="appearance-none bg-transparent text-[var(--primary-color)] text-[11px] font-semibold pr-3.5 py-0.5 focus:outline-none cursor-pointer"
           title="Chat Mode"
         >
           {PERSONAS.map(p => (
@@ -104,7 +104,7 @@ export default function EngineModelBar({
         <button
           type="button"
           onClick={onToggleIncognito}
-          className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold transition-all active:scale-95 shrink-0 border ${
+          className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold transition-all active:scale-95 shrink-0 border ${
             isPrivateSession
               ? 'bg-purple-500/25 border-purple-400/60 text-purple-200 shadow-[0_0_12px_rgba(168,85,247,0.4)]'
               : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:bg-white/10'

@@ -197,7 +197,7 @@ export default function IrisAssistantHubSection({
   }
 
   const badge = (
-    <span className="font-mono-data text-[8px] px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold">
+    <span className="font-mono-data text-[10px] px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold">
       {`${llmBackend} · ${assistantPersona || 'CHAT'} · ${voiceEngineProvider}`}
     </span>
   )
@@ -227,7 +227,7 @@ export default function IrisAssistantHubSection({
                 }`}
               >
                 <span className="material-symbols-outlined text-xs">{tab.icon}</span>
-                <span className="font-mono-data text-[7.5px] font-bold tracking-wider truncate w-full text-center">
+                <span className="font-mono-data text-[10px] font-bold w-full text-center">
                   {tab.label}
                 </span>
               </button>
@@ -242,15 +242,15 @@ export default function IrisAssistantHubSection({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-sm text-primary-fixed-dim">home</span>
-                    <span className="text-[9px] font-bold font-mono text-white uppercase tracking-wider">DEFAULT HOME LAUNCHER</span>
+                    <span className="text-[10.5px] font-bold font-mono text-white uppercase tracking-wider">DEFAULT HOME LAUNCHER</span>
                   </div>
-                  <span className={`text-[7px] font-mono px-1.5 py-0.5 rounded border ${
+                  <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
                     roleStatus.isDefaultHome ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                   }`}>
                     {roleStatus.isDefaultHome ? 'ACTIVE DEFAULT' : 'NOT DEFAULT'}
                   </span>
                 </div>
-                <button type="button" onClick={handleSetDefaultHome} className="w-full py-1.5 rounded-lg bg-primary-fixed-dim/20 hover:bg-primary-fixed-dim/30 border border-primary-fixed-dim/40 text-primary-fixed-dim font-mono font-bold text-[9px] uppercase tracking-wider transition-all active:scale-95">
+                <button type="button" onClick={handleSetDefaultHome} className="w-full py-1.5 rounded-lg bg-primary-fixed-dim/20 hover:bg-primary-fixed-dim/30 border border-primary-fixed-dim/40 text-primary-fixed-dim font-mono font-bold text-[10.5px] uppercase tracking-wider transition-all active:scale-95">
                   {roleStatus.isDefaultHome ? 'CHANGE DEFAULT HOME APP' : 'SET AS DEFAULT HOME'}
                 </button>
               </div>
@@ -259,15 +259,15 @@ export default function IrisAssistantHubSection({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-sm text-cyan-400">assistant</span>
-                    <span className="text-[9px] font-bold font-mono text-white uppercase tracking-wider">DEFAULT DIGITAL ASSISTANT</span>
+                    <span className="text-[10.5px] font-bold font-mono text-white uppercase tracking-wider">DEFAULT DIGITAL ASSISTANT</span>
                   </div>
-                  <span className={`text-[7px] font-mono px-1.5 py-0.5 rounded border ${
+                  <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
                     roleStatus.isDefaultAssistant ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                   }`}>
                     {roleStatus.isDefaultAssistant ? 'ACTIVE DEFAULT' : 'NOT DEFAULT'}
                   </span>
                 </div>
-                <button type="button" onClick={() => openSystemSettings('assistant')} className="w-full py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-mono font-bold text-[9px] uppercase tracking-wider transition-all active:scale-95">
+                <button type="button" onClick={() => openSystemSettings('assistant')} className="w-full py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-mono font-bold text-[10.5px] uppercase tracking-wider transition-all active:scale-95">
                   {roleStatus.isDefaultAssistant ? 'CONFIGURE DIGITAL ASSISTANT' : 'SET DEFAULT DIGITAL ASSISTANT'}
                 </button>
               </div>
@@ -275,17 +275,17 @@ export default function IrisAssistantHubSection({
 
             <div className="p-2.5 rounded-xl bg-black/35 border border-white/10 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[8px] text-cyan-400 font-bold uppercase font-mono-data tracking-wider">
+                <p className="text-[10px] text-cyan-400 font-bold uppercase font-mono-data tracking-wider">
                   FLOATING ASSISTANT
                 </p>
-                <p className="text-[7.5px] font-mono text-white/50 leading-relaxed mt-0.5">
+                <p className="text-[10px] font-mono text-white/50 leading-relaxed mt-0.5">
                   Talk to IRIS from any screen. Tap to open the full chat.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent('iris-activate-assistant'))}
-                className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-mono text-[8px] font-bold uppercase shrink-0 active:scale-95 transition-all"
+                className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-mono text-[10px] font-bold uppercase shrink-0 active:scale-95 transition-all"
               >
                 TEST WAKE
               </button>
@@ -293,10 +293,10 @@ export default function IrisAssistantHubSection({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-[8px] text-cyan-400 font-bold uppercase font-mono-data tracking-wider">
+                <p className="text-[10px] text-cyan-400 font-bold uppercase font-mono-data tracking-wider">
                   CHOOSE 1 PRIMARY AI ACTIVATION METHOD
                 </p>
-                <span className="text-[7px] font-mono text-white/45 uppercase">SINGLE EXCLUSIVE MODE</span>
+                <span className="text-[10px] font-mono text-white/45 uppercase">SINGLE EXCLUSIVE MODE</span>
               </div>
 
               <div className="grid grid-cols-2 gap-1.5 font-mono">
@@ -315,7 +315,7 @@ export default function IrisAssistantHubSection({
                     >
                       <div className="flex items-center justify-between w-full mb-1">
                         <span className={`material-symbols-outlined text-xs ${isSelected ? 'text-cyan-400' : 'text-white/40'}`}>{m.icon}</span>
-                        <span className={`text-[6.5px] px-1.5 py-0.2 rounded border ${
+                        <span className={`text-[10px] px-1.5 py-0.2 rounded border ${
                           isSelected
                             ? 'bg-cyan-500/25 border-cyan-400/60 text-cyan-200 font-bold'
                             : 'bg-white/5 border-white/10 text-white/40'
@@ -323,8 +323,8 @@ export default function IrisAssistantHubSection({
                           {isSelected ? 'ACTIVE' : m.tag}
                         </span>
                       </div>
-                      <span className="text-[9px] font-bold truncate">{m.label}</span>
-                      <span className="text-[7px] text-white/45 truncate mt-0.5">{m.desc}</span>
+                      <span className="text-[10.5px] font-bold">{m.label}</span>
+                      <span className="text-[10px] text-white/45 mt-0.5">{m.desc}</span>
                     </button>
                   )
                 })}
@@ -332,14 +332,14 @@ export default function IrisAssistantHubSection({
 
               {assistantActivationMode === 'WRIST_SHAKE' && (
                 <div className="p-2.5 rounded-xl bg-cyan-950/30 border border-cyan-500/30 space-y-1.5">
-                  <p className="text-[8px] text-cyan-300 font-bold font-mono uppercase">WRIST SHAKE SENSITIVITY</p>
+                  <p className="text-[10px] text-cyan-300 font-bold font-mono uppercase">WRIST SHAKE SENSITIVITY</p>
                   <SettingOptionGrid options={SHAKE_SENSITIVITY_OPTIONS} value={shakeSensitivity || 'NORMAL'} onChange={setShakeSensitivity} columns={3} />
                 </div>
               )}
 
               {assistantActivationMode === 'HOME_GESTURE' && (
                 <div className="p-2.5 rounded-xl bg-cyan-950/30 border border-cyan-500/30 space-y-1.5">
-                  <p className="text-[8px] text-cyan-300 font-bold font-mono uppercase">SELECT HOME SCREEN GESTURE</p>
+                  <p className="text-[10px] text-cyan-300 font-bold font-mono uppercase">SELECT HOME SCREEN GESTURE</p>
                   <SettingOptionGrid options={HOME_GESTURE_OPTIONS} value={homeGestureSlot} onChange={handleHomeGestureSelect} columns={3} />
                 </div>
               )}
@@ -356,7 +356,7 @@ export default function IrisAssistantHubSection({
         {activeTab === 'AI_BRAIN' && (
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <p className="text-[8px] text-primary-fixed-dim font-bold uppercase font-mono-data tracking-wider">UNIFIED HOME &amp; IRIS AI PERSONA MODE</p>
+              <p className="text-[10px] text-primary-fixed-dim font-bold uppercase font-mono-data tracking-wider">UNIFIED HOME &amp; IRIS AI PERSONA MODE</p>
               <SettingOptionGrid options={PERSONA_OPTIONS} value={assistantPersona || 'CHAT'} onChange={setAssistantPersona} columns={3} />
             </div>
             <div className="space-y-2 font-mono-data text-xs">
@@ -364,7 +364,7 @@ export default function IrisAssistantHubSection({
               <SettingToggle label="Incognito Zero-Trace Mode" sublabel="Do not save voice or chat history" icon="visibility_off" value={!!isPrivateSession} onChange={() => togglePrivate()} />
             </div>
             <div className="pt-2 border-t border-white/10">
-              <p className="text-[8px] text-primary-fixed-dim font-bold uppercase font-mono-data tracking-wider mb-2">AI SERVICE FOR HOME &amp; CHAT</p>
+              <p className="text-[10px] text-primary-fixed-dim font-bold uppercase font-mono-data tracking-wider mb-2">AI SERVICE FOR HOME &amp; CHAT</p>
               <LLMBackendSection embedded expandedSections={expandedSections} toggleSection={toggleSection} llmBackend={llmBackend} setLlmBackend={setLlmBackend} geminiModel={geminiModel} setGeminiModel={setGeminiModel} />
             </div>
           </div>
@@ -398,12 +398,12 @@ function MemoryVaultPanel() {
   return (
     <div className="space-y-3 font-mono-data">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[9px] text-white/50 uppercase tracking-wider">Saved Long-Term Facts ({facts.length}/40)</p>
+        <p className="text-[10.5px] text-white/50 uppercase tracking-wider">Saved Long-Term Facts ({facts.length}/40)</p>
         {facts.length > 0 && (
           <button
             type="button"
             onClick={() => setFacts(clearLongTermMemories())}
-            className="text-[9px] text-red-400/80 hover:text-red-400 uppercase px-2 py-0.5 rounded bg-red-500/10"
+            className="text-[10.5px] text-red-400/80 hover:text-red-400 uppercase px-2 py-0.5 rounded bg-red-500/10"
           >
             Clear All
           </button>
@@ -424,21 +424,21 @@ function MemoryVaultPanel() {
           type="button"
           onClick={handleAdd}
           disabled={newFact.trim().length < 4}
-          className="px-3 py-1.5 rounded-lg bg-primary-fixed-dim/20 text-primary-fixed-dim text-[10px] font-bold uppercase disabled:opacity-40"
+          className="px-3 py-1.5 rounded-lg bg-primary-fixed-dim/20 text-primary-fixed-dim text-[11px] font-bold uppercase disabled:opacity-40"
         >
           Add
         </button>
       </div>
 
       {facts.length === 0 ? (
-        <p className="text-[10px] text-white/35 p-3 rounded-lg bg-white/[0.03] border border-white/5">
+        <p className="text-[11px] text-white/35 p-3 rounded-lg bg-white/[0.03] border border-white/5">
           No saved memories yet. Facts you ask IRIS to remember will appear here.
         </p>
       ) : (
         <div className="space-y-1.5 max-h-56 overflow-y-auto no-scrollbar">
           {facts.map((fact, idx) => (
             <div key={`${idx}-${fact.slice(0, 16)}`} className="flex items-start justify-between gap-2 p-2 rounded-lg bg-white/[0.04] border border-white/10">
-              <span className="text-[10px] text-white/80 leading-snug break-words">{fact}</span>
+              <span className="text-[11px] text-white/80 leading-snug break-words">{fact}</span>
               <button
                 type="button"
                 aria-label={`Delete memory ${idx + 1}`}

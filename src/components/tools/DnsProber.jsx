@@ -69,7 +69,7 @@ export default function DnsProber({ glassBg }) {
       {/* Target Domain Input */}
       <div className="p-4 rounded-xl border border-white/10 space-y-3" style={{ backgroundColor: glassBg }}>
         <div className="flex flex-col gap-1.5">
-          <label className="text-[9px] text-white/50 tracking-widest uppercase font-bold">TARGET HOST / DOMAIN</label>
+          <label className="text-[10.5px] text-white/50 tracking-widest uppercase font-bold">TARGET HOST / DOMAIN</label>
           <div className="flex gap-2">
             <input
               type="text"
@@ -81,7 +81,7 @@ export default function DnsProber({ glassBg }) {
             <button
               onClick={runPing}
               disabled={pinging || !domain}
-              className="px-3 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 rounded-lg text-[10px] uppercase tracking-wider font-bold transition-all disabled:opacity-50 flex items-center gap-1"
+              className="px-3 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 rounded-lg text-[11px] uppercase tracking-wider font-bold transition-all disabled:opacity-50 flex items-center gap-1"
             >
               <span className="material-symbols-outlined text-xs">network_ping</span>
               {pinging ? 'PINGING' : 'PING'}
@@ -95,7 +95,7 @@ export default function DnsProber({ glassBg }) {
             <button
               key={t}
               onClick={() => setRecordType(t)}
-              className={`px-3 py-1 rounded text-[10px] font-mono tracking-wider transition-all border ${
+              className={`px-3 py-1 rounded text-[11px] font-mono tracking-wider transition-all border ${
                 recordType === t
                   ? 'bg-cyan-500/25 border-cyan-400 text-cyan-300 font-bold'
                   : 'bg-black/30 border-white/5 text-white/50 hover:text-white'
@@ -107,7 +107,7 @@ export default function DnsProber({ glassBg }) {
           <button
             onClick={resolveDns}
             disabled={loading || !domain}
-            className="ml-auto px-4 py-1 bg-cyan-500 hover:bg-cyan-400 text-black font-bold rounded text-[10px] tracking-widest uppercase transition-all disabled:opacity-50"
+            className="ml-auto px-4 py-1 bg-cyan-500 hover:bg-cyan-400 text-black font-bold rounded text-[11px] tracking-widest uppercase transition-all disabled:opacity-50"
           >
             {loading ? 'QUERYING...' : 'RESOLVE DNS'}
           </button>
@@ -120,10 +120,10 @@ export default function DnsProber({ glassBg }) {
           <div className="flex items-center gap-2 min-w-0">
             <span className="material-symbols-outlined text-emerald-400 text-base">speed</span>
             <div className="min-w-0">
-              <span className="text-[10px] text-emerald-300 font-bold uppercase tracking-wider">
+              <span className="text-[11px] text-emerald-300 font-bold uppercase tracking-wider">
                 {ping.method === 'PING' ? 'Ping time' : ping.method === 'WEBSITE' ? 'Website reply time' : 'No reply'}
               </span>
-              <p className="text-[9px] text-white/60 break-words">
+              <p className="text-[10.5px] text-white/60 break-words">
                 {ping.host}{ping.samples.length > 0 ? `: ${ping.samples.map(ms => ms === null ? 'lost' : `${ms}ms`).join(', ')}` : ' did not answer. It may be offline or ignore ping requests.'}
               </p>
             </div>
@@ -131,7 +131,7 @@ export default function DnsProber({ glassBg }) {
           {ping.done && averageMs(ping.samples) !== null && (
             <div className="text-right shrink-0">
               <span className="text-lg font-bold font-mono text-emerald-400">{averageMs(ping.samples)}ms</span>
-              <span className="block text-[8px] text-white/40 uppercase">Average</span>
+              <span className="block text-[10px] text-white/40 uppercase">Average</span>
             </div>
           )}
         </div>
@@ -141,8 +141,8 @@ export default function DnsProber({ glassBg }) {
       {dnsResults && (
         <div className="p-4 rounded-xl border border-white/10 bg-black/40 space-y-2">
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
-            <span className="text-[10px] text-cyan-400 font-bold tracking-widest uppercase">DNS ANSWERS ({dnsResults.type}) {dnsResults.host}</span>
-            <span className="text-[9px] text-white/40">{dnsResults.data ? dnsStatusLabel(dnsResults.data.Status) : 'FAILED'}</span>
+            <span className="text-[11px] text-cyan-400 font-bold tracking-widest uppercase">DNS ANSWERS ({dnsResults.type}) {dnsResults.host}</span>
+            <span className="text-[10.5px] text-white/40">{dnsResults.data ? dnsStatusLabel(dnsResults.data.Status) : 'FAILED'}</span>
           </div>
 
           {dnsResults.error ? (
@@ -154,7 +154,7 @@ export default function DnsProber({ glassBg }) {
               {dnsResults.data.Answer.map((ans, idx) => (
                 <div key={idx} className="p-2 rounded bg-white/5 border border-white/5 flex items-center justify-between text-xs">
                   <span className="font-mono text-white/90 truncate max-w-[240px]">{ans.data}</span>
-                  <span className="text-[9px] font-mono text-white/40">TTL {ans.TTL}s</span>
+                  <span className="text-[10.5px] font-mono text-white/40">TTL {ans.TTL}s</span>
                 </div>
               ))}
             </div>

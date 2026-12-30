@@ -32,7 +32,7 @@ const StockChart = memo(function StockChart() {
       <ThemedSelect
         value={ticker1}
         onChange={(e) => setTicker1(e.target.value)}
-        className="bg-black/50 border border-white/10 rounded px-1.5 py-0.5 text-[9px] text-primary-fixed-dim focus:outline-none cursor-pointer"
+        className="bg-black/50 border border-white/10 rounded px-1.5 py-0.5 text-[10.5px] text-primary-fixed-dim focus:outline-none cursor-pointer"
       >
         {Object.keys(STOCK_DB).map((tk) => (
           <option key={tk} value={tk}>
@@ -40,11 +40,11 @@ const StockChart = memo(function StockChart() {
           </option>
         ))}
       </ThemedSelect>
-      <span className="text-on-surface-variant/40 text-[9px]">vs</span>
+      <span className="text-on-surface-variant/40 text-[10.5px]">vs</span>
       <ThemedSelect
         value={ticker2}
         onChange={(e) => setTicker2(e.target.value)}
-        className="bg-black/50 border border-white/10 rounded px-1.5 py-0.5 text-[9px] text-primary-fixed-dim focus:outline-none cursor-pointer"
+        className="bg-black/50 border border-white/10 rounded px-1.5 py-0.5 text-[10.5px] text-primary-fixed-dim focus:outline-none cursor-pointer"
       >
         {Object.keys(STOCK_DB).map((tk) => (
           <option key={tk} value={tk}>
@@ -60,12 +60,12 @@ const StockChart = memo(function StockChart() {
     return (
       <div className="space-y-3.5 font-mono-data text-xs text-[#dfe2ef] w-full">
         <div className="flex justify-between items-center">
-          <h3 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold">
+          <h3 className="font-label-caps text-[11px] text-primary-fixed-dim tracking-widest uppercase font-bold">
             STOCKS & CRYPTO
           </h3>
           <div className="flex items-center gap-1.5">{tickerSelectors}</div>
         </div>
-        <p className="py-6 text-center text-[9px] text-on-surface-variant/60 uppercase">
+        <p className="py-6 text-center text-[10.5px] text-on-surface-variant/60 uppercase">
           {isLoading ? 'Loading market data...' : `Live data unavailable: ${missing.join(', ')}`}
         </p>
       </div>
@@ -126,11 +126,11 @@ const StockChart = memo(function StockChart() {
     <div className="space-y-3.5 font-mono-data text-xs text-[#dfe2ef] w-full">
       <div className="flex flex-col gap-2 pb-2 border-b border-white/10">
         <div className="flex justify-between items-center">
-          <h3 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold">
+          <h3 className="font-label-caps text-[11px] text-primary-fixed-dim tracking-widest uppercase font-bold">
             STOCKS & CRYPTO
           </h3>
 
-          <div className="flex border border-white/10 rounded-md overflow-hidden bg-black/50 text-[8px] font-bold p-0.5">
+          <div className="flex border border-white/10 rounded-md overflow-hidden bg-black/50 text-[10px] font-bold p-0.5">
             <button
               type="button"
               onClick={() => setChartType('LINE')}
@@ -157,7 +157,7 @@ const StockChart = memo(function StockChart() {
         </div>
 
         <div className="flex justify-between items-center">
-          <span className="text-[7.5px] text-on-surface-variant/60 uppercase">
+          <span className="text-[10px] text-on-surface-variant/60 uppercase">
             {isLoading ? 'UPDATING PRICES...' : 'PRICES UPDATED'}
           </span>
           <div className="flex items-center gap-1.5">
@@ -277,7 +277,7 @@ const StockChart = memo(function StockChart() {
           </div>
         </div>
 
-        <div className="w-full flex justify-between items-center mt-2.5 pt-2 border-t border-white/5 font-mono-data text-[9px] h-5 text-on-surface-variant">
+        <div className="w-full flex justify-between items-center mt-2.5 pt-2 border-t border-white/5 font-mono-data text-[10.5px] h-5 text-on-surface-variant">
           {hoverIndex !== null && liveData1.history[hoverIndex] !== undefined ? (
             chartType === 'LINE' || !activeCandle ? (
               <>
@@ -308,7 +308,7 @@ const StockChart = memo(function StockChart() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 text-[10px] font-mono-data">
+      <div className="grid grid-cols-2 gap-2.5 text-[11px] font-mono-data">
         <div className="bg-black/35 p-2.5 rounded-xl border border-white/5 space-y-1">
           <div className="flex justify-between items-center">
             <span className="font-bold text-[#00f2ff]">{ticker1}</span>
@@ -317,7 +317,7 @@ const StockChart = memo(function StockChart() {
               {liveData1.change}%
             </span>
           </div>
-          <div className="text-[8px] text-on-surface-variant/80 leading-relaxed">
+          <div className="text-[10px] text-on-surface-variant/80 leading-relaxed">
             <p className="truncate">NAME: {liveData1.name.toUpperCase()}</p>
             <p>
               PRICE: $
@@ -338,7 +338,7 @@ const StockChart = memo(function StockChart() {
               {liveData2.change}%
             </span>
           </div>
-          <div className="text-[8px] text-on-surface-variant/80 leading-relaxed">
+          <div className="text-[10px] text-on-surface-variant/80 leading-relaxed">
             <p className="truncate">NAME: {liveData2.name.toUpperCase()}</p>
             <p>
               PRICE: $

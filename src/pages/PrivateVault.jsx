@@ -12,6 +12,7 @@ export default function PrivateVault({ onNavigate }) {
   const [hiding, setHiding] = useState(false)
   const [statusMsg, setStatusMsg] = useState('')
   const [selectedItem, setSelectedItem] = useState(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [playback, setPlayback] = useState(null)
   const [loadedCount, setLoadedCount] = useState(24)
   const scrollRef = useRef(null)
@@ -73,6 +74,9 @@ export default function PrivateVault({ onNavigate }) {
       }
     }
   }, [loadMedia])
+
+  const selectedId = selectedItem?.id
+  useEffect(() => { setConfirmDelete(false) }, [selectedId])
 
   const mediaItem = selectedItem && !selectedItem.isPhoto ? selectedItem : null
   const mediaFolder = mediaItem?.folder
@@ -222,14 +226,14 @@ export default function PrivateVault({ onNavigate }) {
           <span className="material-symbols-outlined text-primary-fixed-dim text-3xl">visibility_off</span>
           <div>
             <h1 className="text-xl font-bold tracking-widest text-primary-fixed-dim uppercase">Private Vault</h1>
-            <p className="text-[10px] text-on-surface-variant/60 font-mono-data uppercase">Hidden Photos & Videos · Invisible to Gallery</p>
+            <p className="text-[11px] text-on-surface-variant/60 font-mono-data uppercase">Hidden Photos & Videos · Invisible to Gallery</p>
           </div>
         </div>
         <button
           type="button"
           onClick={handleHideFromPhone}
           disabled={hiding}
-          className="px-3.5 py-2 bg-primary-fixed text-black rounded-xl font-label-caps text-[10px] font-bold tracking-wider hover:bg-primary-fixed/90 transition-all flex items-center gap-1.5 disabled:opacity-50"
+          className="px-3.5 py-2 bg-primary-fixed text-black rounded-xl font-label-caps text-[11px] font-bold tracking-wider hover:bg-primary-fixed/90 transition-all flex items-center gap-1.5 disabled:opacity-50"
         >
           <span className="material-symbols-outlined text-sm">add_photo_alternate</span>
           <span>{hiding ? 'HIDING...' : 'HIDE PHOTOS / VIDEOS'}</span>
@@ -237,7 +241,7 @@ export default function PrivateVault({ onNavigate }) {
       </div>
 
       {statusMsg && (
-        <div className="mb-3 px-3 py-2 rounded-xl bg-primary-fixed/10 border border-primary-fixed/30 text-[10.5px] font-mono-data text-primary-fixed">
+        <div className="mb-3 px-3 py-2 rounded-xl bg-primary-fixed/10 border border-primary-fixed/30 text-[11px] font-mono-data text-primary-fixed">
           {statusMsg}
         </div>
       )}
@@ -245,7 +249,7 @@ export default function PrivateVault({ onNavigate }) {
       {loading ? (
         <div className="flex-1 flex flex-col items-center justify-center gap-3 text-primary-fixed-dim animate-pulse">
           <span className="material-symbols-outlined text-4xl animate-spin">refresh</span>
-          <p className="font-mono-data text-[10px] uppercase">Opening encrypted vault...</p>
+          <p className="font-mono-data text-[11px] uppercase">Opening encrypted vault...</p>
         </div>
       ) : items.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-on-surface-variant/40 py-12 text-center">
@@ -253,7 +257,7 @@ export default function PrivateVault({ onNavigate }) {
           <p className="font-mono-data text-xs uppercase max-w-sm leading-relaxed text-slate-300">
             No hidden media in Private Vault yet.
           </p>
-          <p className="font-mono-data text-[10px] text-slate-400 max-w-sm mt-2">
+          <p className="font-mono-data text-[11px] text-slate-400 max-w-sm mt-2">
             Tap &quot;HIDE PHOTOS / VIDEOS&quot; above to lock photos and videos inside IRIS Vault and remove them from your phone&apos;s public Gallery.
           </p>
         </div>
@@ -275,7 +279,7 @@ export default function PrivateVault({ onNavigate }) {
                 <span className="material-symbols-outlined text-primary-fixed-dim animate-pulse text-2xl">image</span>
               )}
               <div className="absolute bottom-0 left-0 right-0 bg-black/85 px-2 py-1 pointer-events-none">
-                <p className="text-[8px] font-mono text-white/70 truncate">{originalVaultName(item.name)}</p>
+                <p className="text-[10px] font-mono text-white/70 truncate">{originalVaultName(item.name)}</p>
               </div>
             </div>
           ))}
@@ -286,7 +290,7 @@ export default function PrivateVault({ onNavigate }) {
                 const next = items.filter(i => !i.loaded).slice(0, 20)
                 if (next.length > 0) resolveBatch(next)
               }}
-              className="col-span-2 sm:col-span-3 md:col-span-4 py-2.5 text-[10px] font-label-caps tracking-widest text-primary-fixed-dim border border-primary-fixed-dim/30 rounded-xl hover:bg-primary-fixed-dim/10 transition-colors mt-2"
+              className="col-span-2 sm:col-span-3 md:col-span-4 py-2.5 text-[11px] font-label-caps tracking-widest text-primary-fixed-dim border border-primary-fixed-dim/30 rounded-xl hover:bg-primary-fixed-dim/10 transition-colors mt-2"
             >
               LOAD MORE ({items.length - loadedCount})
             </button>
@@ -300,7 +304,7 @@ export default function PrivateVault({ onNavigate }) {
             <button onClick={() => exportItemToPhone(selectedItem)} title="Restore to Phone Gallery" className="w-11 h-11 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 flex items-center justify-center hover:bg-cyan-500 hover:text-black transition-all">
               <span className="material-symbols-outlined text-xl">download</span>
             </button>
-            <button onClick={() => deleteItem(selectedItem)} title="Delete Permanently" className="w-11 h-11 rounded-full bg-red-500/20 text-red-300 border border-red-400/40 flex items-center justify-center hover:bg-red-500 hover:text-white transition-all">
+            <button onClick={() => setConfirmDelete(true)} title="Delete Permanently" aria-label="Delete permanently" className="w-11 h-11 rounded-full bg-red-500/20 text-red-300 border border-red-400/40 flex items-center justify-center hover:bg-red-500 hover:text-white transition-all">
               <span className="material-symbols-outlined text-xl">delete</span>
             </button>
             <button onClick={() => setSelectedItem(null)} title="Close" className="w-11 h-11 rounded-full bg-white/10 text-white border border-white/20 flex items-center justify-center hover:bg-white/30 transition-all">
@@ -323,6 +327,15 @@ export default function PrivateVault({ onNavigate }) {
           {statusMsg && (
             <div className="mt-3 px-3.5 py-2 rounded-xl bg-primary-fixed/15 border border-primary-fixed/40 text-xs font-mono-data text-primary-fixed text-center max-w-md">
               {statusMsg}
+            </div>
+          )}
+          {confirmDelete && (
+            <div className="absolute inset-x-4 bottom-10 z-50 mx-auto max-w-md p-4 rounded-xl border border-red-400/40 bg-[#0f131c] text-center font-mono-data">
+              <p className="text-xs text-white">Delete this file forever? It is not in your Gallery and cannot be restored.</p>
+              <div className="grid grid-cols-2 gap-2 mt-3">
+                <button onClick={() => setConfirmDelete(false)} className="py-2.5 rounded-lg border border-white/20 bg-white/5 text-[11px] font-bold text-white/80 active:scale-95 transition-transform">KEEP</button>
+                <button onClick={() => deleteItem(selectedItem)} className="py-2.5 rounded-lg border border-red-400/40 bg-red-500/20 text-[11px] font-bold text-red-300 active:scale-95 transition-transform">DELETE</button>
+              </div>
             </div>
           )}
         </div>

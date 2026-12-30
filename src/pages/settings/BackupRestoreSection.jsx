@@ -66,8 +66,8 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
       if (result.success) {
         setPendingEncryptedText(null)
         setImportPassword('')
-        showTransientStatus('IMPORT COMPLETE — RESTARTING...', 0)
-        setTimeout(() => window.location.reload(), 1500)
+        showTransientStatus(result.failedCount > 0 ? `${result.failedCount} ITEM(S) COULD NOT BE RESTORED — RESTARTING...` : 'IMPORT COMPLETE — RESTARTING...', 0)
+        setTimeout(() => window.location.reload(), result.failedCount > 0 ? 4000 : 1500)
       } else {
         showTransientStatus(`IMPORT FAILED: ${result.error}`)
       }
@@ -124,16 +124,16 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
     <SettingsSection title="BACKUP & RESTORE" icon="backup" sectionKey="backupRestore" expandedSections={expandedSections} toggleSection={toggleSection}>
       <div className="space-y-3">
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-white/70 font-mono-data">EXPORT CONFIG</p>
-              <p className="text-[10px] text-white/30 font-mono-data">Save all settings, positions, and preferences. Secure Files are included only in password backups.</p>
+              <p className="text-[11px] text-white/30 font-mono-data">Save settings and layout. Turn on the password to also save tasks, notes, chats, memories and Secure Files. Private photos and videos are not included.</p>
             </div>
-            <button type="button" onClick={handleExport} className="px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[10px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)]">
+            <button type="button" onClick={handleExport} className="px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[11px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)]">
               {encryptExport ? 'ENCRYPT & EXPORT' : 'EXPORT'}
             </button>
           </div>
-          <label className="flex items-center gap-2 text-[10px] text-white/50 font-mono-data cursor-pointer select-none">
+          <label className="flex items-center gap-2 text-[11px] text-white/50 font-mono-data cursor-pointer select-none">
             <input
               type="checkbox"
               checked={encryptExport}
@@ -161,9 +161,9 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs text-white/70 font-mono-data">IMPORT CONFIG</p>
-              <p className="text-[10px] text-white/30 font-mono-data">Restore from a plain or encrypted backup file</p>
+              <p className="text-[11px] text-white/30 font-mono-data">Restore from a plain or encrypted backup file</p>
             </div>
-            <button type="button" onClick={handleImportClick} className="px-3 py-1.5 rounded-lg bg-white/5 text-white/50 text-[10px] font-mono-data hover:bg-white/10">
+            <button type="button" onClick={handleImportClick} className="px-3 py-1.5 rounded-lg bg-white/5 text-white/50 text-[11px] font-mono-data hover:bg-white/10">
               IMPORT
             </button>
             <input
@@ -188,7 +188,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
                 type="button"
                 onClick={() => runImport(pendingEncryptedText, importPassword)}
                 disabled={!importPassword}
-                className="px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[10px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)] disabled:opacity-40"
+                className="px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[11px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)] disabled:opacity-40"
               >
                 DECRYPT
               </button>
@@ -199,7 +199,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
                   setImportPassword('')
                   setStatus(null)
                 }}
-                className="px-2.5 py-1.5 rounded-lg bg-white/5 text-white/50 text-[10px] font-mono-data hover:bg-white/10"
+                className="px-2.5 py-1.5 rounded-lg bg-white/5 text-white/50 text-[11px] font-mono-data hover:bg-white/10"
               >
                 CANCEL
               </button>
@@ -212,12 +212,12 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs text-red-400 font-mono-data">FACTORY RESET</p>
-            <p className="text-[10px] text-white/30 font-mono-data">Erase all configuration and settings</p>
+            <p className="text-[11px] text-white/30 font-mono-data">Erase all configuration and settings</p>
           </div>
           <button
             type="button"
             onClick={handleReset}
-            className={`px-3 py-1.5 rounded-lg text-[10px] font-mono-data transition-all ${confirmReset
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-mono-data transition-all ${confirmReset
               ? 'bg-red-500/20 text-red-400 animate-pulse'
               : 'bg-white/5 text-white/40 hover:bg-red-500/10 hover:text-red-400'
               }`}
@@ -227,7 +227,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
         </div>
 
         {status && (
-          <div role="status" aria-live="polite" className="text-[10px] text-white/40 font-mono-data p-2 rounded-lg bg-white/5 animate-in fade-in">
+          <div role="status" aria-live="polite" className="text-[11px] text-white/40 font-mono-data p-2 rounded-lg bg-white/5 animate-in fade-in">
             {status}
           </div>
         )}

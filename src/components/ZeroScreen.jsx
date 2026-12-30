@@ -143,16 +143,16 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-[#00f2ff] text-base">auto_awesome</span>
-                  <h3 className="font-bold text-[10px] tracking-widest uppercase text-[#00f2ff] font-mono-data">{greetingLabel}</h3>
+                  <h3 className="font-bold text-[11px] tracking-widest uppercase text-[#00f2ff] font-mono-data">{greetingLabel}</h3>
                 </div>
-                <span className="text-[9px] font-mono-data text-white/45">
+                <span className="text-[10.5px] font-mono-data text-white/45">
                   {pendingTasks.length} tasks · {history.length} alerts
                 </span>
               </div>
 
               {pendingTasks.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="text-[9px] font-mono-data uppercase tracking-wider text-white/45">Pending Tasks</div>
+                  <div className="text-[10.5px] font-mono-data uppercase tracking-wider text-white/45">Pending Tasks</div>
                   {pendingTasks.map((t, idx) => (
                     <button
                       key={t.id || idx}
@@ -161,7 +161,7 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
                     >
                       <span className="material-symbols-outlined text-xs text-[#00f2ff]">radio_button_unchecked</span>
                       <span className="text-[11px] text-white/90 truncate flex-1">{t.text || t.title}</span>
-                      {t.time && <span className="text-[9px] font-mono-data text-[#00f2ff]/70">{t.time}</span>}
+                      {t.time && <span className="text-[10.5px] font-mono-data text-[#00f2ff]/70">{t.time}</span>}
                     </button>
                   ))}
                 </div>
@@ -170,10 +170,10 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
               {priorityNotifs.length > 0 && (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[9px] font-mono-data uppercase tracking-wider text-white/45">Priority Unread</span>
+                    <span className="text-[10.5px] font-mono-data uppercase tracking-wider text-white/45">Priority Unread</span>
                     <button
                       onClick={() => { HapticFeedback.light(); clearHistory() }}
-                      className="text-[9px] font-mono-data text-[#ff007f] hover:underline"
+                      className="text-[10.5px] font-mono-data text-[#ff007f] hover:underline"
                     >
                       Clear {history.length}
                     </button>
@@ -186,8 +186,8 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
                     >
                       <span className="material-symbols-outlined text-xs text-[#ff007f]">notifications_active</span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-bold text-white/90 truncate">{n.title || n.appName}</div>
-                        <div className="text-[10px] text-white/55 truncate">{n.text}</div>
+                        <div className="text-[11px] font-bold text-white/90 truncate">{n.title || n.appName}</div>
+                        <div className="text-[11px] text-white/55 truncate">{n.text}</div>
                       </div>
                     </button>
                   ))}
@@ -201,7 +201,7 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
             <div className="glass-surface border border-[#ff007f]/30 p-5 rounded-2xl shadow-[0_0_20px_rgba(255,0,127,0.1)]">
               <div className="flex items-center gap-3 mb-3">
                 <span className="material-symbols-outlined text-[#ff007f] animate-pulse">memory</span>
-                <h3 className="font-bold text-[10px] tracking-widest uppercase text-[#ff007f]/80 font-mono-data">AI Daily Briefing</h3>
+                <h3 className="font-bold text-[11px] tracking-widest uppercase text-[#ff007f]/80 font-mono-data">AI Daily Briefing</h3>
               </div>
               <p className="font-mono-data text-xs text-white/90 leading-relaxed tracking-wide uppercase mb-4">{briefing}</p>
 
@@ -209,11 +209,11 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
               <div className="pt-4 border-t border-white/10">
                 <div className="flex items-center gap-2 mb-3">
                   <span className="material-symbols-outlined text-[#00f2ff] text-sm">trending_up</span>
-                  <h4 className="font-bold text-[9px] tracking-widest uppercase text-[#00f2ff] font-mono-data">TOP STORIES</h4>
+                  <h4 className="font-bold text-[10.5px] tracking-widest uppercase text-[#00f2ff] font-mono-data">TOP STORIES</h4>
                 </div>
                 <div className="space-y-2.5">
                   {newsStories.length === 0 && (
-                    <p className="font-mono-data text-[10px] text-white/50">No news right now</p>
+                    <p className="font-mono-data text-[11px] text-white/50">No news right now</p>
                   )}
                   {newsStories.map((story, idx) => (
                     <a
@@ -223,15 +223,15 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
                       rel="noopener noreferrer"
                       className="group flex items-start gap-2.5 p-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors border border-white/5"
                     >
-                      <span className="font-mono-data text-[10px] font-bold text-[#00f2ff] bg-[#00f2ff]/10 w-5 h-5 rounded-md flex items-center justify-center shrink-0">
+                      <span className="font-mono-data text-[11px] font-bold text-[#00f2ff] bg-[#00f2ff]/10 w-5 h-5 rounded-md flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
                       <div className="flex-1 min-w-0">
-                        <p className="font-mono-data text-[10px] text-white/90 group-hover:text-[#00f2ff] transition-colors leading-tight line-clamp-2 uppercase">
+                        <p className="font-mono-data text-[11px] text-white/90 group-hover:text-[#00f2ff] transition-colors leading-tight line-clamp-2 uppercase">
                           {story.title}
                         </p>
                         {story.score > 0 && (
-                          <span className="font-mono-data text-[8px] text-white/40 mt-0.5 block">
+                          <span className="font-mono-data text-[10px] text-white/40 mt-0.5 block">
                             ▲ {story.score} POINTS
                           </span>
                         )}
@@ -247,12 +247,12 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
             <div className="glass-surface border border-white/10 p-5 rounded-2xl">
               <div className="flex items-center gap-3 mb-3">
                 <span className="material-symbols-outlined text-white/50">format_quote</span>
-                <h3 className="font-bold text-[10px] tracking-widest uppercase text-white/50 font-mono-data">Quote of the Day</h3>
+                <h3 className="font-bold text-[11px] tracking-widest uppercase text-white/50 font-mono-data">Quote of the Day</h3>
               </div>
               <p className="font-mono-data text-[11px] text-white/80 italic leading-relaxed uppercase">{quote}</p>
             </div>
 
-            <p className="text-center text-[8px] text-white/20 font-mono-data tracking-widest">PULL DOWN TO REFRESH • SWIPE RIGHT TO GO BACK</p>
+            <p className="text-center text-[10px] text-white/20 font-mono-data tracking-widest">PULL DOWN TO REFRESH • SWIPE RIGHT TO GO BACK</p>
           </>
         ) : (
           /* Persistent Notification History Section (Even If Deleted) */
@@ -278,7 +278,7 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
               {history.length > 0 && (
                 <button
                   onClick={() => { HapticFeedback.double(); clearHistory() }}
-                  className="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 text-[10px] font-mono-data font-bold transition-colors shrink-0"
+                  className="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20 text-[11px] font-mono-data font-bold transition-colors shrink-0"
                 >
                   CLEAR ALL
                 </button>
@@ -292,7 +292,7 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
                 <h4 className="text-xs font-bold text-white/60 tracking-wider uppercase font-mono-data">
                   {searchQuery ? 'NO MATCHING MESSAGES' : 'ARCHIVE IS EMPTY'}
                 </h4>
-                <p className="text-[10px] text-white/30 max-w-xs font-mono-data leading-relaxed">
+                <p className="text-[11px] text-white/30 max-w-xs font-mono-data leading-relaxed">
                   {searchQuery 
                     ? 'No intercepted messages match your search filter.' 
                     : 'All notifications received on your device will automatically be saved here permanently — even after you dismiss or delete them from the Android status bar.'}
@@ -332,17 +332,17 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
                         <div className="flex items-center justify-between gap-1 mb-1">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span 
-                              className="text-[10px] font-bold uppercase tracking-wider truncate"
+                              className="text-[11px] font-bold uppercase tracking-wider truncate"
                               style={{ color: item.color }}
                             >
                               {item.appName}
                             </span>
-                            <span className="text-[8px] text-white/40">•</span>
+                            <span className="text-[10px] text-white/40">•</span>
                             <span className="text-xs font-semibold text-white/95 truncate">
                               {item.title}
                             </span>
                           </div>
-                          <span className="text-[9px] text-white/40 shrink-0 font-mono-data">
+                          <span className="text-[10.5px] text-white/40 shrink-0 font-mono-data">
                             {item.time}
                           </span>
                         </div>
@@ -351,7 +351,7 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
                           {item.text}
                         </p>
 
-                        <div className="flex items-center justify-between pt-2 border-t border-white/5 font-mono-data text-[8.5px]">
+                        <div className="flex items-center justify-between pt-2 border-t border-white/5 font-mono-data text-[10px]">
                           <span className="text-[#00f2ff]/70 tracking-wider">
                             PRESERVED • {item.date}
                           </span>

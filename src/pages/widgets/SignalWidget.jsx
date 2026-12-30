@@ -85,7 +85,7 @@ const SignalWidget = memo(function SignalWidget({ isAppActive = true }) {
       <div className="flex items-center gap-4">
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center gap-1">
-            <span className="text-[8px] font-label-caps text-primary-fixed-dim tracking-wider uppercase font-bold">
+            <span className="text-[10px] font-label-caps text-primary-fixed-dim tracking-wider uppercase font-bold">
               Battery Line
             </span>
             {isCharging && (
@@ -103,12 +103,12 @@ const SignalWidget = memo(function SignalWidget({ isAppActive = true }) {
         </div>
 
         <div className="flex flex-col gap-0.5">
-          <span className="text-[8px] font-label-caps text-primary-fixed-dim tracking-wider uppercase font-bold">
+          <span className="text-[10px] font-label-caps text-primary-fixed-dim tracking-wider uppercase font-bold">
             Signal
           </span>
           <div className="flex gap-1 mt-0.5 h-3.5 items-end">
             {activeSignalBars === null ? (
-              <span className="text-[8px] leading-none text-on-surface-variant/60">N/A</span>
+              <span className="text-[10px] leading-none text-on-surface-variant/60">N/A</span>
             ) : [1, 2, 3, 4].map((barNum) => {
               const isActive = barNum <= activeSignalBars
               const barHeight = 3.5 + barNum * 2.5
@@ -127,10 +127,10 @@ const SignalWidget = memo(function SignalWidget({ isAppActive = true }) {
       </div>
 
       <div className="text-right">
-        <p className="font-mono-data text-[10px] text-primary-fixed-dim font-bold leading-none">
+        <p className="font-mono-data text-[11px] text-primary-fixed-dim font-bold leading-none">
           {battery ?? '--'}% • {netType}
         </p>
-        <p className="font-mono-data text-[8px] text-on-surface-variant/70 mt-1 uppercase">
+        <p className="font-mono-data text-[10px] text-on-surface-variant/70 mt-1 uppercase">
           {ramPercent > 0 ? `MEMORY ${ramPercent}%` : 'MEMORY N/A'}
         </p>
       </div>

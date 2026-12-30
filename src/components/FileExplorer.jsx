@@ -19,6 +19,8 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
   const savedJsonRef = useRef(null)
   const [currentPath, setCurrentPath] = useState('/documents')
   const [selectedFile, setSelectedFile] = useState(null)
+  const [confirmPath, setConfirmPath] = useState(null)
+  useEffect(() => { setConfirmPath(null) }, [selectedFile])
   const [showCreator, setShowCreator] = useState(false)
   const [alertMsg, setAlertMsg] = useState('')
   const [isDragOver, setIsDragOver] = useState(false)
@@ -164,7 +166,7 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
       <div className="bg-surface-container/60 px-4 py-2 border-b border-outline-variant/30 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined text-primary-fixed-dim text-sm">folder_open</span>
-          <span className="text-[10px] text-primary-fixed-dim tracking-wider">WORKSPACE: {currentPath}</span>
+          <span className="text-[11px] text-primary-fixed-dim tracking-wider">WORKSPACE: {currentPath}</span>
         </div>
         <div className="flex gap-2">
           <button 
@@ -221,7 +223,7 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
                 }`}>
                   {isLocked ? 'lock' : isDir ? 'folder' : 'description'}
                 </span>
-                <span className="w-full truncate text-[10px] uppercase tracking-wide">
+                <span className="w-full truncate text-[11px] uppercase tracking-wide">
                   {item.name}
                 </span>
               </div>
@@ -233,19 +235,19 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
         {selectedFile && (
           <div className="w-64 bg-surface-container border-l border-outline-variant/40 p-4 flex flex-col min-h-0">
             <div className="flex justify-between items-center pb-2 border-b border-white/10 mb-2">
-              <h3 className="font-bold text-[10px] text-primary-fixed-dim uppercase truncate w-40">{selectedFile.name}</h3>
+              <h3 className="font-bold text-[11px] text-primary-fixed-dim uppercase truncate w-40">{selectedFile.name}</h3>
               <button onClick={() => setSelectedFile(null)} className="text-on-surface-variant hover:text-white">
                 <span className="material-symbols-outlined text-xs">close</span>
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto bg-black/40 p-2 rounded text-[9px] whitespace-pre-wrap font-mono-data leading-relaxed mb-3 border border-white/5">
+            <div className="flex-1 overflow-y-auto bg-black/40 p-2 rounded text-[10.5px] whitespace-pre-wrap font-mono-data leading-relaxed mb-3 border border-white/5">
               {selectedFile.content}
             </div>
             <button 
-              onClick={() => handleDelete(selectedFile.name, selectedFile.fullPath)}
-              className="py-1.5 rounded bg-error-container/20 border border-error/30 text-error hover:bg-error-container/40 text-[10px] font-bold"
+              onClick={() => confirmPath === selectedFile.fullPath ? handleDelete(selectedFile.name, selectedFile.fullPath) : setConfirmPath(selectedFile.fullPath)}
+              className="py-1.5 rounded bg-error-container/20 border border-error/30 text-error hover:bg-error-container/40 text-[11px] font-bold"
             >
-              DELETE FILE
+              {confirmPath === selectedFile.fullPath ? 'TAP AGAIN TO DELETE' : 'DELETE FILE'}
             </button>
           </div>
         )}
@@ -272,7 +274,7 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
 
       {/* Explorer Alerts Footer */}
       {alertMsg && (
-        <div className="bg-surface-container-high px-4 py-1.5 border-t border-outline-variant/30 text-[9px] text-primary-fixed-dim flex items-center justify-between animate-pulse">
+        <div className="bg-surface-container-high px-4 py-1.5 border-t border-outline-variant/30 text-[10.5px] text-primary-fixed-dim flex items-center justify-between animate-pulse">
           <span>{alertMsg}</span>
           <button onClick={() => setAlertMsg('')}>
             <span className="material-symbols-outlined text-xs">close</span>

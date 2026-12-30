@@ -54,14 +54,14 @@ export default function WidgetConfig({
   return (
     <div className="flex flex-col items-center gap-3 w-full">
       {/* Top Action Controls Bar */}
-      <div className="flex items-center justify-between gap-2 w-full max-w-4xl px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 w-full max-w-4xl">
         {/* Customize / Workshop Toggle */}
         <button
           onClick={() => setIsConfigOpen(!isConfigOpen)}
-          className="iris-card flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-white/10 transition-colors cursor-pointer active:scale-95 text-primary-fixed-dim shadow-[0_2px_12px_rgba(0,0,0,0.35)]"
+          className="iris-card flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-white/10 shrink-0 transition-colors cursor-pointer active:scale-95 text-primary-fixed-dim shadow-[0_2px_12px_rgba(0,0,0,0.35)]"
         >
           <span className="material-symbols-outlined text-xs">space_dashboard</span>
-          <span className="font-label-caps text-[9px] tracking-[0.1em] font-semibold">
+          <span className="font-label-caps text-[10px] tracking-normal text-left font-semibold">
             {isConfigOpen ? 'CLOSE' : 'ADD WIDGETS'}
           </span>
           <span className="material-symbols-outlined text-xs text-white/40 transition-transform duration-300" style={{ transform: isConfigOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>
@@ -73,16 +73,16 @@ export default function WidgetConfig({
         <div className="flex items-center gap-1.5">
           <button
             onClick={onAddSpacer}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-cyan-500/30 bg-cyan-950/40 hover:bg-cyan-900/60 text-cyan-300 text-[8.5px] font-mono font-semibold transition-all active:scale-95"
+            className="flex items-center gap-1 px-2 py-1.5 whitespace-nowrap rounded-full border border-cyan-500/30 bg-cyan-950/40 hover:bg-cyan-900/60 text-cyan-300 text-[10px] font-mono font-semibold transition-all active:scale-95"
             title="Add Empty Space / Spacer to grid"
           >
             <span className="material-symbols-outlined text-[11px]">add_box</span>
-            <span>+ EMPTY SPACE</span>
+            <span>EMPTY SPACE</span>
           </button>
 
           <button
             onClick={() => setIsEditMode(!isEditMode)}
-            className={`flex items-center gap-1 px-3 py-1.5 rounded-full border text-[8.5px] font-mono font-semibold transition-all active:scale-95 ${
+            className={`flex items-center gap-1 px-2 py-1.5 whitespace-nowrap rounded-full border text-[10px] font-mono font-semibold transition-all active:scale-95 ${
               isEditMode
                 ? 'bg-amber-500/20 border-amber-400/60 text-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.25)]'
                 : 'bg-black/40 border-white/10 text-white/70 hover:text-white hover:border-white/20'
@@ -98,10 +98,10 @@ export default function WidgetConfig({
       {isConfigOpen && (
         <div className="iris-card w-full rounded-2xl p-4 text-xs font-mono-data space-y-4 border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
-            <p className="text-[8px] font-bold text-primary-fixed-dim uppercase tracking-wider">ADD OR REMOVE WIDGETS</p>
+            <p className="text-[10px] font-bold text-primary-fixed-dim uppercase tracking-wider">ADD OR REMOVE WIDGETS</p>
             <button
               onClick={onResetLayout}
-              className="text-[8px] text-white/40 hover:text-red-400 font-mono tracking-wider flex items-center gap-1 transition-colors"
+              className="text-[10px] text-white/40 hover:text-red-400 font-mono tracking-wider flex items-center gap-1 transition-colors"
             >
               <span className="material-symbols-outlined text-[10px]">restart_alt</span>
               RESET LAYOUT
@@ -115,7 +115,7 @@ export default function WidgetConfig({
                 <button
                   key={w.id}
                   onClick={() => isActive ? onRemoveWidget(w.id) : onAddWidget(w.id)}
-                  className={`px-2 py-2 rounded-xl border text-[9px] text-left transition-all truncate flex items-center justify-between ${
+                  className={`px-2 py-2 rounded-xl border text-[10.5px] text-left transition-all truncate flex items-center justify-between ${
                     isActive
                       ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim/40 text-primary-fixed-dim shadow-[0_0_8px_rgba(var(--primary-rgb),0.15)]'
                       : 'bg-black/30 border-white/10 text-white/50 hover:text-white hover:border-white/20'
@@ -134,7 +134,7 @@ export default function WidgetConfig({
           </div>
 
           <form onSubmit={handleCreate} className="bg-black/30 p-3 rounded-xl border border-white/5 space-y-2.5">
-            <p className="text-[8px] font-bold text-primary-fixed-dim uppercase flex items-center gap-1">
+            <p className="text-[10px] font-bold text-primary-fixed-dim uppercase flex items-center gap-1">
               <span className="material-symbols-outlined text-xs">rocket_launch</span>MAKE YOUR OWN WIDGET
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -144,12 +144,12 @@ export default function WidgetConfig({
                 value={customTitle}
                 onChange={e => setCustomTitle(e.target.value)}
                 placeholder="WIDGET TITLE..."
-                className="bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 text-[10px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim placeholder:text-white/30 font-mono-data"
+                className="bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 text-[11px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim placeholder:text-white/30 font-mono-data"
               />
               <ThemedSelect
                 value={customIcon}
                 onChange={e => setCustomIcon(e.target.value)}
-                className="bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 text-[10px] text-primary-fixed-dim pr-6 focus:outline-none cursor-pointer font-mono-data"
+                className="bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 text-[11px] text-primary-fixed-dim pr-6 focus:outline-none cursor-pointer font-mono-data"
               >
                 <option value="widgets">Default Widgets</option>
                 <option value="shield">Security Shield</option>
@@ -162,11 +162,11 @@ export default function WidgetConfig({
               value={customContent}
               onChange={e => setCustomContent(e.target.value)}
               placeholder="WIDGET TEXT..."
-              className="w-full h-12 bg-black/50 border border-white/10 rounded-lg p-2 text-[10px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim placeholder:text-white/30 font-mono-data"
+              className="w-full h-12 bg-black/50 border border-white/10 rounded-lg p-2 text-[11px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim placeholder:text-white/30 font-mono-data"
             />
             <button
               type="submit"
-              className="w-full py-1.5 bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[9.5px] font-bold rounded-lg hover:bg-primary-fixed-dim/30 transition-all active:scale-[0.98] uppercase"
+              className="w-full py-1.5 bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[10.5px] font-bold rounded-lg hover:bg-primary-fixed-dim/30 transition-all active:scale-[0.98] uppercase"
             >
               ADD WIDGET
             </button>

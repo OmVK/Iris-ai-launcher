@@ -117,7 +117,7 @@ export default function AppPermissionAuditor({ glassBg }) {
   return (
     <div className="flex flex-col gap-4 font-mono-data">
       {!supported && !loading && (
-        <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-200">
+        <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-200">
           App permissions could not be read. This check needs the IRIS app on an Android phone.
         </div>
       )}
@@ -125,7 +125,7 @@ export default function AppPermissionAuditor({ glassBg }) {
       <div className="grid grid-cols-3 gap-2 text-center p-3 rounded-xl border border-sky-500/20" style={{ backgroundColor: glassBg }}>
         {STAT_COLUMNS.map(([label, key, color]) => (
           <div key={key}>
-            <span className={`text-[9px] uppercase block opacity-80 ${color}`}>{label}</span>
+            <span className={`text-[10.5px] uppercase block opacity-80 ${color}`}>{label}</span>
             <span className={`text-sm font-bold ${color}`}>{stats[key]}</span>
           </div>
         ))}
@@ -147,7 +147,7 @@ export default function AppPermissionAuditor({ glassBg }) {
               key={f}
               type="button"
               onClick={() => setFilter(f)}
-              className={`px-3 py-1 rounded-md text-[10px] font-bold tracking-wider transition-colors ${
+              className={`px-3 py-1 rounded-md text-[11px] font-bold tracking-wider transition-colors ${
                 filter === f
                   ? 'bg-sky-500/20 border border-sky-400 text-sky-300'
                   : 'bg-black/20 border border-white/10 text-on-surface-variant/60 hover:text-white'
@@ -183,23 +183,23 @@ export default function AppPermissionAuditor({ glassBg }) {
                   <div className="flex flex-col min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-white truncate max-w-[140px]">{displayName}</span>
-                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-widest uppercase ${LEVEL_STYLES[app.riskLevel]}`}>
+                      <span className={`px-1.5 py-0.5 rounded text-[10.5px] font-bold tracking-widest uppercase ${LEVEL_STYLES[app.riskLevel]}`}>
                         {app.riskLevel === 'UNKNOWN' ? 'NOT CHECKED' : app.riskLevel}
                       </span>
                     </div>
 
-                    <span className="text-[9px] text-on-surface-variant/50 truncate max-w-[180px]">{app.packageId}</span>
+                    <span className="text-[10.5px] text-on-surface-variant/50 truncate max-w-[180px]">{app.packageId}</span>
 
                     <div className="flex flex-wrap gap-1 mt-1">
                       {app.riskLevel === 'UNKNOWN' ? (
-                        <span className="text-[9px] text-on-surface-variant/60 uppercase">Could not be read. Use Inspect to check it.</span>
+                        <span className="text-[10.5px] text-on-surface-variant/60 uppercase">Could not be read. Use Inspect to check it.</span>
                       ) : app.permissions.length === 0 ? (
-                        <span className="text-[9px] text-emerald-400/70 uppercase">NO SENSITIVE GRANTS</span>
+                        <span className="text-[10.5px] text-emerald-400/70 uppercase">NO SENSITIVE GRANTS</span>
                       ) : (
                         app.permissions.map(permKey => {
                           const meta = SENSITIVE_PERMISSIONS.find(p => p.key === permKey)
                           return (
-                            <span key={permKey} className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] text-on-surface-variant/75">
+                            <span key={permKey} className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[10.5px] text-on-surface-variant/75">
                               <span className="material-symbols-outlined text-[10px] text-sky-400">{meta?.icon}</span>
                               <span>{meta?.label || permKey}</span>
                             </span>
@@ -213,7 +213,7 @@ export default function AppPermissionAuditor({ glassBg }) {
                 <button
                   type="button"
                   onClick={() => handleOpenInfo(app.packageId)}
-                  className="px-2.5 py-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-300 text-[10px] font-bold uppercase tracking-wider hover:bg-sky-500/20 active:scale-95 transition-colors ml-2 shrink-0"
+                  className="px-2.5 py-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-300 text-[11px] font-bold uppercase tracking-wider hover:bg-sky-500/20 active:scale-95 transition-colors ml-2 shrink-0"
                 >
                   Inspect
                 </button>

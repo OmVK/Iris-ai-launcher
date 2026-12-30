@@ -92,8 +92,8 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
         <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2.5">
           <span className="material-symbols-outlined text-emerald-400 text-base">shield_lock</span>
           <div className="flex-1 min-w-0">
-            <p className="text-[10.5px] font-bold text-emerald-300 tracking-wide">ZERO-TRUST KNOX AES-256-GCM SHIELD ACTIVE</p>
-            <p className="text-[9.5px] text-white/60 leading-snug">
+            <p className="text-[11px] font-bold text-emerald-300 tracking-wide">ZERO-TRUST KNOX AES-256-GCM SHIELD ACTIVE</p>
+            <p className="text-[10.5px] text-white/60 leading-snug">
               API keys, AI searches, chats, voice notes &amp; notifications are hardware-encrypted at rest. ADB logcat &amp; WebView inspector are locked by default.
             </p>
           </div>
@@ -165,7 +165,7 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
         <div className="h-px bg-white/5" />
 
         <div>
-          <p className="text-[10px] text-white/30 font-mono-data mb-2">CRASH &amp; DEBUG LOGS</p>
+          <p className="text-[11px] text-white/30 font-mono-data mb-2">CRASH &amp; DEBUG LOGS</p>
           <button
             type="button"
             onClick={async () => {
@@ -213,7 +213,7 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
               URL.revokeObjectURL(url)
               setExportStatus(`Exported ${crashLogs.length} crash log(s) to ${fileName}`)
             }}
-            className="w-full py-2 rounded-xl bg-white/5 text-white/60 text-[10px] font-mono-data hover:bg-white/10 transition-all"
+            className="w-full py-2 rounded-xl bg-white/5 text-white/60 text-[11px] font-mono-data hover:bg-white/10 transition-all"
           >
             EXPORT CRASH LOGS
           </button>
@@ -225,12 +225,12 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
                 setExportStatus('Cleared stored crash logs.')
               } catch {}
             }}
-            className="w-full mt-1.5 py-1.5 rounded-xl bg-white/[0.03] text-white/40 text-[10px] font-mono-data hover:bg-white/10 hover:text-white/70 transition-all"
+            className="w-full mt-1.5 py-1.5 rounded-xl bg-white/[0.03] text-white/40 text-[11px] font-mono-data hover:bg-white/10 hover:text-white/70 transition-all"
           >
             CLEAR CRASH LOGS
           </button>
           {exportStatus && (
-            <p className="text-[9.5px] text-primary-fixed font-mono-data mt-1.5">{exportStatus}</p>
+            <p className="text-[10.5px] text-primary-fixed font-mono-data mt-1.5">{exportStatus}</p>
           )}
         </div>
       </div>

@@ -8,14 +8,14 @@ export default function VaultExplorer({
   return (
     <div className="fixed inset-0 bg-[#020617]/90 backdrop-blur-xl z-40 flex items-center justify-center p-4">
       <div className="w-full max-w-2xl h-[450px] glass-surface rounded-xl p-5 flex flex-col relative overflow-hidden">
-        <div className="flex justify-between items-center pb-2 border-b border-white/5 mb-4">
+        <div className="flex justify-between items-center gap-2 pb-2 border-b border-white/5 mb-4">
           <div className="flex items-center gap-2 text-primary-fixed-dim">
             <span className="material-symbols-outlined text-sm">lock_open</span>
-            <span className="font-label-caps text-label-caps tracking-widest text-xs uppercase">IRIS VAULT</span>
+            <span className="font-label-caps text-label-caps tracking-normal text-xs uppercase">IRIS VAULT</span>
           </div>
-          <div className="flex gap-2 bg-black/40 border border-primary-fixed-dim/20 rounded px-1.5 py-0.5">
+          <div className="flex gap-1 bg-black/40 border border-primary-fixed-dim/20 rounded px-1.5 py-0.5">
             {[['FILES', 'SECURE FILES'], ['APPS', 'LOCKED APPS'], ['THREATS', 'THREATS']].map(([key, label]) => (
-              <button key={key} onClick={() => setVaultTab(key)} className={`px-3 py-1 font-label-caps text-[9px] tracking-wider rounded transition-all ${vaultTab === key ? (key === 'THREATS' ? 'bg-error/20 text-error border border-error/40' : 'bg-primary-fixed-dim/20 text-primary-fixed-dim border border-primary-fixed-dim/40') : (key === 'THREATS' ? 'text-error/60 hover:text-error border border-transparent' : 'text-on-surface-variant/60 hover:text-white border border-transparent')}`}>{label}</button>
+              <button key={key} onClick={() => setVaultTab(key)} className={`px-2 py-1 font-label-caps text-[10px] rounded transition-all ${vaultTab === key ? (key === 'THREATS' ? 'bg-error/20 text-error border border-error/40' : 'bg-primary-fixed-dim/20 text-primary-fixed-dim border border-primary-fixed-dim/40') : (key === 'THREATS' ? 'text-error/60 hover:text-error border border-transparent' : 'text-on-surface-variant/60 hover:text-white border border-transparent')}`}>{label}</button>
             ))}
           </div>
           <button onClick={() => { onClose(); onUnlock(false) }} className="text-on-surface-variant/50 hover:text-white"><span className="material-symbols-outlined text-sm">close</span></button>
@@ -26,8 +26,8 @@ export default function VaultExplorer({
               {!(Array.isArray(lockedApps) && lockedApps.length > 0) ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-center p-6 border border-dashed border-outline-variant/30 rounded-lg bg-black/20">
                   <span className="material-symbols-outlined text-3xl text-on-surface-variant/30 mb-2">lock_open</span>
-                  <p className="font-mono-data text-[10px] text-on-surface-variant/60 uppercase tracking-wider max-w-[320px]">NO LOCKED APPS YET.</p>
-                  <p className="font-mono-data text-[8px] text-on-surface-variant/40 mt-1 uppercase max-w-[280px]">LONG-PRESS AN APP ON HOME OR IN THE DRAWER AND CHOOSE &quot;SECURE LOCK&quot;.</p>
+                  <p className="font-mono-data text-[11px] text-on-surface-variant/60 uppercase tracking-wider max-w-[320px]">NO LOCKED APPS YET.</p>
+                  <p className="font-mono-data text-[10px] text-on-surface-variant/40 mt-1 uppercase max-w-[280px]">LONG-PRESS AN APP ON HOME OR IN THE DRAWER AND CHOOSE &quot;SECURE LOCK&quot;.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-2 overflow-y-auto pr-1">
@@ -39,12 +39,12 @@ export default function VaultExplorer({
                         </div>
                         <div className="min-w-0">
                           <h4 className="font-bold text-xs text-white truncate leading-tight">{app.label}</h4>
-                          <p className="font-mono-data text-[7.5px] text-on-surface-variant/50 truncate tracking-wide">{app.packageId}</p>
+                          <p className="font-mono-data text-[10px] text-on-surface-variant/50 truncate tracking-wide">{app.packageId}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button onClick={() => onLaunchApp(app)} className="px-2.5 py-1 bg-primary-fixed-dim/15 border border-primary-fixed-dim/30 rounded text-primary-fixed-dim hover:bg-primary-fixed-dim hover:text-black font-label-caps text-[9px] tracking-widest transition-all">LAUNCH</button>
-                        <button onClick={() => onToggleAppLock(app.packageId)} className="px-2.5 py-1 bg-error/15 border border-error/30 rounded text-error hover:bg-error hover:text-white font-label-caps text-[9px] tracking-widest transition-all">DE-CRYPT</button>
+                        <button onClick={() => onLaunchApp(app)} className="px-2.5 py-1 bg-primary-fixed-dim/15 border border-primary-fixed-dim/30 rounded text-primary-fixed-dim hover:bg-primary-fixed-dim hover:text-black font-label-caps text-[10.5px] tracking-widest transition-all">LAUNCH</button>
+                        <button onClick={() => onToggleAppLock(app.packageId)} className="px-2.5 py-1 bg-error/15 border border-error/30 rounded text-error hover:bg-error hover:text-white font-label-caps text-[10.5px] tracking-widest transition-all">DE-CRYPT</button>
                       </div>
                     </div>
                   ))}

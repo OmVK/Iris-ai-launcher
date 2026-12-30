@@ -148,7 +148,7 @@ export default function CommandReference({ glassBg, onClose }) {
         </div>
         <div>
           <h2 className="font-mono-data text-sm text-on-surface-variant tracking-wider uppercase">Command Reference</h2>
-          <p className="font-mono-data text-[9px] text-on-surface-variant/40">WHAT YOU CAN SAY — {CATEGORIES.reduce((a, c) => a + c.commands.length, 0)} COMMANDS</p>
+          <p className="font-mono-data text-[10.5px] text-on-surface-variant/40">WHAT YOU CAN SAY — {CATEGORIES.reduce((a, c) => a + c.commands.length, 0)} COMMANDS</p>
         </div>
       </div>
 
@@ -172,8 +172,8 @@ export default function CommandReference({ glassBg, onClose }) {
             >
               <span className="material-symbols-outlined text-sm" style={{ color: cat.color }}>{cat.icon}</span>
               <div className="flex-1">
-                <span className="font-mono-data text-[10px] text-on-surface-variant/80 tracking-wider uppercase">{cat.name}</span>
-                <span className="font-mono-data text-[8px] text-on-surface-variant/30 ml-2">({cat.commands.length})</span>
+                <span className="font-mono-data text-[11px] text-on-surface-variant/80 tracking-wider uppercase">{cat.name}</span>
+                <span className="font-mono-data text-[10px] text-on-surface-variant/30 ml-2">({cat.commands.length})</span>
               </div>
               <span className="material-symbols-outlined text-xs text-on-surface-variant/30">
                 {expandedCat === i ? 'expand_less' : 'expand_more'}
@@ -185,11 +185,11 @@ export default function CommandReference({ glassBg, onClose }) {
                 {cat.commands.map((cmd, j) => (
                   <div key={j} className="flex flex-col gap-0.5 py-1.5 border-b border-outline-variant/5 last:border-0">
                     <div className="flex items-start gap-2">
-                      <span className="font-mono-data text-[10px] font-bold tracking-wide shrink-0" style={{ color: cat.color }}>{cmd.say}</span>
+                      <span className="font-mono-data text-[11px] font-bold tracking-wide shrink-0" style={{ color: cat.color }}>{cmd.say}</span>
                     </div>
-                    <span className="font-mono-data text-[9px] text-on-surface-variant/40 leading-relaxed">{cmd.desc}</span>
+                    <span className="font-mono-data text-[10.5px] text-on-surface-variant/40 leading-relaxed">{cmd.desc}</span>
                     {cmd.example && (
-                      <span className="font-mono-data text-[8px] text-on-surface-variant/25 italic">e.g. &quot;{cmd.example}&quot;</span>
+                      <span className="font-mono-data text-[10px] text-on-surface-variant/25 italic">e.g. &quot;{cmd.example}&quot;</span>
                     )}
                   </div>
                 ))}
@@ -200,7 +200,7 @@ export default function CommandReference({ glassBg, onClose }) {
       </div>
 
       <div className="mt-3 border-t border-outline-variant/10 pt-3">
-        <p className="font-mono-data text-[8px] text-on-surface-variant/30 text-center leading-relaxed">
+        <p className="font-mono-data text-[10px] text-on-surface-variant/30 text-center leading-relaxed">
           OFFLINE ASSISTANT — ALL COMMANDS PROCESS ON-DEVICE. NO INTERNET REQUIRED.
         </p>
       </div>

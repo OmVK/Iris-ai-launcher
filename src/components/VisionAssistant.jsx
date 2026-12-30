@@ -159,7 +159,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
           <span className="material-symbols-outlined text-cyan-400 animate-pulse text-lg">center_focus_strong</span>
           <div>
             <h3 className="font-bold text-cyan-300 text-xs tracking-widest uppercase">IRIS VISION</h3>
-            <p className="text-[8px] text-on-surface-variant/40">Multimodal AI Camera & Screenshot Analysis Engine</p>
+            <p className="text-[10px] text-on-surface-variant/40">Multimodal AI Camera & Screenshot Analysis Engine</p>
           </div>
         </div>
 
@@ -174,7 +174,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
       <div className="flex gap-2">
         <button
           onClick={() => { setMode('CAMERA'); resetImage() }}
-          className={`flex-1 py-2 rounded-lg border font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${mode === 'CAMERA' ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-black/30 border-white/10 text-on-surface-variant/50'
+          className={`flex-1 py-2 rounded-lg border font-bold text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${mode === 'CAMERA' ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-black/30 border-white/10 text-on-surface-variant/50'
             }`}
         >
           <span className="material-symbols-outlined text-sm">photo_camera</span>
@@ -183,7 +183,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
 
         <button
           onClick={() => { setMode('UPLOAD'); setCameraError(null); resetImage() }}
-          className={`flex-1 py-2 rounded-lg border font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${mode === 'UPLOAD' ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-black/30 border-white/10 text-on-surface-variant/50'
+          className={`flex-1 py-2 rounded-lg border font-bold text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${mode === 'UPLOAD' ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-black/30 border-white/10 text-on-surface-variant/50'
             }`}
         >
           <span className="material-symbols-outlined text-sm">upload_file</span>
@@ -204,7 +204,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
                 <span className="w-3 h-3 border-t-2 border-r-2 border-cyan-400" />
               </div>
               <div className="text-center">
-                <span className="text-[8px] text-cyan-400/60 font-mono tracking-widest uppercase bg-black/60 px-2 py-0.5 rounded border border-cyan-500/20">
+                <span className="text-[10px] text-cyan-400/60 font-mono tracking-widest uppercase bg-black/60 px-2 py-0.5 rounded border border-cyan-500/20">
                   CAMERA ON
                 </span>
               </div>
@@ -219,8 +219,8 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
         {mode === 'UPLOAD' && !imagePreview && (
           <label className="flex flex-col items-center justify-center gap-2 cursor-pointer w-full h-full p-4 hover:bg-white/5 transition-all">
             <span className="material-symbols-outlined text-3xl text-cyan-400/60">add_a_photo</span>
-            {cameraError && <span className="text-[10px] text-amber-300 text-center">{cameraError}</span>}
-            <span className="text-[10px] text-on-surface-variant/60 uppercase">Click or Drag Screenshot Here</span>
+            {cameraError && <span className="text-[11px] text-amber-300 text-center">{cameraError}</span>}
+            <span className="text-[11px] text-on-surface-variant/60 uppercase">Click or Drag Screenshot Here</span>
             <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
           </label>
         )}
@@ -230,7 +230,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
             <img src={imagePreview} alt="Optics Frame" className="w-full h-full object-contain" />
             <button
               onClick={resetImage}
-              className="absolute top-2 right-2 px-2 py-1 bg-black/80 border border-red-500/40 text-red-400 text-[8px] font-bold rounded uppercase tracking-wider"
+              className="absolute top-2 right-2 px-2 py-1 bg-black/80 border border-red-500/40 text-red-400 text-[10px] font-bold rounded uppercase tracking-wider"
             >
               Retake / Reset
             </button>
@@ -249,7 +249,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
           <button
             key={p}
             onClick={() => setPrompt(p)}
-            className={`px-2.5 py-1 rounded text-[8.5px] font-bold tracking-wider shrink-0 transition-all ${prompt === p ? 'bg-cyan-500/20 border border-cyan-400 text-cyan-300' : 'bg-black/20 border border-white/10 text-on-surface-variant/50 hover:text-white'
+            className={`px-2.5 py-1 rounded text-[10px] font-bold tracking-wider shrink-0 transition-all ${prompt === p ? 'bg-cyan-500/20 border border-cyan-400 text-cyan-300' : 'bg-black/20 border border-white/10 text-on-surface-variant/50 hover:text-white'
               }`}
           >
             {p}
@@ -270,7 +270,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
         <button
           onClick={runVisionAnalysis}
           disabled={analyzing}
-          className="px-4 py-2 rounded-lg border border-cyan-500/40 bg-cyan-500/20 text-cyan-300 font-bold text-[10px] uppercase tracking-wider hover:bg-cyan-500/30 active:scale-95 disabled:opacity-40 transition-all flex items-center gap-1.5 shrink-0"
+          className="px-4 py-2 rounded-lg border border-cyan-500/40 bg-cyan-500/20 text-cyan-300 font-bold text-[11px] uppercase tracking-wider hover:bg-cyan-500/30 active:scale-95 disabled:opacity-40 transition-all flex items-center gap-1.5 shrink-0"
         >
           {analyzing ? (
             <>
@@ -290,7 +290,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
       {analysisResult && (
         <div className="p-3.5 rounded-xl border border-cyan-500/20 bg-black/50 space-y-2">
           <div className="flex justify-between items-center border-b border-white/10 pb-1">
-            <span className="text-[9px] text-cyan-400 font-bold tracking-wider uppercase flex items-center gap-1">
+            <span className="text-[10.5px] text-cyan-400 font-bold tracking-wider uppercase flex items-center gap-1">
               <span className="material-symbols-outlined text-xs">psychology</span>
               WHAT IRIS SEES
             </span>
@@ -298,7 +298,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
             {speakTextFn && (
               <button
                 onClick={() => speakTextFn(analysisResult)}
-                className="text-[8px] text-cyan-300 hover:text-white flex items-center gap-0.5 uppercase"
+                className="text-[10px] text-cyan-300 hover:text-white flex items-center gap-0.5 uppercase"
               >
                 <span className="material-symbols-outlined text-xs">volume_up</span>
                 Speak
@@ -306,7 +306,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
             )}
           </div>
 
-          <div className="text-[10px] text-on-surface-variant/90 leading-relaxed whitespace-pre-wrap max-h-48 overflow-y-auto no-scrollbar font-mono">
+          <div className="text-[11px] text-on-surface-variant/90 leading-relaxed whitespace-pre-wrap max-h-48 overflow-y-auto no-scrollbar font-mono">
             {analysisResult}
           </div>
         </div>

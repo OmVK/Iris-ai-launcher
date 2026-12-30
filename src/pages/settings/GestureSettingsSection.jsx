@@ -97,7 +97,7 @@ export default function GestureSettingsSection({ expandedSections, toggleSection
       <div className="space-y-4">
         <div className="p-3 rounded-xl bg-primary-fixed/5 border border-primary-fixed/20 flex items-center gap-2.5">
           <span className="material-symbols-rounded text-primary-fixed text-sm flex-shrink-0">home</span>
-          <p className="text-[10px] text-white/70 font-mono-data">
+          <p className="text-[11px] text-white/70 font-mono-data">
             <strong className="text-primary-fixed">HOME SCREEN GESTURES:</strong> Gestures trigger strictly on the Home screen to avoid touch conflicts while browsing the App Drawer, Widgets, and Settings.
           </p>
         </div>
@@ -110,8 +110,8 @@ export default function GestureSettingsSection({ expandedSections, toggleSection
                 <span className="material-symbols-outlined text-primary-fixed-dim text-sm">smart_toy</span>
               </div>
               <div className="min-w-0 pr-2">
-                <p className="font-mono-data text-[10px] text-white/90">DOCK HOLD ASSISTANT</p>
-                <p className="font-label-caps text-[7.5px] text-on-surface-variant/50 leading-relaxed">
+                <p className="font-mono-data text-[11px] text-white/90">DOCK HOLD ASSISTANT</p>
+                <p className="font-label-caps text-[10px] text-on-surface-variant/50 leading-relaxed">
                   Hold bottom dock to launch offline voice assistant. Keep disabled to prevent gesture collisions with Android Recent Apps on devices like Samsung S24 Ultra.
                 </p>
               </div>
@@ -130,14 +130,14 @@ export default function GestureSettingsSection({ expandedSections, toggleSection
           <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
             <div className="flex items-center gap-2 mb-2">
               <span className="material-symbols-rounded text-amber-400 text-sm">accessibility_new</span>
-              <p className="text-[10px] text-amber-400 font-mono-data font-semibold">ACCESSIBILITY SERVICE REQUIRED</p>
+              <p className="text-[11px] text-amber-400 font-mono-data font-semibold">ACCESSIBILITY SERVICE REQUIRED</p>
             </div>
-            <p className="text-[10px] text-white/40 font-mono-data mb-2">
+            <p className="text-[11px] text-white/40 font-mono-data mb-2">
               Enable the IRIS accessibility service for advanced gestures, screen capture, and recents task switcher.
             </p>
             <button
               onClick={() => openPermissionSettings('BIND_ACCESSIBILITY_SERVICE')}
-              className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-400 text-[10px] font-mono-data hover:bg-amber-500/30 transition-all"
+              className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-400 text-[11px] font-mono-data hover:bg-amber-500/30 transition-all"
             >
               OPEN ACCESSIBILITY SETTINGS
             </button>
@@ -160,8 +160,8 @@ export default function GestureSettingsSection({ expandedSections, toggleSection
                     <span className="text-xs text-white/70 font-mono-data">{slot.label}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[8px] text-white/20 font-mono-data px-1.5 py-0.5 rounded bg-white/5">{slot.surface}</span>
-                    <span className="text-[9px] text-primary-fixed-dim font-mono-data font-semibold">
+                    <span className="text-[10px] text-white/20 font-mono-data px-1.5 py-0.5 rounded bg-white/5">{slot.surface}</span>
+                    <span className="text-[10.5px] text-primary-fixed-dim font-mono-data font-semibold">
                       {actionLabel}
                     </span>
                   </div>
@@ -171,7 +171,7 @@ export default function GestureSettingsSection({ expandedSections, toggleSection
                     <button
                       key={action.id}
                       onClick={() => handleGestureChange(slot.id, action.id)}
-                      className={`py-1.5 px-1.5 rounded-lg text-[8px] font-mono-data transition-all ${
+                      className={`py-1.5 px-1.5 rounded-lg text-[10px] font-mono-data transition-all ${
                         gestureMap[slot.id]?.action === action.id
                           ? 'bg-[rgba(var(--primary-rgb),0.2)] text-[var(--primary-color)] border border-[var(--primary-color)]/30 font-bold'
                           : 'bg-white/5 text-white/40 hover:bg-white/10 border border-transparent'
@@ -186,7 +186,7 @@ export default function GestureSettingsSection({ expandedSections, toggleSection
                 {selectingAppSlot === slot.id && (
                   <div className="mt-3 p-2 rounded-lg bg-black/80 border border-primary-fixed-dim/30 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-primary-fixed-dim font-mono-data font-bold">SELECT APP FOR {slot.label.toUpperCase()}</span>
+                      <span className="text-[11px] text-primary-fixed-dim font-mono-data font-bold">SELECT APP FOR {slot.label.toUpperCase()}</span>
                       <button onClick={() => setSelectingAppSlot(null)} className="text-xs text-white/50 hover:text-white">✕</button>
                     </div>
                     <div className="max-h-40 overflow-y-auto space-y-1 no-scrollbar">
@@ -195,7 +195,7 @@ export default function GestureSettingsSection({ expandedSections, toggleSection
                           <button
                             key={app.packageId}
                             onClick={() => handleSelectCustomApp(slot.id, app)}
-                            className="w-full text-left px-2 py-1 rounded flex items-center gap-2 hover:bg-white/10 text-white/80 text-[10px] font-mono-data"
+                            className="w-full text-left px-2 py-1 rounded flex items-center gap-2 hover:bg-white/10 text-white/80 text-[11px] font-mono-data"
                           >
                             {app.icon && typeof app.icon === 'string' && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/')) && (
                               <img src={app.icon} className="w-4 h-4 rounded object-contain shrink-0" alt="" loading="lazy" />
@@ -204,7 +204,7 @@ export default function GestureSettingsSection({ expandedSections, toggleSection
                           </button>
                         ))
                       ) : (
-                        <p className="text-[9px] text-white/40 font-mono-data p-2 text-center">No installed applications found</p>
+                        <p className="text-[10.5px] text-white/40 font-mono-data p-2 text-center">No installed applications found</p>
                       )}
                     </div>
                   </div>

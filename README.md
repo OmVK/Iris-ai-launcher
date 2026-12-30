@@ -115,7 +115,7 @@ IRIS needs **Android 8.0 or newer**.
 
 ## Privacy
 
-IRIS has no account and no server of its own. Your vault stays on your phone, Secure Files are encrypted and never used by the AI, and Android cloud backup is turned off. Some features contact other services when you use them:
+IRIS has no account and no server of its own. Your vault stays on your phone, Secure Files are encrypted and never used by the AI, and Android cloud backup is turned off. Password-protected backups also include your tasks, notes, chats, memories and Secure Files, but not private photos and videos. Some features contact other services when you use them:
 
 | Feature | Sent to |
 | --- | --- |

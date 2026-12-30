@@ -34,7 +34,7 @@ export default function ProviderBadge({ backend, showLabel = true }) {
     <div className="flex items-center gap-1.5" title={error || `Backend: ${backend}`}>
       <span className={`w-1.5 h-1.5 rounded-full ${dotColor} shrink-0`} />
       {showLabel && (
-        <span className={`font-mono-data text-[7px] uppercase tracking-wider ${status === 'online' ? 'text-emerald-400' : status === 'offline' ? 'text-red-400' : 'text-yellow-400'}`}>
+        <span className={`font-mono-data text-[10px] uppercase tracking-wider ${status === 'online' ? 'text-emerald-400' : status === 'offline' ? 'text-red-400' : 'text-yellow-400'}`}>
           {label}
         </span>
       )}

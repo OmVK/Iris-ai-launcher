@@ -99,11 +99,11 @@ const WidgetContentRenderer = memo(function WidgetContentRenderer({
       <div className="min-h-[95px] sm:min-h-[120px] w-full rounded-2xl border-2 border-dashed border-cyan-500/35 bg-cyan-950/15 flex flex-col items-center justify-center p-4 gap-1.5 select-none">
         <div className="flex items-center gap-2 text-cyan-400">
           <span className="material-symbols-outlined text-base">space_bar</span>
-          <span className="text-[10px] font-mono-data uppercase tracking-widest font-bold">
+          <span className="text-[11px] font-mono-data uppercase tracking-widest font-bold">
             EMPTY SPACE
           </span>
         </div>
-        <p className="text-[8px] font-mono text-white/40 text-center">
+        <p className="text-[10px] font-mono text-white/40 text-center">
           Hold or use toolbar to resize width, reorder, or delete
         </p>
         <button
@@ -112,7 +112,7 @@ const WidgetContentRenderer = memo(function WidgetContentRenderer({
             HapticFeedback.light()
             onRemove()
           }}
-          className="mt-1 px-2.5 py-1 rounded-lg bg-error/20 border border-error/40 text-error text-[8.5px] font-mono font-bold hover:bg-error/30 transition-colors"
+          className="mt-1 px-2.5 py-1 rounded-lg bg-error/20 border border-error/40 text-error text-[10px] font-mono font-bold hover:bg-error/30 transition-colors"
         >
           REMOVE SPACER
         </button>

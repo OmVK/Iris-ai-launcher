@@ -9,7 +9,7 @@ const COLOR_MAP = {
   red: ['255, 23, 68', '#ff1744', '#ff4d6a'],
 }
 
-export default function useThemeVars({ themeColor, glassOpacity, darkGlassTheme }) {
+export default function useThemeVars({ themeColor, glassOpacity, darkGlassTheme, textSize }) {
   useEffect(() => {
     const [rgb, hex, hexSec] = COLOR_MAP[themeColor] || COLOR_MAP.cyan
     document.documentElement.style.setProperty('--primary-rgb', rgb)
@@ -21,6 +21,10 @@ export default function useThemeVars({ themeColor, glassOpacity, darkGlassTheme 
   useEffect(() => {
     document.documentElement.style.setProperty('--glass-opacity', glassOpacity / 100)
   }, [glassOpacity])
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--text-scale', (textSize || 100) / 100)
+  }, [textSize])
 
   useEffect(() => {
     if (darkGlassTheme !== undefined) {

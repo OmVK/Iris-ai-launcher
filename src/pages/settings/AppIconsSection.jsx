@@ -105,7 +105,7 @@ export default function AppIconsSection({ expandedSections, toggleSection, insta
       <div className="space-y-4">
         {/* Installed Play Store Icon Packs Section */}
         <div className="space-y-2">
-          <p className="text-[7.5px] text-on-surface-variant/40 uppercase tracking-wider font-mono-data">PLAY STORE ICON PACKS (DETECTED ON DEVICE)</p>
+          <p className="text-[10px] text-on-surface-variant/40 uppercase tracking-wider font-mono-data">PLAY STORE ICON PACKS (DETECTED ON DEVICE)</p>
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => handleApplyPlayStorePack('DEFAULT')}
@@ -116,9 +116,9 @@ export default function AppIconsSection({ expandedSections, toggleSection, insta
               <div className="w-8 h-8 rounded-lg bg-primary-fixed-dim/20 flex items-center justify-center text-primary-fixed-dim shrink-0">
                 <span className="material-symbols-outlined text-base">apps</span>
               </div>
-              <div className="truncate">
-                <p className="font-bold text-[9px] truncate">System Icons</p>
-                <p className="text-[6.5px] text-on-surface-variant/50 uppercase truncate">Default Android Pack</p>
+              <div className="min-w-0">
+                <p className="font-bold text-[10.5px]">System Icons</p>
+                <p className="text-[10px] text-on-surface-variant/50 uppercase">Default Android Pack</p>
               </div>
             </button>
 
@@ -138,21 +138,21 @@ export default function AppIconsSection({ expandedSections, toggleSection, insta
                     <span className="material-symbols-outlined text-base">extension</span>
                   </div>
                 )}
-                <div className="truncate">
-                  <p className="font-bold text-[9px] truncate">{pack.label}</p>
-                  <p className="text-[6.5px] text-on-surface-variant/50 uppercase truncate">Play Store Pack</p>
+                <div className="min-w-0">
+                  <p className="font-bold text-[10.5px] truncate">{pack.label}</p>
+                  <p className="text-[10px] text-on-surface-variant/50 uppercase">Play Store Pack</p>
                 </div>
               </button>
             ))}
           </div>
           {installedPacks.length === 0 && (
-            <p className="text-[7.5px] text-on-surface-variant/40 italic">No third-party launcher icon packs detected on device. Download icon packs (Whicons, Delta, Lines, CandyCons) from Google Play Store to apply them here.</p>
+            <p className="text-[10px] text-on-surface-variant/40 italic">No third-party launcher icon packs detected on device. Download icon packs (Whicons, Delta, Lines, CandyCons) from Google Play Store to apply them here.</p>
           )}
         </div>
 
         {/* Per-App Icon Customizer & ZIP Ingestion */}
         <div className="flex flex-col gap-1.5 pt-2 border-t border-white/5">
-          <label className="text-[9px] text-on-surface-variant font-mono-data uppercase">CHANGE ONE APP ICON</label>
+          <label className="text-[10.5px] text-on-surface-variant font-mono-data uppercase">CHANGE ONE APP ICON</label>
           <ThemedSelect value={selectedIconAppPkg} onChange={e => setSelectedIconAppPkg(e.target.value)} className="w-full bg-black/45 border border-outline-variant/30 rounded px-2.5 py-1.5 text-xs text-[#00f2ff] focus:outline-none cursor-pointer font-mono-data">
             <option value="">Choose an app</option>
             {Array.isArray(installedApps) && installedApps.map(app => <option key={app.packageId} value={app.packageId}>{app.label} ({app.packageId})</option>)}
@@ -165,11 +165,11 @@ export default function AppIconsSection({ expandedSections, toggleSection, insta
               <div className="w-10 h-10 rounded-xl glass-icon-container border border-primary-fixed-dim/35 flex items-center justify-center shrink-0">
                 {selectedIconApp.icon && typeof selectedIconApp.icon === 'string' && (selectedIconApp.icon.startsWith('data:') || selectedIconApp.icon.startsWith('http') || selectedIconApp.icon.startsWith('/')) ? <img src={selectedIconApp.icon} className="w-6 h-6 object-contain rounded" alt="" /> : <span className="material-symbols-outlined text-lg text-primary-fixed-dim">{selectedIconApp.icon || 'rocket_launch'}</span>}
               </div>
-              <div><h4 className="font-bold text-white text-xs">{selectedIconApp.label}</h4><p className="text-[7.5px] text-on-surface-variant/45">{selectedIconApp.packageId}</p></div>
+              <div><h4 className="font-bold text-white text-xs">{selectedIconApp.label}</h4><p className="text-[10px] text-on-surface-variant/45">{selectedIconApp.packageId}</p></div>
             </div>
 
             <div className="space-y-1.5">
-              <p className="text-[7.5px] text-on-surface-variant/40 uppercase">OR PICK A SYMBOL</p>
+              <p className="text-[10px] text-on-surface-variant/40 uppercase">OR PICK A SYMBOL</p>
               <div className="grid grid-cols-6 gap-1.5">
                 {ICON_GLYPHS.map(sym => (
                   <button key={sym} onClick={() => handleUpdateAppIcon(selectedIconAppPkg, sym)} className={`p-1.5 rounded border flex items-center justify-center transition-all active:scale-90 ${selectedIconApp.icon === sym ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim shadow-[0_0_6px_rgba(var(--primary-rgb),0.2)]' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/75 hover:text-white'}`} title={sym}>
@@ -180,24 +180,24 @@ export default function AppIconsSection({ expandedSections, toggleSection, insta
             </div>
 
             <div className="space-y-1.5 pt-1.5 border-t border-white/5">
-              <p className="text-[7.5px] text-on-surface-variant/40 uppercase">OR CHOOSE AN IMAGE</p>
+              <p className="text-[10px] text-on-surface-variant/40 uppercase">OR CHOOSE AN IMAGE</p>
               <div className="flex gap-2">
                 <input type="file" accept="image/*" id="custom-app-icon-file-input" onChange={handleCustomIconUpload} className="hidden" />
-                <label htmlFor="custom-app-icon-file-input" className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-primary-fixed-dim/30 bg-primary-fixed-dim/10 text-primary-fixed-dim hover:bg-primary-fixed-dim/20 cursor-pointer font-bold text-[8.5px] uppercase active:scale-95 transition-transform">
+                <label htmlFor="custom-app-icon-file-input" className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-primary-fixed-dim/30 bg-primary-fixed-dim/10 text-primary-fixed-dim hover:bg-primary-fixed-dim/20 cursor-pointer font-bold text-[10px] uppercase active:scale-95 transition-transform">
                   <span className="material-symbols-outlined text-[10px]">upload_file</span>Upload Image
                 </label>
-                <button onClick={() => { if (!selectedIconAppPkg) return; handleUpdateAppIcon(selectedIconAppPkg, DEFAULT_APP_ICONS[selectedIconAppPkg] || 'rocket_launch') }} className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-error/30 bg-error/10 text-error hover:bg-error/20 font-bold text-[8.5px] uppercase active:scale-95 transition-transform">
+                <button onClick={() => { if (!selectedIconAppPkg) return; handleUpdateAppIcon(selectedIconAppPkg, DEFAULT_APP_ICONS[selectedIconAppPkg] || 'rocket_launch') }} className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-error/30 bg-error/10 text-error hover:bg-error/20 font-bold text-[10px] uppercase active:scale-95 transition-transform">
                   <span className="material-symbols-outlined text-xs">restart_alt</span>RESET
                 </button>
               </div>
 
               <div className="mt-4 pt-4 border-t border-white/5 space-y-2">
-                <p className="font-mono-data text-[9px] text-on-surface-variant uppercase tracking-wider">ADD AN ICON PACK (.ZIP)</p>
-                <label htmlFor="zip-icon-pack-upload" className="flex items-center justify-center gap-1.5 px-3 py-2 w-full rounded border border-secondary-fixed-dim/30 bg-secondary-fixed-dim/10 text-secondary-fixed-dim hover:bg-secondary-fixed-dim/20 font-bold text-[8.5px] uppercase active:scale-95 transition-transform cursor-pointer text-center">
+                <p className="font-mono-data text-[10.5px] text-on-surface-variant uppercase tracking-wider">ADD AN ICON PACK (.ZIP)</p>
+                <label htmlFor="zip-icon-pack-upload" className="flex items-center justify-center gap-1.5 px-3 py-2 w-full rounded border border-secondary-fixed-dim/30 bg-secondary-fixed-dim/10 text-secondary-fixed-dim hover:bg-secondary-fixed-dim/20 font-bold text-[10px] uppercase active:scale-95 transition-transform cursor-pointer text-center">
                   <span className="material-symbols-outlined text-xs">folder_zip</span>CHOOSE .ZIP FILE
                 </label>
                 <input type="file" id="zip-icon-pack-upload" accept=".zip" className="hidden" onChange={handleIconPackUpload} />
-                <p className="text-[7.5px] text-on-surface-variant/40 leading-relaxed">Icon pack zip files should contain image files named after package IDs (e.g. <code>com.whatsapp.png</code>).</p>
+                <p className="text-[10px] text-on-surface-variant/40 leading-relaxed">Icon pack zip files should contain image files named after package IDs (e.g. <code>com.whatsapp.png</code>).</p>
               </div>
             </div>
           </div>

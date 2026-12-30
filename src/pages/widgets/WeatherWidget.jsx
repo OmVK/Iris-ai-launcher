@@ -25,17 +25,17 @@ const WeatherWidget = memo(function WeatherWidget({
       <div className="flex flex-col gap-2.5">
         <div className="flex justify-between items-center pb-2 border-b border-white/10">
           <div>
-            <h3 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold">
+            <h3 className="font-label-caps text-[11px] text-primary-fixed-dim tracking-widest uppercase font-bold">
               WEATHER
             </h3>
-            <p className="text-[8px] font-mono-data text-on-surface-variant/70 uppercase">
+            <p className="text-[10px] font-mono-data text-on-surface-variant/70 uppercase">
               TIME: {weatherLocalTime}
             </p>
           </div>
           <button
             type="button"
             onClick={onRefresh}
-            className="bg-primary-fixed-dim/10 border border-primary-fixed-dim/30 hover:bg-primary-fixed-dim/20 rounded-lg px-2 py-0.5 text-[9px] text-primary-fixed-dim font-bold uppercase truncate max-w-[130px] flex items-center gap-1 active:scale-95 transition-colors"
+            className="bg-primary-fixed-dim/10 border border-primary-fixed-dim/30 hover:bg-primary-fixed-dim/20 rounded-lg px-2 py-0.5 text-[10.5px] text-primary-fixed-dim font-bold uppercase truncate max-w-[130px] flex items-center gap-1 active:scale-95 transition-colors"
             title="Tap to refresh weather"
           >
             <span className="truncate">{weatherCity}</span>
@@ -46,11 +46,11 @@ const WeatherWidget = memo(function WeatherWidget({
         </div>
 
         {isWeatherLoading ? (
-          <div className="py-7 text-center text-primary-fixed-dim font-mono-data text-[9px] animate-pulse">
+          <div className="py-7 text-center text-primary-fixed-dim font-mono-data text-[10.5px] animate-pulse">
             LOADING WEATHER...
           </div>
         ) : !weatherData ? (
-          <div className="py-7 text-center text-on-surface-variant/60 font-mono-data text-[9px]">
+          <div className="py-7 text-center text-on-surface-variant/60 font-mono-data text-[10.5px]">
             WEATHER DATA UNAVAILABLE
           </div>
         ) : (
@@ -62,21 +62,21 @@ const WeatherWidget = memo(function WeatherWidget({
                 </span>
                 <div>
                   <span className="text-2xl font-bold font-mono-data text-white">{weatherData.temp}°C</span>
-                  <p className="text-[8px] text-primary-fixed-dim/80 font-mono-data uppercase font-semibold">
+                  <p className="text-[10px] text-primary-fixed-dim/80 font-mono-data uppercase font-semibold">
                     {weatherData.condition}
                   </p>
                 </div>
               </div>
-              <div className="text-right text-[8.5px] font-mono-data text-on-surface-variant/80 space-y-0.5">
+              <div className="text-right text-[10px] font-mono-data text-on-surface-variant/80 space-y-0.5">
                 <p>WIND: {weatherData.wind} km/h</p>
                 <p>HUMIDITY: {weatherData.humidity ?? '--'}%</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-white/5 text-center font-mono-data text-[8.5px]">
+            <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-white/5 text-center font-mono-data text-[10px]">
               {(weatherData.forecast || []).map((fc, idx) => (
                 <div key={idx} className="bg-black/40 p-1.5 rounded-lg border border-white/5 space-y-0.5">
-                  <span className="text-on-surface-variant/70 text-[7.5px] font-bold block">{fc.day}</span>
+                  <span className="text-on-surface-variant/70 text-[10px] font-bold block">{fc.day}</span>
                   <span className="material-symbols-outlined text-sm text-primary-fixed-dim block py-0.5">
                     {getWeatherIcon(fc.cond)}
                   </span>
@@ -88,7 +88,7 @@ const WeatherWidget = memo(function WeatherWidget({
         )}
       </div>
 
-      <span className="text-[7px] text-on-surface-variant/40 uppercase text-center block mt-2 font-mono-data">
+      <span className="text-[10px] text-on-surface-variant/40 uppercase text-center block mt-2 font-mono-data">
         {isWeatherLoading ? 'SYNCING' : isWeatherStale ? 'SYNC FAILED' : 'SYNCED'}
       </span>
     </section>

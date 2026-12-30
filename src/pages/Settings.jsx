@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 import WallpaperThemeSection from './settings/WallpaperThemeSection'
 import IrisAssistantHubSection from './settings/IrisAssistantHubSection'
@@ -16,6 +16,7 @@ import GestureSettingsSection from './settings/GestureSettingsSection'
 import AppLockSection from './settings/AppLockSection'
 import AdvancedSection from './settings/AdvancedSection'
 import { useThemeStore } from '../stores/themeStore'
+import { useAppStore } from '../stores/appStore'
 
 export default function Settings({
   geminiKey, setGeminiKey,
@@ -50,6 +51,12 @@ export default function Settings({
   })
   const [settingsSearch, setSettingsSearch] = useState('')
   const [searchCollapsed, setSearchCollapsed] = useState({})
+  const pageTarget = useAppStore(s => s.pageTarget)
+  useEffect(() => {
+    if (!pageTarget) return
+    useAppStore.getState().setPageTarget(null)
+    setSettingsSearch(pageTarget)
+  }, [pageTarget])
   const settingsScrollRef = useRef(null)
   useRubberBandOverscroll(settingsScrollRef, true)
 
@@ -70,7 +77,7 @@ export default function Settings({
     <div ref={settingsScrollRef} className="relative flex-1 flex flex-col pt-4 pb-28 px-margin z-10 select-none overflow-y-auto no-scrollbar space-y-4">
       <div className="mb-1">
         <h1 className="font-headline-lg text-headline-lg text-primary-fixed-dim neon-glow leading-none">SETTINGS</h1>
-        <p className="font-mono-data text-[9px] text-on-surface-variant/40 mt-1 uppercase">MAKE IRIS YOUR OWN</p>
+        <p className="font-mono-data text-[10.5px] text-on-surface-variant/40 mt-1 uppercase">MAKE IRIS YOUR OWN</p>
       </div>
 
       <div className="glass-chip glass-border rounded-xl px-3.5 py-2 flex items-center gap-2.5 border border-white/10">
@@ -130,7 +137,7 @@ export default function Settings({
       )}
 
       <div className="border-t border-white/5 pt-4">
-        <p className="text-[9px] text-white/20 font-mono-data mb-3 uppercase">System Configuration</p>
+        <p className="text-[10.5px] text-white/20 font-mono-data mb-3 uppercase">System Configuration</p>
       </div>
 
       {matchesFilter('gestures swipe double tap long press two finger') && (
