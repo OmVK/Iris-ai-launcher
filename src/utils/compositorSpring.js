@@ -49,7 +49,7 @@ function write({ el, style }, p) {
   if (opacity !== undefined) el.style.opacity = opacity
 }
 
-export function runSpring({ tracks, spring, reach, onDone }) {
+export function runSpring({ tracks, spring, reach, onDone, byFrame = false }) {
   const key = {}
   const live = tracks.filter(t => t.el)
   const lead = live[0]?.el
@@ -58,7 +58,7 @@ export function runSpring({ tracks, spring, reach, onDone }) {
     onDone?.()
   }
 
-  if (typeof lead?.animate !== 'function' || reducedByUser()) {
+  if (byFrame || typeof lead?.animate !== 'function' || reducedByUser()) {
     let state = { p: spring.from, v: spring.velocity || 0 }
     setMoving(key, true)
     let done = false

@@ -3,6 +3,7 @@ import { SPRING_PRESETS } from './springPhysics.js'
 
 let cancelMotion = null
 let lastMoveAt = -Infinity
+let opening = null
 
 const BELOW = { kind: 'slide', x: 0, y: 1 }
 
@@ -24,8 +25,18 @@ export function setDrawerTouchable(sheetEl, open) {
 }
 
 export function stopDrawerMotion() {
-  if (cancelMotion) cancelMotion()
+  const state = cancelMotion?.()
   cancelMotion = null
+  opening = null
+  return state
+}
+
+export function abandonDrawerOpening() {
+  if (!opening) return false
+  const { sheetEl, mainEl, vh, origin } = opening
+  const { p, v } = stopDrawerMotion()
+  settleDrawerSheet(sheetEl, mainEl, { open: false, from: p, velocity: Math.max(420, v), vh, origin })
+  return true
 }
 
 function sheetStyle(y, vh, from, sheetEl) {
@@ -79,7 +90,7 @@ export function restDrawerSheet(sheetEl, mainEl, open) {
   }
 }
 
-export function settleDrawerSheet(sheetEl, mainEl, { open, from, velocity = 0, vh, origin = BELOW }) {
+export function settleDrawerSheet(sheetEl, mainEl, { open, from, velocity = 0, vh, origin = BELOW, onRest }) {
   stopDrawerMotion()
   const target = String(open)
   sheetEl.dataset.drawerOpen = target
@@ -89,10 +100,14 @@ export function settleDrawerSheet(sheetEl, mainEl, { open, from, velocity = 0, v
   positionDrawerSheet(sheetEl, mainEl, from, vh, origin)
   const finish = () => {
     cancelMotion = null
+    opening = null
     restDrawerSheet(sheetEl, mainEl, open)
+    onRest?.()
   }
   if (open ? from <= 0 : from >= vh) return finish()
+  if (open && onRest) opening = { sheetEl, mainEl, vh, origin }
   cancelMotion = runSpring({
+    byFrame: true,
     tracks: [
       { el: sheetEl, style: (y) => sheetStyle(y, vh, origin, sheetEl) },
       { el: mainEl, style: (y) => homeStyle(y, vh) },

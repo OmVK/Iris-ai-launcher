@@ -69,7 +69,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
     }
   }, [])
 
-  const releaseDrag = useCallback((open, velocity = 0) => {
+  const releaseDrag = useCallback((open, velocity = 0, onRest) => {
     if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null }
     const drag = dragRef.current
     dragRef.current = null
@@ -81,7 +81,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
     }
     setDrawerDragging(false)
     if (!drawerSheetRef?.current) return
-    settleDrawerSheet(drawerSheetRef.current, mainRef?.current, { open, from: drag.left, velocity: -velocity * (open ? 1000 : 600), vh: drag.size, origin: drag.origin })
+    settleDrawerSheet(drawerSheetRef.current, mainRef?.current, { open, from: drag.left, velocity: -velocity * (open ? 1000 : 600), vh: drag.size, origin: drag.origin, onRest })
   }, [drawerSheetRef, mainRef, setShowArcSearch])
 
   const startDrag = useCallback((dx, dy) => {
@@ -178,7 +178,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
   const handleTouchStart = useCallback((e) => {
     if (e.touches.length === 1) touchPageRef.current = null
     if (isOverlayActive()) return
-    if (e.touches.length === 1) touchPageRef.current = activePage
+    if (e.touches.length === 1) touchPageRef.current = drawerSheetRef?.current?.dataset.drawerOpen === 'true' ? 'drawer' : activePage
 
     touchCountRef.current = e.touches.length
     if (e.touches.length === 1) {
@@ -237,7 +237,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
         }
       }
     }
-  }, [activePage, executeAction])
+  }, [activePage, drawerSheetRef, executeAction])
 
   const handleTouchMove = useCallback((e) => {
     if (isOverlayActive() && !dragRef.current) return
@@ -317,6 +317,12 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
     return () => document.removeEventListener('visibilitychange', onHidden)
   }, [handleTouchCancel])
 
+  const showDrawerPage = useCallback(() => {
+    requestAnimationFrame(() => setTimeout(() => {
+      if (useAppStore.getState().activePage === 'home' && drawerSheetRef.current?.dataset.drawerOpen === 'true') setActivePage('drawer')
+    }))
+  }, [drawerSheetRef, setActivePage])
+
   const handleTouchEnd = useCallback((e) => {
     if (e?.touches && e.touches.length > 0) return
     if (longPressTimerRef) { clearTimeout(longPressTimerRef); longPressTimerRef = null }
@@ -335,16 +341,13 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
 
     // Interactive release on Home: snap open or closed with spring physics
     if (dragRef.current) {
-      const { origin, action } = dragRef.current
+      const { origin } = dragRef.current
       const along = dragAlong(origin, deltaX, deltaY)
       const sampled = dragAlong(origin, releaseVelocityRef.current.x, releaseVelocityRef.current.y)
       const velocity = sampled < 0 ? sampled : Math.max(along / Math.max(1, duration), sampled)
       const opening = activePage === 'home' && dragOpens(along, velocity)
-      releaseDrag(opening, velocity)
-      if (opening) {
-        HapticFeedback.light()
-        if (action === 'open_drawer') requestAnimationFrame(() => setTimeout(() => setActivePage('drawer')))
-      }
+      releaseDrag(opening, velocity, opening ? showDrawerPage : undefined)
+      if (opening) HapticFeedback.light()
       touchStartX.current = null; touchEndX.current = null; touchStartY.current = null; touchEndY.current = null
       initialPinchDistRef.current = 0; currentPinchDistRef.current = 0
       return
@@ -390,7 +393,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
 
     touchStartX.current = null; touchEndX.current = null; touchStartY.current = null; touchEndY.current = null
     initialPinchDistRef.current = 0; currentPinchDistRef.current = 0
-  }, [activePage, setActivePage, detectGesture, executeAction, releaseDrag])
+  }, [activePage, setActivePage, detectGesture, executeAction, releaseDrag, showDrawerPage])
 
   return { handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel }
 }

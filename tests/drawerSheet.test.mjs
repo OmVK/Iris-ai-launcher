@@ -17,7 +17,7 @@ const element = () => {
   const shield = { style: {} }
   return { style: {}, dataset: {}, shield, querySelector: () => shield }
 }
-const { settleDrawerSheet, positionDrawerSheet, stopDrawerMotion, isDrawerSettling, isDrawerMoving } = await import('../src/utils/drawerSheet.js')
+const { settleDrawerSheet, positionDrawerSheet, stopDrawerMotion, isDrawerSettling, isDrawerMoving, abandonDrawerOpening } = await import('../src/utils/drawerSheet.js')
 
 test('a released drawer always comes to rest fully open or fully closed', () => {
   for (const open of [true, false]) {
@@ -75,4 +75,34 @@ test('a closing drawer finishes as soon as it reaches the bottom', () => {
   while (isDrawerSettling() && frames < 300) { runFrames(1); frames++ }
   assert.ok(frames < 22, `took ${frames} frames`)
   assert.equal(sheet.style.transform, 'translate3d(0, 100%, 0)')
+})
+
+test('the drawer slides frame by frame, never through element animations', () => {
+  const sheet = { ...element(), animate: () => { throw new Error('animate was used') } }
+  settleDrawerSheet(sheet, element(), { open: true, from: 600, velocity: -900, vh: 850 })
+  runFrames(300)
+  assert.equal(sheet.style.transform, 'translate3d(0, 0, 0)')
+})
+
+test('the page changes only once the drawer has come to rest', () => {
+  let rests = 0
+  settleDrawerSheet(element(), element(), { open: true, from: 600, velocity: -900, vh: 850, onRest: () => { rests++ } })
+  runFrames(3)
+  assert.equal(rests, 0)
+  runFrames(300)
+  assert.equal(rests, 1)
+})
+
+test('going back while the drawer is still opening closes it again', () => {
+  const sheet = element()
+  let rests = 0
+  assert.equal(abandonDrawerOpening(), false)
+  settleDrawerSheet(sheet, element(), { open: true, from: 600, velocity: -900, vh: 850, onRest: () => { rests++ } })
+  runFrames(4)
+  assert.equal(abandonDrawerOpening(), true)
+  runFrames(300)
+  assert.equal(rests, 0)
+  assert.equal(sheet.dataset.drawerOpen, 'false')
+  assert.equal(sheet.style.transform, 'translate3d(0, 100%, 0)')
+  assert.equal(abandonDrawerOpening(), false)
 })

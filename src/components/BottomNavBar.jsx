@@ -194,16 +194,13 @@ function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
     startCollapseTimer()
   }, [activePage, setActivePage, startCollapseTimer, bounceDock])
 
-  const dockIsGlass = isAiActive || (activePage !== 'drawer' && dockBackground !== 'none' && dockBackground !== 'solid')
+  const dockIsGlass = isAiActive || (dockBackground !== 'none' && dockBackground !== 'solid')
 
   const getDockBgStyle = () => {
     if (isAiActive) {
       return {
         background: 'rgba(6, 10, 20, calc(var(--bar-opacity) * 0.94))',
       }
-    }
-    if (activePage === 'drawer' && dockBackground !== 'none' && dockBackground !== 'solid') {
-      return { background: 'rgba(8, 12, 22, 0.93)' }
     }
     switch(dockBackground) {
       case 'none': return { background: 'transparent' }
@@ -381,7 +378,7 @@ function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
               </span>
             ))}
             <div className="w-px h-3 bg-white/10 mx-0.5" />
-            <span className="material-symbols-outlined text-white/25 animate-pulse" style={{ fontSize: 13 }}>expand_less</span>
+            <span className="material-symbols-outlined text-white/25" style={{ fontSize: 13 }}>expand_less</span>
           </div>
         </div>
 

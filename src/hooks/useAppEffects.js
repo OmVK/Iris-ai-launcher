@@ -6,6 +6,7 @@ import { useAppStore } from '../stores/appStore'
 import { useAppsStore, prewarmAppIcons } from '../stores/appsStore'
 import useBadgeStore from '../stores/badgeStore'
 import { useNotificationStore } from '../stores/notificationStore'
+import { abandonDrawerOpening } from '../utils/drawerSheet'
 import { closeAllPickers, closeOpenPicker } from '../utils/openPicker'
 import { normalizeCopilotSavedTask } from '../utils/copilotTaskSync'
 import { TASKS_CHANGED_EVENT, collectDueTasks, nextDueMs, snoozeTask } from '../utils/taskReminders'
@@ -40,6 +41,7 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
           if (cur === 'iris_tools' && overlayOpen) return
           if (cur === 'private') setActivePage('iris_tools')
           else if (cur !== 'home') setActivePage('home')
+          else abandonDrawerOpening()
         })
         stateHandle = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
           setIsAppActive(isActive)
@@ -60,7 +62,7 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
         setShowVaultExplorer(false)
         setShowLiveConfigModal(false)
         useAppStore.getState().setShowArcSearch(false)
-        useAppStore.getState().setShowVpnBrowser(false)
+        abandonDrawerOpening()
         const cur = useAppStore.getState().activePage
         if (cur !== 'home') setActivePage('home')
       })
