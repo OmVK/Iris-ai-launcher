@@ -13,6 +13,7 @@ function makeGhost(root, source) {
   const scale = homeScale(root)
   const ghost = source.cloneNode(true)
   ghost.removeAttribute('data-home-key')
+  ghost.querySelector('[data-widget-handles]')?.remove()
   Object.assign(ghost.style, {
     zoom: String(scale),
     position: 'fixed',
@@ -31,13 +32,14 @@ function makeGhost(root, source) {
   return { ghost, rect, scale }
 }
 
-export default function useHomeDrag(rootRef, handlers) {
+export default function useHomeDrag(targetRef, handlers, rootRef = targetRef) {
   const handlersRef = useRef(handlers)
   handlersRef.current = handlers
 
   useEffect(() => {
+    const target = targetRef.current
     const root = rootRef.current
-    if (!root) return undefined
+    if (!target || !root) return undefined
 
     let candidate = null
     let drag = null
@@ -106,10 +108,11 @@ export default function useHomeDrag(rootRef, handlers) {
         return
       }
       clear()
+      if (e.target.closest?.('[data-widget-handle]')) return
       const source = e.target.closest?.('[data-home-key]')
       if (!source) return
       const touch = e.touches[0]
-      candidate = { key: source.dataset.homeKey, source, x: touch.clientX, y: touch.clientY, held: false }
+      candidate = { key: source.dataset.homeKey, source, x: touch.clientX, y: touch.clientY, held: source.hasAttribute('data-widget-selected') }
     }
 
     const onContextMenu = (e) => {
@@ -150,22 +153,22 @@ export default function useHomeDrag(rootRef, handlers) {
     const onDragStart = (e) => e.preventDefault()
     const onHidden = () => { if (document.hidden) abort() }
 
-    root.addEventListener('touchstart', onTouchStart, { capture: true, passive: true })
-    root.addEventListener('touchmove', onTouchMove, { capture: true, passive: false })
-    root.addEventListener('touchend', onTouchEnd, { capture: true, passive: false })
-    root.addEventListener('touchcancel', abort, { capture: true, passive: true })
-    root.addEventListener('contextmenu', onContextMenu, { capture: true })
-    root.addEventListener('dragstart', onDragStart)
+    target.addEventListener('touchstart', onTouchStart, { capture: true, passive: true })
+    target.addEventListener('touchmove', onTouchMove, { capture: true, passive: false })
+    target.addEventListener('touchend', onTouchEnd, { capture: true, passive: false })
+    target.addEventListener('touchcancel', abort, { capture: true, passive: true })
+    target.addEventListener('contextmenu', onContextMenu, { capture: true })
+    target.addEventListener('dragstart', onDragStart)
     document.addEventListener('visibilitychange', onHidden)
     return () => {
       abort()
-      root.removeEventListener('touchstart', onTouchStart, { capture: true })
-      root.removeEventListener('touchmove', onTouchMove, { capture: true })
-      root.removeEventListener('touchend', onTouchEnd, { capture: true })
-      root.removeEventListener('touchcancel', abort, { capture: true })
-      root.removeEventListener('contextmenu', onContextMenu, { capture: true })
-      root.removeEventListener('dragstart', onDragStart)
+      target.removeEventListener('touchstart', onTouchStart, { capture: true })
+      target.removeEventListener('touchmove', onTouchMove, { capture: true })
+      target.removeEventListener('touchend', onTouchEnd, { capture: true })
+      target.removeEventListener('touchcancel', abort, { capture: true })
+      target.removeEventListener('contextmenu', onContextMenu, { capture: true })
+      target.removeEventListener('dragstart', onDragStart)
       document.removeEventListener('visibilitychange', onHidden)
     }
-  }, [rootRef])
+  }, [targetRef, rootRef])
 }

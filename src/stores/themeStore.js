@@ -72,6 +72,8 @@ export const useThemeStore = create((set, get) => ({
   islandProfile: getLS('iris_island_profile', 'BALANCED'),
   islandWidthScale: getLSNum('iris_island_width_scale', 100),
   islandHeightScale: getLSNum('iris_island_height_scale', 100),
+  islandBottom: 0,
+  setIslandBottom: (islandBottom) => set({ islandBottom }),
   islandTopMargin: getLSNum('iris_island_top_margin', 0),
   dockHoldAssistant: getLSBool('iris_dock_hold_assistant', false),
   notifPopupsEnabled: getLSBool('iris_notif_popups_enabled', true),

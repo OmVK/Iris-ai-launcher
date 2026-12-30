@@ -96,6 +96,10 @@ public class IrisWidgetsPlugin extends Plugin {
         item.put("label", String.valueOf(info.loadLabel(pm)));
         item.put("minWidth", Math.round(toDp(getActivity(), info.minWidth)));
         item.put("minHeight", Math.round(toDp(getActivity(), info.minHeight)));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            item.put("cellWidth", info.targetCellWidth);
+            item.put("cellHeight", info.targetCellHeight);
+        }
         return item;
     }
 

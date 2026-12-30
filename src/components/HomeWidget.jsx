@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { appWidgetPicture, hideAppWidget, showAppWidget, touchAppWidget, useAppWidgetStore } from '../utils/appWidgets'
+import { homeScale } from '../utils/homeMeasure'
 import { restoreHomeWidget } from '../utils/homeWidgets'
+import HapticFeedback from '../utils/HapticFeedback'
+import WidgetHandles from './WidgetHandles'
 
 const SCROLL_START = 6
 
@@ -9,7 +12,7 @@ function useWidgetSize(ref, widgetId) {
     const el = ref.current
     const measure = () => {
       if (!el.offsetWidth || !el.offsetHeight) return
-      const ratio = (window.devicePixelRatio || 1) * (el.closest('[data-home-root]')?.offsetWidth ? window.innerWidth / el.closest('[data-home-root]').offsetWidth : 1)
+      const ratio = (window.devicePixelRatio || 1) * homeScale(el.closest('[data-widget-root]'))
       showAppWidget(widgetId, Math.round(el.offsetWidth * ratio), Math.round(el.offsetHeight * ratio))
     }
     measure()
@@ -77,7 +80,7 @@ function useWidgetScroll(ref, widgetId, scrollable) {
   }, [ref, widgetId, scrollable])
 }
 
-export default function HomeWidget({ widget, style, onContextMenu }) {
+export default function HomeWidget({ widget, style, isSelected, onSelect, onResize, onResizeEnd }) {
   const ref = useRef(null)
   const picture = useAppWidgetStore(s => s.pictures[widget.widgetId])
   const missing = useAppWidgetStore(s => s.missing.includes(widget.widgetId))
@@ -87,6 +90,7 @@ export default function HomeWidget({ widget, style, onContextMenu }) {
 
   const handleClick = (e) => {
     e.stopPropagation()
+    if (isSelected) return
     if (missing) {
       setProblem('')
       restoreHomeWidget(widget).catch(error => {
@@ -98,26 +102,34 @@ export default function HomeWidget({ widget, style, onContextMenu }) {
     touchAppWidget(widget.widgetId, 'tap', (e.clientX - rect.left) / rect.width, (e.clientY - rect.top) / rect.height)
   }
 
+  const handleContextMenu = (e) => {
+    e.preventDefault()
+    HapticFeedback.medium()
+    onSelect(widget.id)
+  }
+
   return (
     <div
       ref={ref}
       role="button"
       aria-label={`${widget.appLabel} widget, ${widget.label}`}
       data-home-key={widget.id}
+      data-widget-selected={isSelected || undefined}
       data-no-arc
       style={style}
       onClick={handleClick}
-      onContextMenu={(e) => onContextMenu(e, widget)}
-      className="self-stretch min-w-0 min-h-0 rounded-3xl overflow-hidden select-none pointer-events-auto cursor-pointer"
+      onContextMenu={handleContextMenu}
+      className="select-none pointer-events-auto cursor-pointer"
     >
       {picture && !missing ? (
-        <img src={appWidgetPicture(widget.widgetId, picture.version)} alt="" draggable={false} className="w-full h-full" />
+        <img src={appWidgetPicture(widget.widgetId, picture.version)} alt="" draggable={false} className="w-full h-full rounded-3xl" />
       ) : (
         <div className="w-full h-full flex flex-col items-center justify-center gap-1 p-2 text-center rounded-3xl bg-[#020617]/60 border border-dashed border-primary-fixed-dim/30 text-[10.5px] text-on-surface-variant">
           <span className="truncate max-w-full text-primary-fixed-dim">{widget.appLabel}</span>
           <span>{problem || (missing ? 'Tap to add this widget again' : 'Loading widget')}</span>
         </div>
       )}
+      {isSelected && <WidgetHandles onResize={(direction, dx, dy) => onResize(widget.id, direction, dx, dy)} onResizeEnd={onResizeEnd} />}
     </div>
   )
 }

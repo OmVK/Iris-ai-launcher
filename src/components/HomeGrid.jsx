@@ -3,7 +3,6 @@ import { getIconContainerStyle } from '../utils/IconShapeMask'
 import { IRIS_ICON_PACK } from '../utils/IrisIconPack'
 import { HomeFolderTile } from './HomeScreenFolder'
 import NotificationDot from './NotificationDot'
-import HomeWidget from './HomeWidget'
 import { GRID_GAP_X, GRID_GAP_Y, itemKey, rowsOnPage } from '../utils/homeLayout'
 
 const HINT_STYLE = {
@@ -32,11 +31,12 @@ export default function HomeGrid({
   gridRows,
   handleAppClick,
   handleContextMenu,
-  onWidgetMenu,
   page = 0,
   placements = null,
   hint = null,
   draggingKey = null,
+  frame,
+  children,
 }) {
   const iconSrc = useIconSrc(globalIconTheme)
   const iconPixel = 48 * (homeIconSize / 100)
@@ -52,26 +52,18 @@ export default function HomeGrid({
       ? `repeat(${rowsOnPage(placements, page, gridRows)}, ${homeRowHeight(homeIconSize, homeTextSize, showAppLabels)}px)`
       : `repeat(${gridRows}, auto)`,
     gap: `${GRID_GAP_Y}px ${GRID_GAP_X}px`,
-    alignItems: 'center',
-    transform: draggingKey ? 'none' : 'perspective(1000px) rotateX(var(--home-tilt-y, 0deg)) rotateY(var(--home-tilt-x, 0deg))',
-    transformStyle: 'preserve-3d',
-    transition: 'transform 0.1s ease-out',
-    willChange: 'transform'
+    alignItems: 'center'
   }
 
   return (
-    <div
-      data-home-grid={page}
-      style={dynamicGridStyle}
-      className="max-w-sm mx-auto w-full px-2 pb-4 pointer-events-none"
-    >
+    <div data-home-grid={page} style={frame} className="relative max-w-sm mx-auto w-full pointer-events-none">
+      <div style={dynamicGridStyle} className="px-2 pb-4">
       {hint && hint.p === page && (
         <div style={cellStyle(hint)} className={`self-stretch rounded-2xl border border-dashed transition-transform duration-150 ${HINT_STYLE[hint.mode]}`} />
       )}
       {items.map((app) => {
         const key = itemKey(app)
         const style = { ...cellStyle(placements?.[key]), ...(key === draggingKey && { opacity: 0.2 }) }
-        if (app.widget) return <HomeWidget key={key} widget={app.widget} style={style} onContextMenu={onWidgetMenu} />
         if (app.folder) {
           return (
             <HomeFolderTile
@@ -149,6 +141,8 @@ export default function HomeGrid({
           </div>
         )
       })}
+      </div>
+      {children}
     </div>
   )
 }

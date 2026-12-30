@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
 import android.graphics.Picture;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -153,8 +154,10 @@ final class WidgetStage {
 
     private void tellSize(HostedWidgetView view, int width, int height) {
         float density = activity.getResources().getDisplayMetrics().density;
-        int w = Math.round(width / density);
-        int h = Math.round(height / density);
+        AppWidgetProviderInfo info = view.getAppWidgetInfo();
+        Rect padding = info == null ? new Rect() : AppWidgetHostView.getDefaultPaddingForWidget(activity, info.provider, null);
+        int w = Math.round((width + padding.left + padding.right) / density);
+        int h = Math.round((height + padding.top + padding.bottom) / density);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             view.updateAppWidgetSize(new Bundle(), Collections.singletonList(new SizeF(w, h)));
         } else {

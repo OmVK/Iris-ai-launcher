@@ -2,6 +2,13 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.1.1] - 2026-12-30
+- **Widgets page first**: Widgets from your phone's other apps now go on the Widgets page. Home stays clean unless you choose Home in the widget list or tap "Move to Home". Widgets already on Home stay there.
+- **Free size and position**: Hold a widget, then drag any edge or corner to resize it, or drag the widget to place it anywhere. There are no fixed steps.
+- **Better starting size**: Widgets start at about the size other launchers give them and fill their whole frame.
+- **No more tilt**: Apps and widgets on Home stay still when you move the phone.
+- **Fix**: After you arrange Home, the top row no longer sits under the status island.
+
 ## [1.1.0] - 2026-12-30
 - **Arrange Home freely**: Hold an app or folder on Home and move it anywhere on the screen or to another page. Until you move something, your Home stays as it is. Settings, Layout & Grid can line the apps up again.
 - **Drop to make a folder**: Drop an app on another app to create a folder, or on a folder to add it.

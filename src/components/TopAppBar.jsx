@@ -156,6 +156,9 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
   const collapsedWidth = nowBarRemainingSec > 0 ? baseCollapsedWidth + 38 : baseCollapsedWidth
   const collapsedHeight = Math.round(preset.baseHeight * (islandHeightScale / 100))
   const computedTopMargin = islandProfile === 'CUSTOM' ? islandTopMargin : Math.max(0, preset.topMargin + (islandTopMargin - 8))
+  const setIslandBottom = useThemeStore(s => s.setIslandBottom)
+
+  useEffect(() => setIslandBottom(computedTopMargin + collapsedHeight), [setIslandBottom, computedTopMargin, collapsedHeight])
 
   useEffect(() => {
     const handlePermSummary = (e) => {

@@ -1,9 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cellAtPoint, flowPlacements, movePlacement, resizePlacement, resolvePlacements, rowsThatFit, toStoredLayout, widgetSpan } from '../src/utils/homeLayout.js'
+import { cellAtPoint, flowPlacements, movePlacement, resolvePlacements, rowsThatFit, toStoredLayout } from '../src/utils/homeLayout.js'
 
 const apps = (n) => Array.from({ length: n }, (_, i) => ({ packageId: `app${i}` }))
-const widget = (id, w, h) => ({ widget: { id, w, h } })
 const grid = { columns: 5, rows: 5, pages: 1 }
 const at = (spot) => [spot.p, spot.c, spot.r]
 
@@ -70,24 +69,14 @@ test('more apps than cells still all fit and can swap below the grid', () => {
   assert.deepEqual(again, swapped)
 })
 
-test('a widget pushes apps aside, stays on the grid, and an app cannot land on a widget', () => {
-  const items = [widget('w', 3, 2), ...apps(4)]
-  const start = resolvePlacements(items, { w: { p: 0, c: 0, r: 0 }, app0: { p: 0, c: 0, r: 3 }, app1: { p: 0, c: 1, r: 3 }, app2: { p: 0, c: 4, r: 4 }, app3: { p: 0, c: 4, r: 0 } }, grid)
-  const moved = movePlacement(start, 'w', { p: 0, c: 4, r: 3 }, grid)
-  assert.deepEqual(at(moved.w), [0, 2, 3])
-  assertNoOverlap(moved)
-  assert.equal(Object.keys(moved).length, 5)
-  assert.equal(movePlacement(start, 'app0', { p: 0, c: 1, r: 1 }, grid), null)
-})
-
-test('a full page refuses a bigger widget instead of losing apps', () => {
-  const items = [widget('w', 1, 1), ...apps(24)]
-  const start = resolvePlacements(items, {}, grid)
-  assert.equal(resizePlacement(start, 'w', { w: 2, h: 1 }, grid), null)
-  const roomy = resolvePlacements(items.slice(0, 5), {}, grid)
-  const bigger = resizePlacement(roomy, 'w', { w: 9, h: 2 }, grid)
-  assert.deepEqual([bigger.w.w, bigger.w.h], [5, 2])
-  assertNoOverlap(bigger)
+test('apps step aside for a widget, return when it leaves, and cannot land on it', () => {
+  const layout = { app0: { p: 0, c: 1, r: 1 }, app1: { p: 0, c: 4, r: 4 } }
+  const blocked = [0, 1, 2].flatMap(c => [0, 1, 2].map(r => ({ p: 0, c, r, w: 1, h: 1 })))
+  const placed = resolvePlacements(apps(2), layout, { ...grid, blocked })
+  assert.ok(!blocked.some(b => b.c === placed.app0.c && b.r === placed.app0.r))
+  assert.deepEqual(at(placed.app1), [0, 4, 4])
+  assert.equal(movePlacement(placed, 'app1', { p: 0, c: 2, r: 2 }, { ...grid, blocked }), null)
+  assert.deepEqual(at(resolvePlacements(apps(2), layout, grid).app0), [0, 1, 1])
 })
 
 test('locked apps keep their place while they are not shown', () => {
@@ -111,12 +100,4 @@ test('an arranged Home uses the whole screen but never fewer rows than chosen', 
   assert.equal(rowsThatFit(771, 69, 5), 8)
   assert.equal(rowsThatFit(300, 69, 5), 5)
   assert.equal(rowsThatFit(0, 69, 5), 5)
-})
-
-test('a widget gets a size close to what its app asks for', () => {
-  const home = { width: 380, columns: 5, rows: 8, rowHeight: 69 }
-  assert.deepEqual(widgetSpan({ minWidth: 40, minHeight: 40 }, home), { w: 1, h: 1 })
-  assert.deepEqual(widgetSpan({ minWidth: 250, minHeight: 110 }, home), { w: 4, h: 2 })
-  assert.deepEqual(widgetSpan({ minWidth: 2000, minHeight: 2000 }, home), { w: 5, h: 8 })
-  assert.deepEqual(widgetSpan({}, home), { w: 1, h: 1 })
 })

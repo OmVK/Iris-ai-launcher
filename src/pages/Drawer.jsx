@@ -6,7 +6,7 @@ import { useAppContextMenu } from '../hooks/useAppContextMenu'
 import AppContextMenu from '../components/AppContextMenu'
 import AppMenuDialogs from '../components/AppMenuDialogs'
 import { appMatchesQuery } from '../utils/appNames'
-import { useHomeLayoutStore } from '../stores/homeLayoutStore'
+import { isPageWidget, useHomeLayoutStore } from '../stores/homeLayoutStore'
 import { clearHomeLayout } from '../utils/homeWidgets'
 import { placeOnHome } from '../utils/homePlacement'
 import DrawerGrid from '../components/drawer/DrawerGrid'
@@ -70,7 +70,7 @@ function Drawer({
 }) {
   const { gridColumns, gridRows, showAppLabels, showDrawerSearch, globalIconTheme, drawerIconSize, drawerTextSize, drawerLayout, setDrawerLayout, iconShape } = useThemeStore(useShallow(s => ({ gridColumns: s.gridColumns, gridRows: s.gridRows, showAppLabels: s.showAppLabels, showDrawerSearch: s.showDrawerSearch, globalIconTheme: s.globalIconTheme, drawerIconSize: s.drawerIconSize, drawerTextSize: s.drawerTextSize, drawerLayout: s.drawerLayout, setDrawerLayout: s.setDrawerLayout, iconShape: s.iconShape })))
   const hasHomeFolders = useThemeStore(s => s.homeScreenFolders.length > 0)
-  const hasHomeWidgets = useHomeLayoutStore(s => s.widgets.length > 0)
+  const hasHomeWidgets = useHomeLayoutStore(s => s.widgets.some(w => !isPageWidget(w)))
   const { hiddenApps, appFrequency, recordAppLaunch } = useAppsStore()
   
   const [searchQuery, setSearchQuery] = useState('')

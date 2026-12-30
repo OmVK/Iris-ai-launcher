@@ -1,30 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
 import { appWidgetPreview, listAppWidgets } from '../utils/appWidgets'
 import { addHomeWidget } from '../utils/homeWidgets'
-import { rowsThatFit, widgetSpan } from '../utils/homeLayout'
+import { defaultWidgetSize, widgetCells } from '../utils/freeLayout'
 import { useThemeStore } from '../stores/themeStore'
-import { homeRowHeight } from './HomeGrid'
 import { isNative } from './LauncherPlugin'
 import Overlay from './Overlay'
 
-const HOME_SIDE_MARGIN = 32
-const HOME_RESERVED_HEIGHT = 160
+const SIDE_MARGIN = 32
+const PLACES = [['page', 'Widgets page'], ['home', 'Home']]
 
 export default function AppWidgetPicker({ onClose, onAdded }) {
   const [widgets, setWidgets] = useState(null)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const { gridColumns, gridRows, homeIconSize, homeTextSize, showAppLabels, dpiScale } = useThemeStore()
+  const [place, setPlace] = useState('page')
+  const dpiScale = useThemeStore(s => s.dpiScale)
 
   const scale = (dpiScale || 100) / 100
-  const rowHeight = homeRowHeight(homeIconSize, homeTextSize, showAppLabels)
-  const grid = {
-    width: window.innerWidth / scale - HOME_SIDE_MARGIN,
-    columns: gridColumns,
-    rows: rowsThatFit(window.innerHeight / scale - HOME_RESERVED_HEIGHT, rowHeight, gridRows),
-    rowHeight,
-  }
+  const sizeOf = (info) => defaultWidgetSize(info, window.innerWidth / scale - SIDE_MARGIN, scale)
 
   useEffect(() => {
     let mounted = true
@@ -48,7 +42,7 @@ export default function AppWidgetPicker({ onClose, onAdded }) {
     setBusy(true)
     setError('')
     try {
-      onAdded(await addHomeWidget(info, grid))
+      onAdded(await addHomeWidget(info, place, sizeOf))
     } catch (e) {
       setBusy(false)
       if (e?.code !== 'CANCELLED') setError(e?.message || 'This widget could not be added.')
@@ -64,6 +58,12 @@ export default function AppWidgetPicker({ onClose, onAdded }) {
             <span className="material-symbols-outlined text-lg">close</span>
           </button>
         </div>
+        <div role="group" aria-label="Add to" className="flex items-center gap-2 text-[11px] text-on-surface-variant">
+          <span>Add to</span>
+          {PLACES.map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={place === id} onClick={() => setPlace(id)} className={`flex-1 py-1.5 rounded-lg border ${place === id ? 'border-primary-fixed-dim bg-primary-fixed-dim/20 text-primary-fixed-dim font-bold' : 'border-white/10 bg-white/5'}`}>{label}</button>
+          ))}
+        </div>
         <input aria-label="Search widgets" placeholder="Search widgets" value={query} onChange={e => setQuery(e.target.value)} className="w-full bg-black/40 border border-primary-fixed-dim/30 rounded-lg px-3 py-2 text-white text-sm outline-none focus:border-primary-fixed-dim" />
         {error && <p role="alert" className="text-[11px] text-error">{error}</p>}
         <div className="flex-1 min-h-0 overflow-y-auto space-y-4">
@@ -76,7 +76,7 @@ export default function AppWidgetPicker({ onClose, onAdded }) {
               <h3 className="text-[11px] font-bold text-white">{group[0].appLabel}</h3>
               <div className="grid grid-cols-2 gap-2">
                 {group.map(info => {
-                  const span = widgetSpan(info, grid)
+                  const span = widgetCells(info)
                   return (
                     <button key={info.provider} type="button" disabled={busy} onClick={() => choose(info)} className="p-2 flex flex-col items-center gap-1.5 rounded-xl bg-white/5 border border-white/10 text-[10.5px] text-on-surface-variant active:scale-95 transition-transform disabled:opacity-50">
                       <img src={appWidgetPreview(info.provider)} alt="" loading="lazy" className="w-full h-20 object-contain" />

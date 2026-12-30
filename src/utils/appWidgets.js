@@ -55,8 +55,13 @@ export function hideAppWidget(widgetId) {
   if (sizes.delete(widgetId)) scheduleSync()
 }
 
-export function setAppWidgetsActive(active) {
+const activePlaces = new Set()
+
+export function setAppWidgetsActive(place, isActive) {
+  if (isActive) activePlaces.add(place)
+  else activePlaces.delete(place)
   if (!isNative) return
+  const active = activePlaces.size > 0
   plugin.setActive({ active, interval: updateInterval() }).catch(() => {})
   if (active && sizes.size) scheduleSync()
 }
@@ -77,12 +82,7 @@ export function requestAppWidget(provider) {
   return plugin.add({ provider })
 }
 
-export async function clearAppWidgets() {
-  if (isNative) await plugin.keepOnly({ ids: [] }).catch(() => {})
-}
-
-export function deleteAppWidget(widgetId) {
-  sizes.delete(widgetId)
-  const ids = useHomeLayoutStore.getState().widgets.map(w => w.widgetId).filter(id => id !== widgetId)
+export function deleteUnusedAppWidgets() {
+  const ids = useHomeLayoutStore.getState().widgets.map(w => w.widgetId)
   if (isNative) plugin.keepOnly({ ids }).catch(() => {})
 }

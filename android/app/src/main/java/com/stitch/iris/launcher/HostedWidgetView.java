@@ -1,6 +1,7 @@
 package com.stitch.iris.launcher;
 
 import android.appwidget.AppWidgetHostView;
+import android.appwidget.AppWidgetProviderInfo;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,6 +12,12 @@ final class HostedWidgetView extends AppWidgetHostView {
 
     HostedWidgetView(Context context) {
         super(context);
+    }
+
+    @Override
+    public void setAppWidget(int appWidgetId, AppWidgetProviderInfo info) {
+        super.setAppWidget(appWidgetId, info);
+        setPadding(0, 0, 0, 0);
     }
 
     void setOnChanged(Runnable listener) {

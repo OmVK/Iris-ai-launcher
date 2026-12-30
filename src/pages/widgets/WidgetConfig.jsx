@@ -103,13 +103,13 @@ export default function WidgetConfig({
         onClick={() => setIsPickerOpen(true)}
         className="iris-card w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-primary-fixed-dim/30 text-primary-fixed-dim text-[11px] font-mono-data font-semibold active:scale-[0.98] transition-transform"
       >
-        <span className="material-symbols-outlined text-sm">add_to_home_screen</span>
-        Put a widget from another app on Home
+        <span className="material-symbols-outlined text-sm">add_box</span>
+        Add a widget from your phone
       </button>
       {isPickerOpen && (
         <AppWidgetPicker
           onClose={() => setIsPickerOpen(false)}
-          onAdded={() => { setIsPickerOpen(false); setActivePage('home') }}
+          onAdded={(widget) => { setIsPickerOpen(false); if (widget.place === 'home') setActivePage('home') }}
         />
       )}
 

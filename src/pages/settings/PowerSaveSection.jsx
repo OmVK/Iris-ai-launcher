@@ -31,7 +31,7 @@ export default function PowerSaveSection({ expandedSections, toggleSection, powe
         <p className="text-[10.5px] text-on-surface-variant/60 uppercase">ACTIVE PRESET</p>
         <div className="grid grid-cols-2 gap-2 text-[10px]">
           {[
-            ['Live Wallpaper', 'useWallpaper'], ['Home Tilt', 'gridAnimations'], ['Blur/Effects', 'backdropBlur'],
+            ['Live Wallpaper', 'useWallpaper'], ['Blur/Effects', 'backdropBlur'],
             ['Weather Check', null, () => `${PowerSaveManager.getPollingInterval('weatherPollMs') / 60000} MIN`],
             ['Battery Check', null, () => `${PowerSaveManager.getPollingInterval('batteryPollMs') / 60000} MIN`],
             ['Transitions', 'pageTransitions']

@@ -2,15 +2,7 @@ export const GRID_GAP_X = 16
 export const GRID_GAP_Y = 20
 export const GRID_PADDING_X = 8
 
-export const itemKey = (item) => item.widget?.id || item.folder?.id || item.packageId
-
-function sizeOf(item, columns) {
-  if (!item.widget) return { w: 1, h: 1 }
-  return {
-    w: Math.max(1, Math.min(columns, Number(item.widget.w) || 1)),
-    h: Math.max(1, Number(item.widget.h) || 1),
-  }
-}
+export const itemKey = (item) => item.folder?.id || item.packageId
 
 const overlaps = (a, b) => a.p === b.p && a.c < b.c + b.w && b.c < a.c + a.w && a.r < b.r + b.h && b.r < a.r + a.h
 
@@ -52,26 +44,27 @@ function nearestFreeSpot(from, taken, { columns, rows }) {
 function storedSpot(item, layout, { columns, rows, pages }) {
   const saved = layout?.[itemKey(item)]
   if (!saved || ![saved.p, saved.c, saved.r].every(n => Number.isInteger(n) && n >= 0)) return null
-  const spot = { p: saved.p, c: saved.c, r: saved.r, ...sizeOf(item, columns) }
+  const spot = { p: saved.p, c: saved.c, r: saved.r, w: 1, h: 1 }
   const fits = spot.p === pages - 1 ? spot.r < 40 : spot.r + spot.h <= rows
   return spot.p < pages && spot.c + spot.w <= columns && fits ? spot : null
 }
 
 export function resolvePlacements(items, layout, grid) {
   const placements = {}
-  const taken = []
+  const taken = [...(grid.blocked || [])]
   const put = (item, spot) => {
     placements[itemKey(item)] = spot
     taken.push(spot)
   }
-  const ordered = [...items.filter(i => i.widget), ...items.filter(i => !i.widget)]
   const waiting = []
-  for (const item of ordered) {
+  for (const item of items) {
     const spot = storedSpot(item, layout, grid)
     if (spot && isFree(spot, taken)) put(item, spot)
-    else waiting.push(item)
+    else waiting.push([item, spot])
   }
-  for (const item of waiting) put(item, firstFreeSpot(sizeOf(item, grid.columns), taken, grid))
+  for (const [item, spot] of waiting) {
+    put(item, (spot && nearestFreeSpot(spot, taken, grid)) || firstFreeSpot({ w: 1, h: 1 }, taken, grid))
+  }
   return placements
 }
 
@@ -124,42 +117,19 @@ export function movePlacement(placements, key, target, grid) {
   if (!to) return null
   if (to.p === from.p && to.c === from.c && to.r === from.r) return null
 
+  const blocked = grid.blocked || []
+  if (!isFree(to, blocked)) return null
   const hit = Object.keys(placements).filter(other => other !== key && overlaps(placements[other], to))
-  if (from.w * from.h === 1 && hit.some(other => placements[other].w * placements[other].h > 1)) return null
 
   const next = { ...placements, [key]: to }
   if (hit.length === 1 && placements[hit[0]].w === from.w && placements[hit[0]].h === from.h) {
     next[hit[0]] = { ...from }
     if (!overlaps(from, to)) return next
   }
-  const taken = Object.keys(next).filter(other => !hit.includes(other)).map(other => next[other])
+  const taken = [...blocked, ...Object.keys(next).filter(other => !hit.includes(other)).map(other => next[other])]
   for (const other of hit) {
     const rows = rowsOnPage(placements, to.p, grid.rows)
     const spot = nearestFreeSpot(placements[other], taken, { columns: grid.columns, rows })
-    if (!spot) return null
-    next[other] = spot
-    taken.push(spot)
-  }
-  return next
-}
-
-export function resizePlacement(placements, key, size, grid) {
-  const from = placements[key]
-  if (!from) return null
-  const w = Math.max(1, Math.min(grid.columns, size.w))
-  const h = Math.max(1, Math.min(grid.rows, size.h))
-  const to = {
-    p: from.p,
-    c: Math.min(from.c, grid.columns - w),
-    r: Math.min(from.r, Math.max(0, grid.rows - h)),
-    w,
-    h,
-  }
-  const next = { ...placements, [key]: to }
-  const hit = Object.keys(placements).filter(other => other !== key && overlaps(placements[other], to))
-  const taken = Object.keys(next).filter(other => !hit.includes(other)).map(other => next[other])
-  for (const other of hit) {
-    const spot = nearestFreeSpot(placements[other], taken, grid)
     if (!spot) return null
     next[other] = spot
     taken.push(spot)
@@ -185,13 +155,4 @@ export function cellAtPoint(x, y, rect, { columns, rowCount, rowHeight, scale = 
   const r = Math.max(0, Math.min(rowCount - 1, Math.floor(fy)))
   const centered = Math.hypot((fx - c - 0.5) * pitchX, (fy - r - 0.5) * pitchY) < 0.36 * Math.min(pitchX, pitchY)
   return { c, r, centered }
-}
-
-export function widgetSpan({ minWidth, minHeight }, { width, columns, rows, rowHeight }) {
-  const pitchX = (Math.min(width, 384) - 2 * GRID_PADDING_X + GRID_GAP_X) / columns
-  const span = (size, gap, pitch, max) => Math.max(1, Math.min(max, Math.ceil(((Number(size) || 0) + gap) / pitch - 0.15)))
-  return {
-    w: span(minWidth, GRID_GAP_X, pitchX, columns),
-    h: span(minHeight, GRID_GAP_Y, rowHeight + GRID_GAP_Y, rows),
-  }
 }

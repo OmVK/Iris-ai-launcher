@@ -15,6 +15,7 @@ import useWidgetWeather from '../hooks/useWidgetWeather'
 import WidgetConfig from './widgets/WidgetConfig'
 import WidgetCardWrapper from './widgets/WidgetCardWrapper'
 import WidgetContentRenderer, { getWidgetMeta } from './widgets/WidgetContentRenderer'
+import PhoneWidgets from '../components/PhoneWidgets'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 
 const TRACKS = [
@@ -612,7 +613,7 @@ export default function Widgets() {
   useRubberBandOverscroll(widgetsScrollRef, true)
 
   return (
-    <div ref={widgetsScrollRef} className="flex-1 min-h-0 w-full overflow-y-auto scroll-container pt-14 pb-32 px-4 max-w-6xl mx-auto space-y-4">
+    <div ref={widgetsScrollRef} data-widget-root className="flex-1 min-h-0 w-full overflow-y-auto scroll-container pt-14 pb-32 px-4 max-w-6xl mx-auto space-y-4">
       <div className="pt-2">
         <WidgetConfig
           activeWidgetIds={activeWidgetIds}
@@ -625,6 +626,7 @@ export default function Widgets() {
           setIsEditMode={setIsEditMode}
           onResetLayout={handleResetLayout}
         />
+        <PhoneWidgets rootRef={widgetsScrollRef} active={isAppActive && activePage === 'widgets'} powerSaveMode={powerSaveMode} />
       </div>
 
       {isEditMode && (

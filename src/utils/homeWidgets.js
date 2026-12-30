@@ -1,8 +1,9 @@
 import { useHomeLayoutStore } from '../stores/homeLayoutStore'
-import { clearAppWidgets, deleteAppWidget, requestAppWidget } from './appWidgets'
-import { widgetSpan } from './homeLayout'
+import { deleteUnusedAppWidgets, requestAppWidget } from './appWidgets'
 
-export async function addHomeWidget(info, grid) {
+const store = () => useHomeLayoutStore.getState()
+
+export async function addHomeWidget(info, place, sizeOf) {
   const added = await requestAppWidget(info.provider)
   const widget = {
     id: `widget_${added.id}`,
@@ -10,23 +11,34 @@ export async function addHomeWidget(info, grid) {
     provider: added.provider,
     label: added.label,
     appLabel: added.appLabel,
-    ...widgetSpan(added, grid),
+    place,
+    size: sizeOf(added),
   }
-  useHomeLayoutStore.getState().setWidgets(widgets => [...widgets.filter(w => w.id !== widget.id), widget])
+  store().setWidgets(widgets => [...widgets.filter(w => w.id !== widget.id), widget])
+  store().setFocusId(widget.id)
   return widget
 }
 
 export async function restoreHomeWidget(widget) {
   const added = await requestAppWidget(widget.provider)
-  useHomeLayoutStore.getState().setWidgets(widgets => widgets.map(w => w.id === widget.id ? { ...w, widgetId: added.id } : w))
+  store().setWidgets(widgets => widgets.map(w => w.id === widget.id ? { ...w, widgetId: added.id } : w))
+}
+
+export function moveWidgetTo(widget, place) {
+  store().setWidgets(widgets => widgets.map(w => {
+    if (w.id !== widget.id) return w
+    const { box, ...rest } = w
+    return { ...rest, place, size: box ? { w: box.w, h: box.h } : w.size }
+  }))
+  store().setFocusId(widget.id)
 }
 
 export function removeHomeWidget(widget) {
-  useHomeLayoutStore.getState().setWidgets(widgets => widgets.filter(w => w.id !== widget.id))
-  deleteAppWidget(widget.widgetId)
+  store().setWidgets(widgets => widgets.filter(w => w.id !== widget.id))
+  deleteUnusedAppWidgets()
 }
 
 export function clearHomeLayout() {
-  useHomeLayoutStore.getState().reset()
-  clearAppWidgets()
+  store().clearHome()
+  deleteUnusedAppWidgets()
 }

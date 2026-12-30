@@ -1,5 +1,4 @@
 import React, { useEffect, useCallback, useMemo, useRef, useState } from 'react'
-import { isDrawerMoving } from '../utils/drawerSheet'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 import { launchApp } from '../components/LauncherPlugin'
 import HomeGrid, { homeRowHeight } from '../components/HomeGrid'
@@ -11,17 +10,15 @@ import { HomeFolderView } from '../components/HomeScreenFolder'
 import { useAppContextMenu } from '../hooks/useAppContextMenu'
 import AppContextMenu from '../components/AppContextMenu'
 import AppMenuDialogs from '../components/AppMenuDialogs'
-import HomeWidgetMenu from '../components/HomeWidgetMenu'
-import { removeHomeWidget } from '../utils/homeWidgets'
+import FreeWidgets from '../components/FreeWidgets'
+import WidgetActions from '../components/WidgetActions'
 import { setAppWidgetsActive } from '../utils/appWidgets'
-import { useHomeLayoutStore } from '../stores/homeLayoutStore'
-import HapticFeedback from '../utils/HapticFeedback'
+import { isPageWidget, useHomeLayoutStore } from '../stores/homeLayoutStore'
 import useHomeArrangement from '../hooks/useHomeArrangement'
 import { itemKey } from '../utils/homeLayout'
 import { placeOnHome } from '../utils/homePlacement'
 import { routeAppClick } from '../utils/appClickRouter'
 import { useThemeStore } from '../stores/themeStore'
-import PowerSaveManager from '../utils/PowerSaveManager'
 
 export default function Home({
   onNavigate,
@@ -51,9 +48,7 @@ export default function Home({
 }) {
   const homeScrollRef = useRef(null)
   const [openFolderId, setOpenFolderId] = useState(null)
-  const [menuWidgetId, setMenuWidgetId] = useState(null)
-  const widgets = useHomeLayoutStore(s => s.widgets)
-  const hasWidgets = widgets.length > 0
+  const hasWidgets = useHomeLayoutStore(s => s.widgets.some(w => !isPageWidget(w)))
   const { gridColumns, gridRows, homeIconSize, homeTextSize, layoutStyle, homePages, activeHomePage, setActiveHomePage, homeScreenFolders, iconShape } = useThemeStore()
 
   const {
@@ -66,70 +61,9 @@ export default function Home({
     menuProps, dialogProps
   } = useAppContextMenu({ setInstalledApps, onToggleAppLock })
 
-
   useEffect(() => {
-    if (hasWidgets) setAppWidgetsActive(isAppActive)
+    setAppWidgetsActive('home', hasWidgets && isAppActive)
   }, [hasWidgets, isAppActive, _powerSaveMode])
-
-  useEffect(() => {
-    const tiltEl = homeScrollRef.current
-    if (!tiltEl) return
-    if (!isAppActive || PowerSaveManager.shouldDisable('gridAnimations')) {
-      tiltEl.style.setProperty('--home-tilt-x', '0deg')
-      tiltEl.style.setProperty('--home-tilt-y', '0deg')
-      return
-    }
-
-    let rafId = null
-    let lastTime = 0
-    let lastX = 0
-    let lastY = 0
-
-    const handleOrientation = (event) => {
-      if (document.hidden || isDrawerMoving()) return
-      const now = performance.now()
-      if (now - lastTime < 50) return
-
-      let x = event.gamma || 0
-      let y = (event.beta || 45) - 45
-      if (x > 25) x = 25
-      if (x < -25) x = -25
-      if (y > 25) y = 25
-      if (y < -25) y = -25
-
-      if (Math.abs(x - lastX) < 0.8 && Math.abs(y - lastY) < 0.8) return
-      lastTime = now
-      lastX = x
-      lastY = y
-
-      if (rafId) cancelAnimationFrame(rafId)
-      rafId = requestAnimationFrame(() => {
-        tiltEl.style.setProperty('--home-tilt-x', `${(x / 1.5).toFixed(1)}deg`)
-        tiltEl.style.setProperty('--home-tilt-y', `${(-y / 1.5).toFixed(1)}deg`)
-      })
-    }
-
-    const onVisChange = () => {
-      if (document.hidden) {
-        window.removeEventListener('deviceorientation', handleOrientation)
-      } else if (window.DeviceOrientationEvent) {
-        window.addEventListener('deviceorientation', handleOrientation, { passive: true })
-      }
-    }
-
-    if (window.DeviceOrientationEvent && !document.hidden) {
-      window.addEventListener('deviceorientation', handleOrientation, { passive: true })
-    }
-    document.addEventListener('visibilitychange', onVisChange)
-
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId)
-      window.removeEventListener('deviceorientation', handleOrientation)
-      document.removeEventListener('visibilitychange', onVisChange)
-      tiltEl.style.setProperty('--home-tilt-x', '0deg')
-      tiltEl.style.setProperty('--home-tilt-y', '0deg')
-    }
-  }, [isAppActive, _powerSaveMode])
 
   const handleAppClick = useCallback((e, app) => {
     if (activeContextMenu) {
@@ -154,12 +88,6 @@ export default function Home({
     setActiveContextMenu(null)
   }
 
-  const handleWidgetMenu = useCallback((e, widget) => {
-    e.preventDefault()
-    HapticFeedback.medium()
-    setMenuWidgetId(widget.id)
-  }, [])
-
   const homeGridProps = useMemo(() => ({
     onOpenFolder: setOpenFolderId,
     globalIconTheme,
@@ -170,9 +98,8 @@ export default function Home({
     gridRows,
     iconShape,
     handleAppClick,
-    handleContextMenu,
-    onWidgetMenu: handleWidgetMenu
-  }), [globalIconTheme, showAppLabels, homeIconSize, homeTextSize, gridColumns, gridRows, iconShape, handleAppClick, handleContextMenu, handleWidgetMenu])
+    handleContextMenu
+  }), [globalIconTheme, showAppLabels, homeIconSize, homeTextSize, gridColumns, gridRows, iconShape, handleAppClick, handleContextMenu])
 
   const pageCount = Array.isArray(homePages) ? Math.max(1, homePages.length) : Math.max(1, Number(homePages) || 1)
   const glassOpacity = useThemeStore(s => s.glassOpacity)
@@ -185,16 +112,11 @@ export default function Home({
       folder,
       apps: (folder.apps || []).map(id => byId.get(id)).filter(Boolean)
     })).filter(item => item.apps.length > 0)
-    return [...visible.filter(app => app.isHome === true), ...folders, ...widgets.map(widget => ({ widget }))]
-  }, [installedApps, lockedApps, homeScreenFolders, widgets])
+    return [...visible.filter(app => app.isHome === true), ...folders]
+  }, [installedApps, lockedApps, homeScreenFolders])
   const openFolder = homeItems.find(item => item.folder?.id === openFolderId)
 
-  const menuWidget = widgets.find(widget => widget.id === menuWidgetId)
-  const closeMenu = useCallback(() => {
-    setActiveContextMenu(null)
-    setMenuWidgetId(null)
-  }, [setActiveContextMenu])
-  const { rows: arrangedRows, placements, hint, draggingKey, resizeItem } = useHomeArrangement({
+  const { rows: arrangedRows, placements, hint, draggingKey, free, topInset, areaHeight } = useHomeArrangement({
     rootRef: homeScrollRef,
     items: homeItems,
     columns: gridColumns,
@@ -204,7 +126,8 @@ export default function Home({
     rowHeight: homeRowHeight(homeIconSize, homeTextSize, showAppLabels),
     activePage: Math.min(activeHomePage, pageCount),
     onTurnPage: setActiveHomePage,
-    onDragStart: closeMenu,
+    active: isAppActive,
+    onDragStart: () => setActiveContextMenu(null),
     onToast: setToastText,
     lockedApps
   })
@@ -216,7 +139,9 @@ export default function Home({
       : homeItems.slice(page * perPage, page === pageCount - 1 ? undefined : (page + 1) * perPage)
     return (
       <div key={page} className={layoutStyle === 'CORE_BOTTOM' ? 'mt-auto' : 'my-auto'}>
-        <HomeGrid {...homeGridProps} gridRows={placements ? arrangedRows : gridRows} items={pageItems} page={page} placements={placements} hint={hint} draggingKey={draggingKey} />
+        <HomeGrid {...homeGridProps} gridRows={placements ? arrangedRows : gridRows} items={pageItems} page={page} placements={placements} hint={hint} draggingKey={draggingKey} frame={placements ? { marginTop: topInset, minHeight: areaHeight } : undefined}>
+          <FreeWidgets free={free} page={page} />
+        </HomeGrid>
       </div>
     )
   }
@@ -224,7 +149,7 @@ export default function Home({
   return (
     <div
       ref={homeScrollRef}
-      data-home-root
+      data-widget-root
       className="relative flex-1 flex flex-col pt-4 pb-28 px-margin z-10 select-none overflow-y-auto no-scrollbar"
     >
 
@@ -239,7 +164,7 @@ export default function Home({
         </div>
       )}
 
-      {homeItems.length === 0 && <HomeWelcomeHint />}
+      {homeItems.length === 0 && !hasWidgets && <HomeWelcomeHint />}
       {pageCount > 1 ? (
         <HomePager
           className={layoutStyle === 'CORE_BOTTOM' ? 'mt-auto' : 'my-auto'}
@@ -275,17 +200,7 @@ export default function Home({
         onOpenAppInfo={handleOpenAppInfo}
         onClose={() => setActiveContextMenu(null)}
       />
-      {menuWidget && placements?.[menuWidget.id] && (
-        <HomeWidgetMenu
-          widget={menuWidget}
-          spot={placements[menuWidget.id]}
-          columns={gridColumns}
-          rows={arrangedRows}
-          onResize={(size) => { if (!resizeItem(menuWidget.id, size)) setToastText('NO ROOM FOR THIS SIZE') }}
-          onRemove={() => { closeMenu(); removeHomeWidget(menuWidget) }}
-          onClose={closeMenu}
-        />
-      )}
+      {free.selected && !free.preview && <WidgetActions widget={free.selected} onClose={() => free.select(null)} />}
       <AppMenuDialogs {...dialogProps} />
     </div>
   )

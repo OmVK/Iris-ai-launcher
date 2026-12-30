@@ -75,7 +75,7 @@ The AI chat uses your own API key or a model you run yourself. Everyday voice co
 - Drafts replies, and summarizes, rewrites or translates the text on your screen
 
 ### Widgets
-- Put widgets from your other apps on Home, then move and resize them
+- Add widgets from your other apps to the Widgets page, or to Home if you like, at any size and position
 - Weather, tasks, stocks and crypto, media player, screen time, performance, battery, calendar, notes, clocks, ping and signal
 - Reminders arrive as Android notifications, also while you use another app
 

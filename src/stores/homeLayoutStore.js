@@ -20,9 +20,12 @@ function save(key, value) {
 const isLayout = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 const isWidgetList = (v) => Array.isArray(v) && v.every(w => w && typeof w.id === 'string')
 
+export const isPageWidget = (widget) => widget.place === 'page'
+
 export const useHomeLayoutStore = create((set, get) => ({
   layout: load(LAYOUT_KEY, isLayout),
   widgets: load(WIDGETS_KEY, isWidgetList) || [],
+  focusId: null,
 
   setLayout: (layout) => { save(LAYOUT_KEY, layout); set({ layout }) },
   setWidgets: (updater) => {
@@ -30,9 +33,9 @@ export const useHomeLayoutStore = create((set, get) => ({
     save(WIDGETS_KEY, widgets.length ? widgets : null)
     set({ widgets })
   },
-  reset: () => {
-    save(LAYOUT_KEY, null)
-    save(WIDGETS_KEY, null)
-    set({ layout: null, widgets: [] })
+  setFocusId: (focusId) => set({ focusId }),
+  clearHome: () => {
+    get().setLayout(null)
+    get().setWidgets(widgets => widgets.filter(isPageWidget))
   },
 }))
