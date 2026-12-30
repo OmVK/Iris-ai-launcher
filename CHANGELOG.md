@@ -3,6 +3,7 @@
 All notable changes to IRIS AI Launcher are documented here.
 
 ## [1.2.0] - 2026-12-30
+- **Patch, build 292, Ollama models**: Tap the model name in the chat and choose Manage models to see your models with their size, switch, delete or download. The list updates by itself, only phone-sized models are suggested, and a failed download is no longer reported as finished.
 - **Automatic backup**: Choose daily, weekly or monthly and a folder. IRIS keeps one automatic backup and deletes the old one only after the new one is saved and checked. Set a password to include tasks, notes, chats, memories and Secure Files. Backups you export yourself are never deleted.
 - **Daily update check**: IRIS looks for a new version or patch once a day and shows a small dot on Settings, never on Home. You can turn it off in About.
 - **App icons stay current**: When an app changes its icon, IRIS shows the new one.

@@ -65,7 +65,7 @@ The AI chat uses your own API key or a model you run yourself. Everyday voice co
 - Nine home screen gestures you can assign, icon packs, themed icons in your IRIS color (Android 13 or newer) and work or cloned app profiles
 
 ### Assistant
-- Chat with **Gemini**, **Groq**, **NVIDIA** or your own **Ollama** server, or with **Gemini Nano**, which runs on the phone itself ([supported phones](https://developers.google.com/ml-kit/genai#prompt-device))
+- Chat with **Gemini**, **Groq**, **NVIDIA** or **Ollama** running on the phone, or with **Gemini Nano**, which runs on the phone itself ([supported phones](https://developers.google.com/ml-kit/genai#prompt-device))
 - Voice control with an optional "Hey Iris" wake word
 - Can act on your phone: open apps, call contacts, set reminders, switch the flashlight
 - Understands photos and screenshots with Gemini or Groq, or on the phone with Gemini Nano

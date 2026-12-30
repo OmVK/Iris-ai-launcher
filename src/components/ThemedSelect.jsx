@@ -7,7 +7,7 @@ const stop = (e) => e.stopPropagation()
 
 export default function ThemedSelect({ value, onChange, className = '', disabled = false, title, children, 'aria-label': ariaLabel }) {
   const [open, setOpen] = useState(false)
-  const options = Children.toArray(children).map((child) => ({ value: child.props.value, label: child.props.children }))
+  const options = Children.toArray(children).map((child) => ({ value: child.props.value, label: child.props.children, short: child.props['data-short'] }))
   const selected = options.find((o) => String(o.value) === String(value)) || options[0]
   const label = ariaLabel || title
   const close = useCallback(() => setOpen(false), [])
@@ -32,7 +32,7 @@ export default function ThemedSelect({ value, onChange, className = '', disabled
         onClick={(e) => { e.stopPropagation(); setOpen(true) }}
         className={`inline-flex items-center justify-between gap-1 text-left ${className}`}
       >
-        <span className="truncate">{selected?.label}</span>
+        <span className="truncate">{selected?.short || selected?.label}</span>
         {!className.includes('appearance-none') && (
           <span className="material-symbols-outlined shrink-0 opacity-60" style={{ fontSize: 14 }}>expand_more</span>
         )}

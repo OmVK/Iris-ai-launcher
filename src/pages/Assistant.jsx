@@ -10,6 +10,7 @@ import { checkAllBackends, getBackendStatus, getSanitizedOllamaEndpoint } from '
 import SessionSidebar from './assistant/SessionSidebar'
 import EngineModelBar from './assistant/EngineModelBar'
 import OllamaManager from './assistant/OllamaManager'
+import { useOllamaPull } from '../utils/ollamaPull'
 import DiagnosticsTerminal from './assistant/DiagnosticsTerminal'
 import ChatMessage from './assistant/ChatMessage'
 import ChronoPinLock from '../components/ChronoPinLock'
@@ -193,12 +194,15 @@ export default function Assistant({
           const current = localStorage.getItem('ollama_model') || ''
           if (!data.models.some(m => m.name === current)) { setSelectedOllamaModel(data.models[0].name); localStorage.setItem('ollama_model', data.models[0].name) }
           else { setSelectedOllamaModel(current) }
-        } else { setSelectedOllamaModel('') }
+        } else { setSelectedOllamaModel(''); localStorage.removeItem('ollama_model') }
       }
     } catch { setOllamaStatus('offline') }
   }, [])
 
-  useEffect(() => { if (llmBackend === 'OLLAMA') fetchOllamaModels() }, [llmBackend, fetchOllamaModels])
+  const finishedPulls = useOllamaPull(s => s.finished)
+  useEffect(() => { if (llmBackend === 'OLLAMA' && _effectiveAppActive) fetchOllamaModels() }, [llmBackend, _effectiveAppActive, finishedPulls, fetchOllamaModels])
+
+  const closeOllamaManager = useCallback(() => setShowOllamaManager(false), [])
 
   const saveApiKey = useCallback(async () => {
     const clean = tempKeyVal.trim()
@@ -497,7 +501,7 @@ export default function Assistant({
                 </div>
                 <div className="flex gap-1.5 text-[11px]">
                   <button type="button" onClick={fetchOllamaModels} className="flex-1 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/70">Rescan</button>
-                  <button type="button" onClick={() => { setShowOllamaManager(!showOllamaManager); setShowSidebarDrawer(false) }} className="flex-1 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] font-bold">Models</button>
+                  <button type="button" onClick={() => { setShowOllamaManager(true); setShowSidebarDrawer(false) }} className="flex-1 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] font-bold">Models</button>
                 </div>
               </div>
             )}
@@ -512,7 +516,7 @@ export default function Assistant({
         )}
 
         {llmBackend === 'OLLAMA' && (ollamaModels.length === 0 || showOllamaManager) ? (
-          <OllamaManager ollamaModels={ollamaModels} selectedOllamaModel={selectedOllamaModel} onSelectModel={(v) => { setSelectedOllamaModel(v); localStorage.setItem('ollama_model', v) }} onClose={() => setShowOllamaManager(false)} />
+          <OllamaManager ollamaModels={ollamaModels} ollamaStatus={ollamaStatus} onRefresh={fetchOllamaModels} selectedOllamaModel={selectedOllamaModel} onSelectModel={(v) => { setSelectedOllamaModel(v); localStorage.setItem('ollama_model', v) }} onClose={closeOllamaManager} />
         ) : (
           <>
             {/* Top Bar */}
@@ -544,11 +548,11 @@ export default function Assistant({
                 selectedOllamaModel={selectedOllamaModel}
                 onSetOllamaModel={(v) => { setSelectedOllamaModel(v); localStorage.setItem('ollama_model', v) }}
                 ollamaModels={ollamaModels}
-                ollamaStatus={ollamaStatus}
                 activeGeminiModel={activeGeminiModel}
                 activeGroqModel={activeGroqModel}
                 activeNvidiaModel={activeNvidiaModel}
                 onFetchOllamaModels={fetchOllamaModels}
+                onManageModels={() => setShowOllamaManager(true)}
                 onNewChat={() => {
                   createNewSession()
                   showToast(isPrivateSession ? '🕵️ Incognito Chat Cleared' : '✦ New Chat Started')

@@ -1,5 +1,8 @@
 import ProviderBadge from '../../components/ProviderBadge'
 import ThemedSelect from '../../components/ThemedSelect'
+import { formatSize } from '../../utils/ollamaModels'
+
+const MANAGE = '__manage__'
 
 const PERSONAS = [
   { id: 'CHAT', label: '💬 Chat', desc: 'Natural everyday chat' },
@@ -15,11 +18,11 @@ export default function EngineModelBar({
   selectedOllamaModel,
   onSetOllamaModel,
   ollamaModels,
-  ollamaStatus,
   activeGeminiModel,
   activeGroqModel,
   activeNvidiaModel,
   onFetchOllamaModels,
+  onManageModels,
   onNewChat,
   assistantPersona = 'CHAT',
   onSetPersona,
@@ -60,15 +63,15 @@ export default function EngineModelBar({
         <div className="relative flex items-center text-[11px] font-mono text-[var(--primary-color)] shrink-0">
           <ThemedSelect
             value={selectedOllamaModel}
-            onChange={e => { onSetOllamaModel(e.target.value); localStorage.setItem('ollama_model', e.target.value) }}
+            onChange={e => { if (e.target.value === MANAGE) onManageModels(); else onSetOllamaModel(e.target.value) }}
             className="appearance-none bg-transparent pr-4 focus:outline-none cursor-pointer"
-            disabled={ollamaStatus !== 'online' || ollamaModels.length === 0}
           >
             {ollamaModels.length === 0 ? (
               <option value="" className="bg-[#0f172a]">(No models)</option>
             ) : (
-              ollamaModels.map(m => <option key={m.name} value={m.name} className="bg-[#0f172a]">{m.name}</option>)
+              ollamaModels.map(m => <option key={m.name} value={m.name} data-short={m.name} className="bg-[#0f172a]">{[m.name, formatSize(m.size)].filter(Boolean).join(' · ')}</option>)
             )}
+            <option value={MANAGE} className="bg-[#0f172a]">Manage models...</option>
           </ThemedSelect>
           <span className="material-symbols-outlined absolute right-0 text-[13px] pointer-events-none">expand_more</span>
         </div>
