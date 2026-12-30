@@ -1,6 +1,8 @@
 import { SecureStorage } from './secureStorage'
 import { GenAI } from '../components/GenAIPlugin'
 import { useAIStore } from '../stores/aiStore'
+import { buildBackendChain } from './backendChain'
+import { NANO_STATUS_TEXT } from './nanoClient'
 
 const CACHE_TTL = 5 * 60 * 1000
 
@@ -15,18 +17,9 @@ const statusCache = {
 }
 
 const checkOnDevice = async () => {
-  try {
-    const ready = await GenAI.isReady()
-    if (ready) return { available: true, error: null }
-    const { available, error } = await GenAI.checkAvailability()
-    if (available) {
-      const { initialized } = await GenAI.initializeModel('gemini-nano')
-      return { available: initialized, error: initialized ? null : 'Model init failed' }
-    }
-    return { available: false, error: error || 'Not supported on this device' }
-  } catch (e) {
-    return { available: false, error: e.message }
-  }
+  const { status, error } = await GenAI.getStatus()
+  if (status === 'available') return { available: true, error: null }
+  return { available: false, error: error || NANO_STATUS_TEXT[status] || NANO_STATUS_TEXT.unavailable }
 }
 
 const checkCloud = async (backend) => {
@@ -121,15 +114,10 @@ export const checkAllBackends = async (force = false) => {
   return results
 }
 
-export const getBackendPriorityChain = (preferred) => {
-  const defaultOrder = ['GEMINI', 'GROQ', 'NVIDIA', 'ONDEVICE', 'OLLAMA']
-  const viable = defaultOrder.filter(b => statusCache[b]?.available !== false)
-  const base = viable.length > 0 ? viable : defaultOrder
-  if (preferred && base.includes(preferred)) {
-    return [preferred, ...base.filter(b => b !== preferred)]
-  }
-  return base
-}
+export const getBackendPriorityChain = (preferred) => buildBackendChain(
+  preferred,
+  Object.fromEntries(BACKENDS.map(b => [b, statusCache[b].available]))
+)
 
 export const getBackendStatus = (backend) => {
   const cached = statusCache[backend]

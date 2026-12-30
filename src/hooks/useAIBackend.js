@@ -6,6 +6,9 @@ import { searchRAG } from '../components/RagEngine'
 import { SecureStorage } from '../utils/secureStorage'
 import { GenAI } from '../components/GenAIPlugin'
 import { getBackendPriorityChain, getSanitizedOllamaEndpoint } from '../utils/AIProviderManager'
+import { isNanoOnly } from '../utils/backendChain'
+import { askNano, withNanoNotes } from '../utils/nanoClient'
+import { buildNanoSystem } from '../utils/nanoPrompt'
 import { executeDeviceAgentIntent, updateLastAgentReply } from '../utils/aiAgentTools'
 import {
   resolveWorkingGroqModel,
@@ -18,6 +21,7 @@ import {
 } from '../utils/modelResolver'
 import {
   buildMemoryPromptBlock,
+  getLongTermMemories,
   appendConversationTurn,
   stripMemoryTags,
 } from '../utils/memoryVault'
@@ -455,20 +459,19 @@ export default function useAIBackend(speakTextFn) {
     return res
   }
 
-  const callOnDevice = async (prompt, systemInstruction, chatLogRef) => {
-    const historyText = chatLogRef
+  const callOnDevice = async ({ prompt, context, persona, isIncognito, chatLog, signal }) => {
+    const history = chatLog
       .filter(msg => (msg.type === 'user' || msg.type === 'assistant') && !msg.loading && msg.text)
       .slice(-10)
-      .map(msg => `${msg.type === 'user' ? 'User' : 'Assistant'}: ${msg.text}`)
-      .join('\n')
-
-    const fullPrompt = `${systemInstruction}\n\n[Conversation History]\n${historyText}\n\nUser: ${prompt}\nAssistant:`
-
-    const genAIResult = await GenAI.generateText(fullPrompt, {
-      temperature: 0.7,
-      maxTokens: 2048
-    })
-    return genAIResult.text || "On-device inference completed with no output."
+      .map(msg => ({ role: msg.type, text: msg.text }))
+    return withNanoNotes(await askNano(GenAI, {
+      system: buildNanoSystem({ persona, custom: localStorage.getItem('iris_system_prompt') || '' }),
+      prompt,
+      history,
+      memories: isIncognito ? [] : getLongTermMemories(),
+      context,
+      signal,
+    }))
   }
 
   const submitPrompt = useCallback(async (rawPrompt, options = {}) => {
@@ -544,11 +547,12 @@ export default function useAIBackend(speakTextFn) {
 
     const activePersona = storeState.assistantPersona || 'CHAT'
     const lowerPrompt = displayPrompt.toLowerCase()
+    const nanoOnly = isNanoOnly(useAIStore.getState().llmBackend)
     const needsSearch = Boolean(
       options.forceSearch ||
       storeState.webSearchEnabled ||
       activePersona === 'RESEARCH' ||
-      SEARCH_KEYWORDS.some(kw => lowerPrompt.includes(kw))
+      (!nanoOnly && SEARCH_KEYWORDS.some(kw => lowerPrompt.includes(kw)))
     )
 
     let searchContext = ''
@@ -612,7 +616,6 @@ export default function useAIBackend(speakTextFn) {
           case 'GROQ': return await callGroq(effectivePrompt, systemInstruction, signal, chatLogSnapshot, groqApiKey, imageToUse)
           case 'NVIDIA': return await callNvidia(effectivePrompt, systemInstruction, signal, chatLogSnapshot, nvidiaKey)
           case 'OLLAMA': return await callOllama(effectivePrompt, systemInstruction, signal, chatLogSnapshot, imageToUse)
-          case 'ONDEVICE': return { ok: true, text: await callOnDevice(effectivePrompt, systemInstruction, chatLogSnapshot) }
           default: throw new Error(`Unknown backend: ${backend}`)
         }
       }
@@ -625,6 +628,9 @@ export default function useAIBackend(speakTextFn) {
       }
 
       // If an image is attached, prefer GEMINI or GROQ vision
+      if (imageToUse && nanoOnly) {
+        throw new Error('Gemini Nano in IRIS cannot read images. Choose Gemini or Groq for this one.')
+      }
       let preferredBackend = activeBackend
       if (imageToUse) {
         if (activeBackend === 'GEMINI' && geminiApiKey) preferredBackend = 'GEMINI'
@@ -633,7 +639,7 @@ export default function useAIBackend(speakTextFn) {
         else if (groqApiKey) preferredBackend = 'GROQ'
       }
 
-      let chain = getBackendPriorityChain(preferredBackend).filter(hasKey)
+      let chain = getBackendPriorityChain(preferredBackend).filter(b => hasKey(b) && !(imageToUse && b === 'ONDEVICE'))
       if (preferredBackend && hasKey(preferredBackend)) {
         chain = [preferredBackend, ...chain.filter(b => b !== preferredBackend)]
       } else if (chain.length === 0) {
@@ -663,7 +669,14 @@ export default function useAIBackend(speakTextFn) {
       for (const backend of chain) {
         try {
           if (backend === 'ONDEVICE') {
-            responseText = await callOnDevice(effectivePrompt, systemInstruction, chatLogSnapshot)
+            responseText = await callOnDevice({
+              prompt: effectivePrompt,
+              context: `${ragContext}\n${searchContext}${agentToolContext}`,
+              persona: activePersona,
+              isIncognito,
+              chatLog: chatLogSnapshot,
+              signal,
+            })
             break
           }
           const res = await tryBackend(backend)
@@ -697,7 +710,7 @@ export default function useAIBackend(speakTextFn) {
         }
         return
       }
-      if (!isIncognito && topMatch && topMatch.score > 0.15) {
+      if (!nanoOnly && !isIncognito && topMatch && topMatch.score > 0.15) {
         responseText = `Retrieved a local match in ${topMatch.name} (${(topMatch.score * 100).toFixed(0)}% match): "${topMatch.snippet}"`
       } else {
         responseText = `⚠️ **Engine Alert**: ${err.message}`

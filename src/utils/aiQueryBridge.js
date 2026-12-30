@@ -13,11 +13,15 @@ import {
   isModelDiscontinuedError,
   markGeminiModelDiscontinued,
 } from './modelResolver'
+import { isNanoOnly } from './backendChain'
+import { askNano, withNanoNotes } from './nanoClient'
+import { buildNanoSystem } from './nanoPrompt'
 import { getAIConfig } from '../components/LauncherPlugin'
 import { executeDeviceAgentIntent } from './aiAgentTools'
 import { shouldUseToolAgent, runGeminiToolAgent, runGroqToolAgent } from './irisToolAgent'
 import {
   buildMemoryPromptBlock,
+  getLongTermMemories,
   getRollingConversationHistory,
   appendConversationTurn,
   stripMemoryTags,
@@ -148,8 +152,29 @@ export function syncActionTurnToAssistantStore(userPrompt, actionReply) {
   } catch {}
 }
 
+async function queryNanoVoice(prompt, onChunk, history) {
+  const { assistantPersona = 'CHAT', webSearchEnabled = false, isPrivateSession = false } = useAssistantStore.getState()
+  const context = webSearchEnabled || assistantPersona === 'RESEARCH' ? await fetchWebSearch(prompt) : ''
+  const saved = getRollingConversationHistory()
+  const recent = Array.isArray(history) && history.length >= saved.length ? history : saved
+  const answer = await askNano(GenAI, {
+    system: buildNanoSystem({ persona: assistantPersona, spoken: true }),
+    prompt,
+    history: recent.map(t => ({ role: t.role, text: t.text || t.content })),
+    memories: isPrivateSession ? [] : getLongTermMemories(),
+    context,
+    maxTokens: 256,
+  })
+  const text = sanitizeVoiceOutput(answer.text)
+  if (!text) throw new Error('Gemini Nano gave an empty answer. Please try again.')
+  if (onChunk) onChunk(text)
+  syncVoiceTurnToAssistantStore(prompt, text, 'ONDEVICE', text)
+  return text
+}
+
 export async function queryIrisAI(prompt, onChunk, history = []) {
   let { geminiKey, groqKey, llmBackend } = useAIStore.getState()
+  if (isNanoOnly(llmBackend)) return queryNanoVoice(prompt, onChunk, history)
   const { assistantPersona = 'CHAT', webSearchEnabled = false, isPrivateSession = false } = useAssistantStore.getState()
 
   if (!geminiKey && !groqKey) {
@@ -483,16 +508,7 @@ ${searchContext ? `\n${searchContext}` : ''}`
         }
       }
 
-      if (backend === 'ONDEVICE') {
-        const nanoRes = await GenAI.generateText(prompt, { systemInstruction: voiceSystemPrompt })
-        const rawNano = nanoRes?.text || nanoRes?.response || ''
-        const text = sanitizeVoiceOutput(rawNano, true)
-        if (text) {
-          if (onChunk) onChunk(text)
-          syncVoiceTurnToAssistantStore(prompt, text, 'ONDEVICE', rawNano)
-          return text
-        }
-      }
+      if (backend === 'ONDEVICE') return await queryNanoVoice(prompt, onChunk, history)
     } catch (e) {
       lastError = e
     }
@@ -502,8 +518,15 @@ ${searchContext ? `\n${searchContext}` : ''}`
   throw new Error('Please configure your Gemini, Groq, or NVIDIA API key in Settings > IRIS Home & AI Assistant.')
 }
 
+const DIGEST_PROMPT = 'You are IRIS Executive Digest. Produce a crisp 3-bullet summary (- ) highlighting urgent replies/questions first and FYI chatter last. Keep total output under 90 words.'
+
 export async function queryStandaloneSummary(prompt, onChunk) {
   let { geminiKey, groqKey, llmBackend } = useAIStore.getState()
+  if (isNanoOnly(llmBackend)) {
+    const text = withNanoNotes(await askNano(GenAI, { system: DIGEST_PROMPT, prompt, temperature: 0.3, maxTokens: 280 }))
+    if (onChunk) onChunk(text)
+    return text
+  }
   if (!geminiKey && !groqKey) {
     try {
       await useAIStore.getState().loadKeys()
@@ -527,7 +550,7 @@ export async function queryStandaloneSummary(prompt, onChunk) {
     } catch {}
   }
 
-  const sysPrompt = 'You are IRIS Executive Digest. Produce a crisp 3-bullet summary (- ) highlighting urgent replies/questions first and FYI chatter last. Keep total output under 90 words.'
+  const sysPrompt = DIGEST_PROMPT
   const preferred = llmBackend || 'GEMINI'
   const hasKey = (b) => {
     if (b === 'GEMINI') return !!geminiKey

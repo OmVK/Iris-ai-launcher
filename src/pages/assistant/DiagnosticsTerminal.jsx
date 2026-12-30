@@ -4,6 +4,8 @@ import { SecureStorage } from '../../utils/secureStorage'
 import { GenAI } from '../../components/GenAIPlugin'
 import { executeShellCommand } from '../../components/LauncherPlugin'
 import { checkAllBackends, getBackendStatus } from '../../utils/AIProviderManager'
+import { isNanoOnly } from '../../utils/backendChain'
+import { askNano } from '../../utils/nanoClient'
 
 const BACKEND_NAMES = { ONDEVICE: 'Gemini Nano', GEMINI: 'Google Gemini', GROQ: 'Groq LPU', NVIDIA: 'NVIDIA NIM', OLLAMA: 'Ollama Local' }
 const QUICK_SHELL_CMDS = [
@@ -52,7 +54,7 @@ export default function DiagnosticsTerminal({ onClose }) {
     const { llmBackend: backend } = useAIStore.getState()
     addLog(`\n[ACTIVE] Primary backend: ${backend}`)
     const status = getBackendStatus(backend)
-    if (status !== 'online') {
+    if (status !== 'online' && !isNanoOnly(backend)) {
       const chain = ['ONDEVICE', 'GEMINI', 'GROQ', 'NVIDIA', 'OLLAMA']
         .filter(b => getBackendStatus(b) === 'online')
       if (chain.length > 0) {
@@ -88,7 +90,7 @@ export default function DiagnosticsTerminal({ onClose }) {
       } else if (backend === 'ONDEVICE') {
         addLog('[SYSTEM_CHECK] Testing on-device Gemini Nano inference...')
         try {
-          const result = await GenAI.generateText('Say "pong"', { maxTokens: 10 })
+          const result = await askNano(GenAI, { prompt: 'Say "pong"', maxTokens: 10 })
           const ttft = Date.now() - startTime
           if (result.text) { addLog(`[METRIC] TTFT: ${ttft}ms | Response: ${result.text.substring(0, 50)} | Status: HEALTHY`); setDiagMetrics({ ttft, speed: Math.round(1000 / ttft * 100) / 100, status: 'HEALTHY' }) }
           else { addLog('[ERROR] On-device inference returned empty'); setDiagMetrics({ ttft, speed: 0, status: 'DEGRADED' }) }

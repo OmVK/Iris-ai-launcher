@@ -7,285 +7,234 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.common.util.concurrent.ListenableFuture;
+import com.google.mlkit.genai.common.DownloadCallback;
+import com.google.mlkit.genai.common.FeatureStatus;
+import com.google.mlkit.genai.common.GenAiException;
+import com.google.mlkit.genai.prompt.Candidate;
+import com.google.mlkit.genai.prompt.GenerateContentRequest;
+import com.google.mlkit.genai.prompt.GenerateContentResponse;
+import com.google.mlkit.genai.prompt.Generation;
+import com.google.mlkit.genai.prompt.SystemInstruction;
+import com.google.mlkit.genai.prompt.TextPart;
+import com.google.mlkit.genai.prompt.java.GenerativeModelFutures;
 
-import java.lang.reflect.Method;
+import java.util.List;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 @CapacitorPlugin(name = "IrisGenAI")
 public class IrisGenAIPlugin extends Plugin {
 
     private static final String TAG = "IrisGenAI";
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private boolean isModelReady = false;
-    private Object modelClient = null;
+    private static final String DOWNLOAD_EVENT = "nanoDownload";
 
-    @PluginMethod
-    public void checkAvailability(PluginCall call) {
-        executor.execute(() -> {
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private GenerativeModelFutures model;
+    private volatile ListenableFuture<GenerateContentResponse> running;
+    private volatile boolean downloading = false;
+    private volatile long downloadedBytes = 0;
+    private volatile long totalBytes = 0;
+
+    private interface Handler<T> {
+        void accept(T value) throws Exception;
+    }
+
+    private synchronized GenerativeModelFutures model() {
+        if (model == null) {
+            model = GenerativeModelFutures.from(Generation.INSTANCE.getClient());
+        }
+        return model;
+    }
+
+    private <T> void whenDone(ListenableFuture<T> future, Handler<T> onSuccess, Handler<Throwable> onError) {
+        future.addListener(() -> {
             try {
-                boolean available = isGenAIAvailable();
-                if (available && modelClient == null) {
-                    modelClient = initializeModelClient();
+                onSuccess.accept(future.get());
+            } catch (Throwable error) {
+                Throwable cause = error instanceof ExecutionException && error.getCause() != null ? error.getCause() : error;
+                try {
+                    onError.accept(cause);
+                } catch (Exception e) {
+                    Log.w(TAG, "Could not report a Gemini Nano error", e);
                 }
-                JSObject result = new JSObject();
-                result.put("available", available && modelClient != null);
-                result.put("deviceInfo", getDeviceInfo());
-                if (!available) {
-                    result.put("error", "ML Kit GenAI not available on this device");
-                } else if (modelClient == null) {
-                    result.put("error", "Failed to initialize model client");
-                }
-                call.resolve(result);
-            } catch (Exception e) {
-                Log.w(TAG, "GenAI availability check failed", e);
-                JSObject result = new JSObject();
-                result.put("available", false);
-                result.put("error", e.getMessage());
-                call.resolve(result);
             }
-        });
+        }, executor);
+    }
+
+    private static int errorCode(Throwable error) {
+        if (error instanceof GenAiException) return ((GenAiException) error).getErrorCode();
+        if (error instanceof CancellationException) return GenAiException.ErrorCode.CANCELLED;
+        return GenAiException.ErrorCode.UNKNOWN;
+    }
+
+    private void reject(PluginCall call, Throwable error) {
+        Log.w(TAG, "Gemini Nano request failed", error);
+        int code = errorCode(error);
+        call.reject(NanoErrors.message(code), NanoErrors.code(code));
+    }
+
+    private JSObject statusResult(String status) {
+        JSObject result = new JSObject();
+        result.put("status", downloading ? "downloading" : status);
+        result.put("downloadedBytes", downloadedBytes);
+        result.put("totalBytes", totalBytes);
+        return result;
     }
 
     @PluginMethod
-    public void initializeModel(PluginCall call) {
-        String modelName = call.getString("model", "gemini-nano");
-        executor.execute(() -> {
-            try {
-                boolean available = isGenAIAvailable();
-                if (available) {
-                    modelClient = initializeModelClient();
-                }
-                isModelReady = available && modelClient != null;
-                JSObject result = new JSObject();
-                result.put("initialized", isModelReady);
-                result.put("model", modelName);
-                if (!isModelReady) {
-                    result.put("error", "On-device GenAI not available. Requires Pixel 9+, Samsung S24+ with Android AICore.");
-                }
-                call.resolve(result);
-            } catch (Exception e) {
-                Log.e(TAG, "Model initialization failed", e);
-                isModelReady = false;
-                JSObject result = new JSObject();
-                result.put("initialized", false);
-                result.put("error", e.getMessage());
-                call.resolve(result);
+    public void getStatus(PluginCall call) {
+        try {
+            whenDone(model().checkStatus(),
+                status -> call.resolve(statusResult(NanoErrors.status(status))),
+                error -> resolveUnavailable(call, error));
+        } catch (Throwable error) {
+            resolveUnavailable(call, error);
+        }
+    }
+
+    private void resolveUnavailable(PluginCall call, Throwable error) {
+        Log.w(TAG, "Gemini Nano status check failed", error);
+        JSObject result = statusResult("unavailable");
+        result.put("error", NanoErrors.message(errorCode(error)));
+        call.resolve(result);
+    }
+
+    private void notifyDownload(String state, String error) {
+        JSObject event = new JSObject();
+        event.put("state", state);
+        event.put("downloadedBytes", downloadedBytes);
+        event.put("totalBytes", totalBytes);
+        if (error != null) event.put("error", error);
+        notifyListeners(DOWNLOAD_EVENT, event);
+    }
+
+    @PluginMethod
+    public void download(PluginCall call) {
+        synchronized (this) {
+            if (downloading) {
+                call.resolve(statusResult("downloading"));
+                return;
             }
-        });
+            downloading = true;
+            downloadedBytes = 0;
+            totalBytes = 0;
+        }
+        try {
+            ListenableFuture<Void> task = model().download(new DownloadCallback() {
+                @Override
+                public void onDownloadStarted(long bytesToDownload) {
+                    totalBytes = bytesToDownload;
+                    notifyDownload("progress", null);
+                }
+
+                @Override
+                public void onDownloadProgress(long totalBytesDownloaded) {
+                    downloadedBytes = totalBytesDownloaded;
+                    notifyDownload("progress", null);
+                }
+            });
+            whenDone(task, done -> {
+                downloading = false;
+                notifyDownload("completed", null);
+            }, this::downloadFailed);
+            call.resolve(statusResult("downloading"));
+        } catch (Throwable error) {
+            downloadFailed(error);
+            reject(call, error);
+        }
+    }
+
+    private void downloadFailed(Throwable error) {
+        Log.w(TAG, "Gemini Nano download failed", error);
+        downloading = false;
+        int code = errorCode(error);
+        notifyDownload("failed", code == GenAiException.ErrorCode.UNKNOWN
+            ? "The download failed. Check your internet connection and try again."
+            : NanoErrors.message(code));
     }
 
     @PluginMethod
     public void generateText(PluginCall call) {
-        String prompt = call.getString("prompt");
-        String systemInstruction = call.getString("systemInstruction", "");
-        double temperature = call.getDouble("temperature", 0.7);
-        int maxTokens = call.getInt("maxTokens", 2048);
-
-        if (prompt == null || prompt.isEmpty()) {
+        String prompt = call.getString("prompt", "");
+        String system = call.getString("systemInstruction", "");
+        if (prompt == null || prompt.trim().isEmpty()) {
             call.reject("No prompt provided");
             return;
         }
-
-        executor.execute(() -> {
-            try {
-                if (modelClient == null) {
-                    modelClient = initializeModelClient();
+        try {
+            whenDone(model().checkStatus(), status -> {
+                if (status != FeatureStatus.AVAILABLE) {
+                    call.reject(NanoErrors.message(GenAiException.ErrorCode.NOT_AVAILABLE), "UNAVAILABLE");
+                } else if (system == null || system.trim().isEmpty()) {
+                    generate(call, prompt, null);
+                } else {
+                    whenDone(model().isSystemPromptAvailable(),
+                        supported -> {
+                            if (Boolean.TRUE.equals(supported)) generate(call, prompt, system);
+                            else generate(call, system + "\n\n" + prompt, null);
+                        },
+                        error -> generate(call, system + "\n\n" + prompt, null));
                 }
-                if (modelClient == null) {
-                    call.reject("Model not initialized. Check device compatibility.");
-                    return;
-                }
-
-                String fullPrompt = prompt;
-                if (systemInstruction != null && !systemInstruction.isEmpty()) {
-                    fullPrompt = systemInstruction + "\n\n" + prompt;
-                }
-
-                String response = runInference(fullPrompt, temperature, maxTokens);
-                JSObject result = new JSObject();
-                result.put("text", response);
-                result.put("model", "gemini-nano");
-                result.put("provider", "on-device");
-                call.resolve(result);
-            } catch (Exception e) {
-                Log.e(TAG, "Inference failed", e);
-                call.reject("On-device inference failed: " + e.getMessage(), e);
-            }
-        });
+            }, error -> reject(call, error));
+        } catch (Throwable error) {
+            reject(call, error);
+        }
     }
 
-    @PluginMethod
-    public void generateTextStream(PluginCall call) {
-        generateText(call);
+    private void generate(PluginCall call, String prompt, String system) {
+        try {
+            TextPart text = new TextPart(prompt);
+            GenerateContentRequest.Builder builder = system == null
+                ? new GenerateContentRequest.Builder(text)
+                : new GenerateContentRequest.Builder(new SystemInstruction(system), text);
+            double temperature = call.getDouble("temperature", 0.7);
+            builder.setTemperature((float) Math.max(0, Math.min(1, temperature)));
+            int maxTokens = call.getInt("maxTokens", 0);
+            if (maxTokens > 0) builder.setMaxOutputTokens(maxTokens);
+
+            ListenableFuture<GenerateContentResponse> task = model().generateContent(builder.build());
+            running = task;
+            whenDone(task, response -> {
+                running = null;
+                resolveAnswer(call, response);
+            }, error -> {
+                running = null;
+                reject(call, error);
+            });
+        } catch (Throwable error) {
+            reject(call, error);
+        }
     }
 
-    @PluginMethod
-    public void isReady(PluginCall call) {
+    private void resolveAnswer(PluginCall call, GenerateContentResponse response) {
+        List<Candidate> candidates = response.getCandidates();
+        Candidate answer = candidates.isEmpty() ? null : candidates.get(0);
+        String text = answer == null ? "" : answer.getText();
+        if (text == null || text.trim().isEmpty()) {
+            call.reject(NanoErrors.message(GenAiException.ErrorCode.RESPONSE_GENERATION_ERROR), "FAILED");
+            return;
+        }
+        Integer finish = answer.getFinishReason();
         JSObject result = new JSObject();
-        result.put("ready", isModelReady);
+        result.put("text", text);
+        result.put("truncated", finish != null && finish == Candidate.FinishReason.MAX_TOKENS);
         call.resolve(result);
     }
 
-    private boolean isGenAIAvailable() {
-        try {
-            Class.forName("com.google.mlkit.genai.prompt.Generation");
-            return true;
-        } catch (ClassNotFoundException e) {
-            Log.w(TAG, "ML Kit GenAI Prompt API not available", e);
-            return false;
-        }
+    @PluginMethod
+    public void cancel(PluginCall call) {
+        ListenableFuture<GenerateContentResponse> task = running;
+        if (task != null) task.cancel(true);
+        call.resolve();
     }
 
-    private Object initializeModelClient() {
-        try {
-            Class<?> generationClass = Class.forName("com.google.mlkit.genai.prompt.Generation");
-            Object instance = generationClass.getField("INSTANCE").get(null);
-            Method getClientMethod = generationClass.getMethod("getClient");
-            return getClientMethod.invoke(instance);
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to initialize model client", e);
-            return null;
-        }
-    }
-
-    private String runInference(String prompt, double temperature, int maxTokens) throws Exception {
-        try {
-            Class<?> textPartClass = Class.forName("com.google.mlkit.genai.prompt.TextPart");
-            Object textPart = textPartClass.getConstructor(String.class).newInstance(prompt);
-
-            Class<?> reqBuilderClass = Class.forName("com.google.mlkit.genai.prompt.GenerateContentRequest$Builder");
-            Object reqBuilder = reqBuilderClass.getConstructor(textPartClass).newInstance(textPart);
-
-            Method setTemp = null;
-            for (Method m : reqBuilderClass.getMethods()) {
-                if (m.getName().equals("setTemperature") && m.getParameterCount() == 1) {
-                    setTemp = m;
-                    break;
-                }
-            }
-            if (setTemp != null) {
-                setTemp.invoke(reqBuilder, (Float) (float) temperature);
-            }
-
-            Method setMaxTokens = null;
-            for (Method m : reqBuilderClass.getMethods()) {
-                if (m.getName().equals("setMaxOutputTokens") && m.getParameterCount() == 1) {
-                    setMaxTokens = m;
-                    break;
-                }
-            }
-            if (setMaxTokens != null) {
-                setMaxTokens.invoke(reqBuilder, (Integer) maxTokens);
-            }
-
-            Object request = reqBuilderClass.getMethod("build").invoke(reqBuilder);
-
-            Method generateMethod = null;
-            for (Method m : modelClient.getClass().getMethods()) {
-                if (m.getName().equals("generateContent") && m.getParameterCount() == 1) {
-                    generateMethod = m;
-                    break;
-                }
-            }
-            if (generateMethod == null) {
-                throw new Exception("generateContent method not found");
-            }
-
-            Object task = generateMethod.invoke(modelClient, request);
-
-            final String[] resultText = new String[1];
-            final CountDownLatch latch = new CountDownLatch(1);
-
-            MethodaddOnSuccessListener(task, resultText, latch);
-            MethodaddOnFailureListener(task, resultText, latch);
-
-            if (!latch.await(30, TimeUnit.SECONDS)) {
-                throw new Exception("On-device inference timed out after 30s");
-            }
-
-            if (resultText[0] == null) {
-                throw new Exception("On-device inference returned null");
-            }
-
-            return resultText[0];
-        } catch (Exception e) {
-            Log.e(TAG, "Inference error", e);
-            throw e;
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private void MethodaddOnSuccessListener(Object task, String[] resultText, CountDownLatch latch) {
-        try {
-            Method method = null;
-            for (Method m : task.getClass().getMethods()) {
-                if (m.getName().equals("addOnSuccessListener") && m.getParameterCount() == 1) {
-                    method = m;
-                    break;
-                }
-            }
-            if (method == null) return;
-
-            Object listener = java.lang.reflect.Proxy.newProxyInstance(
-                task.getClass().getClassLoader(),
-                new Class<?>[]{ Class.forName("com.google.android.gms.tasks.OnSuccessListener") },
-                (proxy, m, args) -> {
-                    Object response = args[0];
-                    try {
-                        Method getText = response.getClass().getMethod("getText");
-                        resultText[0] = (String) getText.invoke(response);
-                    } catch (Exception e) {
-                        resultText[0] = response.toString();
-                    }
-                    latch.countDown();
-                    return null;
-                }
-            );
-            method.invoke(task, listener);
-        } catch (Exception e) {
-            Log.w(TAG, "Failed to add success listener", e);
-            latch.countDown();
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private void MethodaddOnFailureListener(Object task, String[] resultText, CountDownLatch latch) {
-        try {
-            Method method = null;
-            for (Method m : task.getClass().getMethods()) {
-                if (m.getName().equals("addOnFailureListener") && m.getParameterCount() == 1) {
-                    method = m;
-                    break;
-                }
-            }
-            if (method == null) return;
-
-            Object listener = java.lang.reflect.Proxy.newProxyInstance(
-                task.getClass().getClassLoader(),
-                new Class<?>[]{ Class.forName("com.google.android.gms.tasks.OnFailureListener") },
-                (proxy, m, args) -> {
-                    Log.e(TAG, "GenAI inference failed", (Throwable) args[0]);
-                    resultText[0] = null;
-                    latch.countDown();
-                    return null;
-                }
-            );
-            method.invoke(task, listener);
-        } catch (Exception e) {
-            Log.w(TAG, "Failed to add failure listener", e);
-            latch.countDown();
-        }
-    }
-
-    private String getDeviceInfo() {
-        return String.format("Brand: %s, Model: %s, SDK: %d, CPU ABI: %s",
-            android.os.Build.MANUFACTURER,
-            android.os.Build.MODEL,
-            android.os.Build.VERSION.SDK_INT,
-            android.os.Build.SUPPORTED_ABIS.length > 0 ? android.os.Build.SUPPORTED_ABIS[0] : "unknown"
-        );
+    @Override
+    protected void handleOnDestroy() {
+        ListenableFuture<GenerateContentResponse> task = running;
+        if (task != null) task.cancel(true);
+        super.handleOnDestroy();
     }
 }

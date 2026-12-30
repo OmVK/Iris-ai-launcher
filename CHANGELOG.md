@@ -2,6 +2,11 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.0.10] - 2026-12-30
+- **Gemini Nano**: Now answers on phones that support it. Settings shows whether it is ready, needs a download or is not available, and can start the download.
+- **Privacy**: With Gemini Nano chosen, chats, voice questions and the unread digest never switch to an online AI. IRIS searches the web only if you turn on Web Search or choose Research.
+- **Long texts**: Shortened to fit what Gemini Nano can read, and IRIS tells you when that happens.
+
 ## [1.0.9] - 2026-12-30
 - **More phones**: IRIS now installs on 32-bit phones too.
 - **Permissions**: IRIS waits for your answer. Allowing the microphone, contacts or another permission works on the first try.

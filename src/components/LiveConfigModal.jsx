@@ -1,7 +1,10 @@
 import { SecureStorage } from '../utils/secureStorage'
 import ThemedSelect from './ThemedSelect'
+import NanoStatusCard from './NanoStatusCard'
+import useNanoStatus from '../hooks/useNanoStatus'
 
 export default function LiveConfigModal({ liveSetupEngine, setLiveSetupEngine, liveSetupKey, setLiveSetupKey, onSave, onClose }) {
+  const { nano, refresh, download } = useNanoStatus()
   const handleEngineChange = async (newEngine) => {
     setLiveSetupEngine(newEngine)
     const keyMap = { GEMINI: 'gemini_api_key', GROQ: 'groq_api_key' }
@@ -40,7 +43,7 @@ export default function LiveConfigModal({ liveSetupEngine, setLiveSetupEngine, l
           <div className="p-2.5 bg-[#00f2ff]/5 border border-[#00f2ff]/30 rounded text-[10.5px] text-[#00f2ff] uppercase leading-relaxed">Make sure Ollama is running at http://localhost:11434 and has a model downloaded.</div>
         )}
         {liveSetupEngine === 'ONDEVICE' && (
-          <div className="p-2.5 bg-[#00f2ff]/5 border border-[#00f2ff]/30 rounded text-[10.5px] text-[#00f2ff] uppercase leading-relaxed">Gemini Nano runs 100% on-device. No API key required. Requires a compatible device with Android AICore (Pixel 9+, Samsung S24+).</div>
+          <NanoStatusCard nano={nano} onDownload={download} onRefresh={refresh} />
         )}
         <div className="flex gap-2 pt-2 border-t border-white/5 justify-end">
           <button onClick={onClose} className="px-3 py-1.5 rounded hover:bg-white/10 text-on-surface-variant text-[11px]">CANCEL</button>
