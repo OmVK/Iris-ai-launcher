@@ -75,3 +75,13 @@ test('the APK that is already installed is not offered again', () => {
   assert.equal(parseGithubRelease(release, '6.9.4', built, 'def').isPatch, true)
   assert.equal(parseGithubRelease(release, '6.9.3', built, 'def').hasUpdate, true)
 })
+
+test('1.0.0 is offered later 1.x releases but not itself', () => {
+  const release = tag => ({
+    tag_name: tag,
+    assets: [{ name: `iris-${tag}.apk`, browser_download_url: `https://github.com/OmVK/Iris-ai-launcher/releases/download/${tag}/iris-${tag}.apk` }]
+  })
+  assert.equal(parseGithubRelease(release('v1.0.1'), '1.0.0').hasUpdate, true)
+  assert.equal(parseGithubRelease(release('v1.1.0'), '1.0.0').hasUpdate, true)
+  assert.equal(parseGithubRelease(release('v1.0.0'), '1.0.0').hasUpdate, false)
+})

@@ -23,19 +23,19 @@ A futuristic, highly customizable, and cybernetic Android launcher built with Re
 | React | 18 |
 | Zustand | 5 |
 | TailwindCSS | 3 |
-| Vite | 5 |
+| Vite | 7 |
 | Capacitor | 8 (Android) |
 
 ## 📱 App Info
 
-- **Version**: 6.8.0
+- **Version**: 1.0.0
 - **App ID**: `com.stitch.iris.launcher`
 - **Platform**: Android (Capacitor 8)
 - **Target SDK**: 36 (Android 14+)
 
-## ⚡ v6.1.0 IRIS AI Total Upgrade — Rich Markdown & Code UI, Multimodal Vision, Cognitive Personas & Native Voice Bridge
+## ⚡ IRIS AI Total Upgrade — Rich Markdown & Code UI, Multimodal Vision, Cognitive Personas & Native Voice Bridge
 
-IRIS v6.1.0 delivers a complete 5-pillar overhaul of the **IRIS AI Assistant** (`Assistant.jsx`) plus a critical gesture isolation fix:
+IRIS delivers a complete 5-pillar overhaul of the **IRIS AI Assistant** (`Assistant.jsx`) plus a critical gesture isolation fix:
 - **Frictionless Cyber-Glass UI & Welcome Command Deck**:
   - Instant entry on launch (no forced biometric blur screen on standard sessions) with a 4-card **Interactive Welcome Command Deck** (*Daily Briefing & Notifications*, *Code & System Architect*, *Study Tutor & Flashcards*, *OS Memory & Device Boost*).
   - **Slide-Over Neural Sessions Drawer**: Mobile-friendly slide-over history drawer with **Automatic Session Naming** derived from your first message.
@@ -49,9 +49,9 @@ IRIS v6.1.0 delivers a complete 5-pillar overhaul of the **IRIS AI Assistant** (
 - **Native Android Speech Bridge, Live Voice Orb HUD & Arc Search Fix**:
   - Wired native `LauncherPlugin.startOfflineSpeech()` and `onSpeechPartial` into `useVoiceEngine.js` with a dedicated **Animated Live Voice Orb HUD**, and decoupled `showArcSearch` from `autoTriggerLive` so opening Arc Search never triggers IRIS AI in the background.
 
-## ⚡ v6.0.0 IRIS Copilot 3.0 — Interview Wingman, Student Solver, Vision Scan & Clean Rule-of-3 UI
+## ⚡ IRIS Copilot 3.0 — Interview Wingman, Student Solver, Vision Scan & Clean Rule-of-3 UI
 
-IRIS v6.0.0 introduces **IRIS Copilot 3.0** with live Interview & Student modes, Gemini Vision Screenshot Scanning, and a redesigned clutter-free UI:
+IRIS introduces **IRIS Copilot 3.0** with live Interview & Student modes, Gemini Vision Screenshot Scanning, and a redesigned clutter-free UI:
 - **Clean "Rule of 3" Context-Smart UI**:
   - Displays only the **2 best actions** for your active screen mode plus an expandable **`➕ MORE ▾` 2-Column Grid Drawer** for power tools (`🌐 Translate`, `📌 Extract Data`, `🔎 Fact Check`, `📜 Deep Scan`, `💡 Simplify (ELI5)`, `⭐ STAR Story`, `💻 Code Solve`, `✨ Polish Draft`).
   - **Single-Row Quick Filter Strip**: 1-tap `✨ 3-Mix`, `👍 Yes`, `✋ No`, `⏳ Later`, `👔 Polite`, `😎 Casual`, `⚡ Short`, and `📝 Detailed` filters.
@@ -65,9 +65,9 @@ IRIS v6.0.0 introduces **IRIS Copilot 3.0** with live Interview & Student modes,
 - **📸 Gemini Vision Screenshot Scan (`VISION_SCAN`)**:
   - Captures the live screen via Android 11+ `AccessibilityService.takeScreenshot()` and sends it to Gemini Multimodal Vision to solve diagrams, math equations, charts, and non-selectable images.
 
-## ⚡ v5.9.0 IRIS Copilot 2.0 (Spatial Chat AI, Length/Tone Selector, Deep Scan) & Self-Healing Live Models
+## ⚡ IRIS Copilot 2.0 (Spatial Chat AI, Length/Tone Selector, Deep Scan) & Self-Healing Live Models
 
-IRIS v5.9.0 delivers a major evolution of the **Floating Copilot** alongside a **100% Automatic Self-Healing AI Model Engine**:
+IRIS delivers a major evolution of the **Floating Copilot** alongside a **100% Automatic Self-Healing AI Model Engine**:
 - **IRIS Copilot 2.0 — Draggable Cybernetic HUD & Spatial Screen Intelligence**:
   - **Spatial Chat Attribution (`[THEM]` vs. `[YOU]`)**: Reads screen bounds to distinguish incoming vs. outgoing chat bubbles and automatically classifies the active screen mode (`CHAT`, `BROWSER`, `EMAIL`, `GENERAL`).
   - **Smart Reply Length, Tone & Intent Strip**: Choose **`SHORT` / `MEDIUM` / `DETAILED`** depth and **`AUTO` / `POLITE` / `CASUAL` / `PRO` / `WITTY` / `👍 YES` / `✋ NO` / `⏳ LATER`** stance chips, with labeled 3-style cards (`⚡ SHORT & CASUAL`, `👔 POLITE & BALANCED`, `📝 DETAILED & COMPLETE`) and 1-tap **`SEND ➤`** (injects text and clicks Send).
@@ -76,9 +76,9 @@ IRIS v5.9.0 delivers a major evolution of the **Floating Copilot** alongside a *
 - **100% Automatic Live Model Sync & Self-Healing Fallback**:
   - Queries Google Gemini and Groq live `/models` endpoints on startup and key save, automatically purging discontinued models and applying the newest active models system-wide across Chat, Voice, and Floating Copilot with zero manual input.
 
-## ⚡ v5.8.0 Floating Edge Copilot, Compose Mode, Screen AI & Archive Fixes
+## ⚡ Floating Edge Copilot, Compose Mode, Screen AI & Archive Fixes
 
-IRIS v5.8.0 introduces a system-wide **Floating Edge Copilot** that works across any Android app, along with transparent overlay customization, smart message composition, and notification archive improvements:
+IRIS introduces a system-wide **Floating Edge Copilot** that works across any Android app, along with transparent overlay customization, smart message composition, and notification archive improvements:
 - **System-Wide Floating Edge Copilot (`◈`)**:
   - Translucent floating edge pill (`TYPE_ACCESSIBILITY_OVERLAY`) that reads active screen context across WhatsApp, Chrome, Brave, Gmail, Notes, and other apps while respecting password privacy fields.
   - **6 Quick Neural Actions**: **`⚡ SMART REPLY`**, **`✍️ COMPOSE`** (with **`AUTO` / `PRO` / `CASUAL` / `SHORT`** tone chips), **`📝 SUMMARIZE`**, **`✨ REWRITE`**, **`🔍 EXPLAIN`**, and **`💬 ASK AI`**.
@@ -88,9 +88,9 @@ IRIS v5.8.0 introduces a system-wide **Floating Edge Copilot** that works across
 - **Top Notch Notification Archive Fixes**:
   - Fixed individual message `CLEAR` button tap/hit-testing inside the Dynamic Island and prevented reusable Android notification key collisions when deleting individual archived messages.
 
-## ⚡ v5.6.0 Native Icon Engine, 120Hz High-Refresh Pipeline, 5-Pill Notch Control Center & Screen Time Telemetry
+## ⚡ Native Icon Engine, 120Hz High-Refresh Pipeline, 5-Pill Notch Control Center & Screen Time Telemetry
 
-IRIS v5.6.0 delivers a major 120Hz performance and feature upgrade across the entire launcher, including a zero-Base64 native icon streaming engine, Keep-Warm tab caching, a 5-pill Notch Control Center, Screen Time telemetry, and ArcSearch deep shortcuts:
+IRIS delivers a major 120Hz performance and feature upgrade across the entire launcher, including a zero-Base64 native icon streaming engine, Keep-Warm tab caching, a 5-pill Notch Control Center, Screen Time telemetry, and ArcSearch deep shortcuts:
 - **Zero-Base64 Native Icon URL Streaming (`https://localhost/__iris_icon__/<pkg>`)**:
   - Replaced ~3.5 MB of Base64 icon strings in `localStorage` and Capacitor bridge JSON payloads with a custom native `WebViewClient.shouldInterceptRequest` binary WebP/PNG streaming endpoint backed by an in-memory `LruCache` and disk cache (`app_icons_v2`).
   - Staggered micro-batch icon pre-warming and viewport-bounded eager rendering (`index < 35`) with zero per-icon GPU `drop-shadow` overdraw ensure butter-smooth 120Hz App Drawer pull-ups without exhausting WebView Vulkan texture memory.
@@ -120,9 +120,9 @@ IRIS v5.6.0 delivers a major 120Hz performance and feature upgrade across the en
 - **iPhone-Grade Dynamic Island Spring Physics, Camera-Safe Notch & S24 Ultra Protections**:
   - Unified iOS momentum curves (`cubic-bezier(0.32, 1.34, 0.42, 1)`), 30px punch-hole camera bridge, circular bidirectional notch swiping, bottom 64px gesture exclusion zone for Samsung One UI Recent Apps swipes, and Android 13+ Restricted Settings Accessibility guide.
 
-## ⚡ v5.5.0 Native Message Archive, 60fps Dashboard & Deep Battery Optimization
+## ⚡ Native Message Archive, 60fps Dashboard & Deep Battery Optimization
 
-IRIS v5.5.0 delivers native background message archiving (including deleted WhatsApp/social messages), a 60fps Widget Dashboard with third-party media session integration, deep battery & RAM optimizations, and unified glass/theme controls:
+IRIS delivers native background message archiving (including deleted WhatsApp/social messages), a 60fps Widget Dashboard with third-party media session integration, deep battery & RAM optimizations, and unified glass/theme controls:
 - **Native Background Notification Archive & Deleted-Message Preservation**:
   - `IrisNotificationListenerService` captures `MessagingStyle` (`EXTRA_MESSAGES`, `EXTRA_BIG_TEXT`, `EXTRA_TEXT_LINES`) messages in real time to native persistent storage (`SharedPreferences`), even when the screen is off or another app is open.
   - Intercepts `"This message was deleted"` / unsent events and `REASON_APP_CANCEL` revocations, preserving the original message text with a `DELETED BY SENDER` badge.
@@ -137,9 +137,9 @@ IRIS v5.5.0 delivers native background message archiving (including deleted What
 - **Complete Settings & Optical Glass Audit**:
   - Connected `Card Glass Opacity` and `Dark Glass Theme` across all Settings, Widgets, and IRIS Tools cards; wired all 6 page transition animations, multi-page Home Screen pager (`1–5` pages), Teardrop icon mask, Theme Presets, and Power Save feature toggles.
 
-## ⚡ v5.4.0 Dynamic Notification Notch, Quick Search & Transparent Drawer Edition
+## ⚡ Dynamic Notification Notch, Quick Search & Transparent Drawer Edition
 
-IRIS v5.4.0 introduces live notification expansion, app-color glows, permanent notification archiving, deep search quick chips, and a fully transparent app drawer:
+IRIS introduces live notification expansion, app-color glows, permanent notification archiving, deep search quick chips, and a fully transparent app drawer:
 - **Dynamic Notification Island & Signature Glow**:
   - The top notch dynamically expands into an interactive notification pill upon receiving notifications, displaying app badges, sender headers, and message previews.
   - Features real-time app-signature illumination across both the notch and the bottom dock (WhatsApp green, Messenger blue, Telegram cyan, Gmail red).
@@ -153,9 +153,9 @@ IRIS v5.4.0 introduces live notification expansion, app-color glows, permanent n
 - **Fully Transparent App Drawer**:
   - Removed dark gradient backdrops for complete wallpaper visibility; integrated smooth cross-fading of home screen icons during drawer gestures.
 
-## ⚡ v5.3.0 Cybernetic HUD & Dynamic Island Edition
+## ⚡ Cybernetic HUD & Dynamic Island Edition
 
-IRIS v5.3.0 introduces an expandable cybernetic Dynamic Island notch, real-time HUD utilities, and refined gesture orchestration:
+IRIS introduces an expandable cybernetic Dynamic Island notch, real-time HUD utilities, and refined gesture orchestration:
 - **Dynamic Island Top Notch Island**: Tap or swipe to expand the notch status bar into an interactive cybernetic HUD with seamless horizontal swiping between `SYS TELEMETRY` and `ZERO SCREEN` briefings.
 - **Quick HUD Action Bar**: Integrated one-tap quick toggles directly inside the expanded island:
   - **`TORCH`**: Instant hardware flashlight toggle with amber cyber glow.
@@ -165,9 +165,9 @@ IRIS v5.3.0 introduces an expandable cybernetic Dynamic Island notch, real-time 
 - **Home Dock Safety Threshold**: Upgraded press-and-hold duration on the bottom navigation dock to 1 full second (1000ms) with double haptic feedback, preventing accidental voice assistant triggers while keeping dock swiping and page switching fluid.
 - **Conflict-Free Gesture Routing**: Inbuilt gestures streamlined through user settings to eliminate conflicts between drawer pull-downs and Android system notification shades.
 
-## ⚡ v5.2.0 Hardened Security & Cybernetic Edition
+## ⚡ Hardened Security & Cybernetic Edition
 
-IRIS v5.2.0 delivers comprehensive cryptographic, privacy, and architectural enhancements:
+IRIS delivers comprehensive cryptographic, privacy, and architectural enhancements:
 - **On-Device Notification PII Redaction**: Automatic real-time regex sanitization in `IrisNotificationListenerService.java` redacting OTPs, 2FA codes, account tokens, credit cards, emails, phone numbers, crypto addresses, and UPI IDs before dispatch.
 - **Hardware-Backed AES-256 GCM Storage**: AndroidKeyStore integration with PBKDF2 (SHA-256, 310,000 iterations) fallback derivation and non-extractable keys.
 - **Biometric & Chrono Lockout Shield**: Personal PIN with a 5-attempt threshold and a native cooldown that grows from 30 seconds to 15 minutes.
