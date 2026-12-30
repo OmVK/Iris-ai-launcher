@@ -1,46 +1,14 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { appMatchesQuery } from '../utils/appNames'
-import { createPortal } from 'react-dom'
 import { useSearchViewModel } from '../utils/SearchViewModel'
 import { safeEvaluate } from '../utils/safeMath'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppStore } from '../stores/appStore'
 import { useAppsStore } from '../stores/appsStore'
-import useIconSrc from '../hooks/useIconSrc'
-import { getIconContainerStyle } from '../utils/IconShapeMask'
 import { animateSpring, SPRING_PRESETS } from '../utils/springPhysics'
 import PowerSaveManager from '../utils/PowerSaveManager'
 import ThemedSelect from './ThemedSelect'
-
-function ArcAppIcon({ icon, label, size = 36, iconTheme = 'DEFAULT' }) {
-  const iconSrc = useIconSrc(iconTheme)
-  const isImage = icon && typeof icon === 'string' && (icon.startsWith('data:') || icon.startsWith('http') || icon.startsWith('/'))
-  const activeTheme = (iconTheme || 'DEFAULT').toUpperCase()
-  const shapeStyle = getIconContainerStyle(activeTheme, size)
-
-  return (
-    <div
-      style={shapeStyle}
-      className={`glass-icon-container flex items-center justify-center relative transition-all duration-200 icon-theme-${activeTheme.toLowerCase()} overflow-hidden flex-shrink-0 border border-primary-fixed/20 shadow-sm`}
-    >
-      {isImage ? (
-        <img
-          src={iconSrc(icon)}
-          alt={label || ''}
-          className="w-[72%] h-[72%] object-contain rounded-md drop-shadow-sm"
-          loading="lazy"
-        />
-      ) : (
-        <span
-          className="material-symbols-outlined text-primary-fixed"
-          style={{ fontSize: `${Math.round(size * 0.52)}px` }}
-        >
-          {icon || 'apps'}
-        </span>
-      )}
-    </div>
-  )
-}
+import ArcAppIcon from './arc/ArcAppIcon'
+import ArcFavoriteFolder from './arc/ArcFavoriteFolder'
 
 function InteractiveCalculator({ initialExpr = '', onClose }) {
   const [expr, setExpr] = useState(initialExpr)
@@ -173,383 +141,6 @@ function InteractiveUnitConverter({ initialValue = '', onClose }) {
        <div className="mt-2 flex gap-2">
          <button onClick={copyAndClose} className="flex-1 p-3 rounded-xl bg-primary-fixed/20 text-primary-fixed font-mono-data text-sm hover:bg-primary-fixed/30 transition-colors border border-primary-fixed/30">COPY RESULT</button>
        </div>
-    </div>
-  )
-}
-
-function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIconTheme = 'DEFAULT', iconShape = 'system' }) {
-  const iconSrc = useIconSrc(globalIconTheme)
-  const [favoriteAppIds, setFavoriteAppIds] = useState(() => {
-    try {
-      const cached = localStorage.getItem('iris_arc_favorite_apps')
-      if (cached) {
-        const parsed = JSON.parse(cached)
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed
-      }
-      return (installedApps || []).slice(0, 6).map(a => a.packageId || a.id).filter(Boolean)
-    } catch {
-      return []
-    }
-  })
-
-  const [folderName, setFolderName] = useState(() => {
-    return localStorage.getItem('iris_arc_folder_name') || 'FAVORITE APPS'
-  })
-
-  const [isEditingName, setIsEditingName] = useState(false)
-  const [tempName, setTempName] = useState(folderName)
-  const [isFolderOpen, setIsFolderOpen] = useState(() => {
-    try {
-      return localStorage.getItem('iris_arc_folder_open') === 'true'
-    } catch {
-      return false
-    }
-  })
-  const [isManaging, setIsManaging] = useState(false)
-  const [isPickerOpen, setIsPickerOpen] = useState(false)
-  const [pickerSearch, setPickerSearch] = useState('')
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('iris_arc_folder_open', String(isFolderOpen))
-    } catch {}
-  }, [isFolderOpen])
-
-  useEffect(() => {
-    if (favoriteAppIds && favoriteAppIds.length > 0) {
-      localStorage.setItem('iris_arc_favorite_apps', JSON.stringify(favoriteAppIds))
-    }
-  }, [favoriteAppIds])
-
-  useEffect(() => {
-    localStorage.setItem('iris_arc_folder_name', folderName)
-  }, [folderName])
-
-  // Derive favorite apps with guaranteed fallback from installedApps
-  const favoriteApps = useMemo(() => {
-    const list = Array.isArray(installedApps) && installedApps.length > 0 ? installedApps : []
-    if (list.length === 0) return []
-
-    // If user has chosen favorite IDs, match them
-    if (favoriteAppIds && favoriteAppIds.length > 0) {
-      const matched = favoriteAppIds
-        .map(id => list.find(a => (a.packageId === id || a.id === id)))
-        .filter(Boolean)
-      if (matched.length > 0) return matched
-    }
-
-    // Default fallback: pick pinned home apps first, then other apps
-    const homeApps = list.filter(a => a.isHome)
-    const otherApps = list.filter(a => !a.isHome)
-    return [...homeApps, ...otherApps].slice(0, 8)
-  }, [favoriteAppIds, installedApps])
-
-  // Sync back defaults to state if state was empty but favoriteApps found apps
-  useEffect(() => {
-    if ((!favoriteAppIds || favoriteAppIds.length === 0) && favoriteApps.length > 0) {
-      setFavoriteAppIds(favoriteApps.map(a => a.packageId || a.id).filter(Boolean))
-    }
-  }, [favoriteApps, favoriteAppIds])
-
-  const handleToggleFavorite = (packageId) => {
-    setFavoriteAppIds(prev => {
-      if (prev.includes(packageId)) {
-        return prev.filter(id => id !== packageId)
-      } else {
-        return [...prev, packageId]
-      }
-    })
-  }
-
-  const handleRemoveFavorite = (e, packageId) => {
-    e.stopPropagation()
-    setFavoriteAppIds(prev => prev.filter(id => id !== packageId))
-  }
-
-  const filteredInstalledApps = useMemo(() => {
-    if (!pickerSearch.trim()) return installedApps
-    const q = pickerSearch.toLowerCase()
-    return installedApps.filter(a => appMatchesQuery(a, q))
-  }, [installedApps, pickerSearch])
-
-  const saveFolderName = () => {
-    if (tempName.trim()) {
-      setFolderName(tempName.trim())
-    }
-    setIsEditingName(false)
-  }
-
-  return (
-    <div className="rounded-2xl border border-primary-fixed/25 overflow-hidden shadow-xl bg-[#0a0e1a]/95">
-      {/* Folder Header - Tapping anywhere toggles expand / collapse */}
-      <div 
-        onClick={() => setIsFolderOpen(!isFolderOpen)}
-        className="flex items-center justify-between px-3.5 py-2.5 bg-white/[0.03] hover:bg-white/[0.06] cursor-pointer transition-colors select-none"
-      >
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          <span className="material-symbols-outlined text-primary-fixed text-base flex-shrink-0">folder_special</span>
-          
-          {isEditingName ? (
-            <div className="flex items-center gap-1.5 flex-1 max-w-[200px]" onClick={e => e.stopPropagation()}>
-              <input
-                type="text"
-                value={tempName}
-                onChange={e => setTempName(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') saveFolderName() }}
-                onBlur={saveFolderName}
-                autoFocus
-                className="bg-black/60 border border-primary-fixed/40 rounded px-2 py-0.5 text-xs text-primary-fixed font-mono-data focus:outline-none w-full"
-              />
-              <button onClick={saveFolderName} className="text-primary-fixed hover:text-white p-0.5">
-                <span className="material-symbols-outlined text-xs">check</span>
-              </button>
-            </div>
-          ) : (
-            <div 
-              onClick={(e) => { e.stopPropagation(); setTempName(folderName); setIsEditingName(true) }}
-              className="flex items-center gap-1.5 cursor-pointer group truncate"
-              title="Tap to rename folder"
-            >
-              <span className="text-xs font-bold font-mono-data text-white/90 uppercase truncate group-hover:text-primary-fixed transition-colors">
-                {folderName}
-              </span>
-              <span className="material-symbols-outlined text-[10px] text-white/30 group-hover:text-primary-fixed/70 opacity-0 group-hover:opacity-100 transition-opacity">
-                edit
-              </span>
-            </div>
-          )}
-
-          <span className="text-[10.5px] font-mono text-primary-fixed/60 bg-primary-fixed/10 px-1.5 py-0.5 rounded border border-primary-fixed/20 flex-shrink-0">
-            {favoriteApps.length}
-          </span>
-
-          {/* Mini preview when collapsed */}
-          {!isFolderOpen && favoriteApps.length > 0 && (
-            <div className="flex items-center -space-x-1.5 overflow-hidden pl-1 flex-shrink-0">
-              {favoriteApps.slice(0, 3).map(app => (
-                <div key={app.packageId || app.id} className="w-4 h-4 rounded-full border border-black/60 overflow-hidden bg-black/40 flex-shrink-0">
-                  {app.icon && typeof app.icon === 'string' && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/')) ? (
-                    <img src={iconSrc(app.icon)} alt="" className="w-full h-full object-contain" />
-                  ) : (
-                    <span className="material-symbols-outlined text-[10px] text-primary-fixed">apps</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {!isFolderOpen && (
-            <span className="text-[10px] font-mono text-white/35 hidden sm:inline tracking-wider truncate">
-              (PULL DOWN TO EXPAND)
-            </span>
-          )}
-        </div>
-
-        {/* Action Controls */}
-        <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-          <button
-            onClick={() => setIsPickerOpen(true)}
-            className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-mono text-primary-fixed bg-primary-fixed/10 hover:bg-primary-fixed/20 border border-primary-fixed/30 transition-all active:scale-95"
-            title="Add Apps to Folder"
-          >
-            <span className="material-symbols-outlined text-xs">add</span>
-            <span>ADD</span>
-          </button>
-
-          <button
-            onClick={() => setIsManaging(!isManaging)}
-            className={`p-1 rounded-lg text-xs transition-all ${
-              isManaging
-                ? 'bg-red-500/20 text-red-300 border border-red-500/40'
-                : 'text-white/50 hover:text-white hover:bg-white/5'
-            }`}
-            title={isManaging ? 'Done Organizing' : 'Manage / Remove Apps'}
-          >
-            <span className="material-symbols-outlined text-sm">{isManaging ? 'done' : 'tune'}</span>
-          </button>
-
-          <button
-            onClick={() => setIsFolderOpen(!isFolderOpen)}
-            className="p-1.5 text-primary-fixed/80 hover:text-primary-fixed rounded-lg hover:bg-white/10 transition-all flex items-center justify-center active:scale-95"
-            title={isFolderOpen ? 'Collapse Folder' : 'Pull Down Favorite Apps'}
-          >
-            <span 
-              className="material-symbols-outlined text-lg transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]" 
-              style={{ transform: isFolderOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
-            >
-              expand_more
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {/* Folder Apps Grid - Hardware-Accelerated Grid Row Transition */}
-      <div 
-        className="grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
-        style={{ 
-          gridTemplateRows: isFolderOpen ? '1fr' : '0fr',
-          opacity: isFolderOpen ? 1 : 0,
-          pointerEvents: isFolderOpen ? 'auto' : 'none'
-        }}
-      >
-        <div className="overflow-hidden min-h-0">
-        <div className="p-3.5 border-t border-white/10 bg-black/40">
-            {favoriteApps.length === 0 ? (
-              <div 
-                onClick={() => setIsPickerOpen(true)}
-                className="border-2 border-dashed border-white/10 hover:border-primary-fixed/40 rounded-xl p-4 flex flex-col items-center justify-center gap-1 cursor-pointer group transition-all"
-              >
-                <span className="material-symbols-outlined text-primary-fixed/50 text-2xl group-hover:scale-110 transition-transform">add_circle</span>
-                <span className="text-[11px] font-mono text-white/50 group-hover:text-primary-fixed tracking-wider uppercase">Tap to add your favorite apps</span>
-              </div>
-            ) : (
-              <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-2.5">
-                {favoriteApps.map(app => {
-                  const appId = app.packageId || app.id
-                  return (
-                    <div
-                      key={appId}
-                      onClick={() => {
-                        if (isManaging) {
-                          handleToggleFavorite(appId)
-                        } else {
-                          onLaunchApp(app)
-                          onClose()
-                        }
-                      }}
-                      className="relative flex flex-col items-center gap-1.5 p-2 rounded-xl bg-white/[0.02] hover:bg-white/[0.08] active:bg-primary-fixed/20 border border-white/5 hover:border-primary-fixed/30 cursor-pointer transition-all active:scale-95 group select-none"
-                    >
-                      {/* Delete Badge in Manage Mode */}
-                      {isManaging && (
-                        <button
-                          onClick={(e) => handleRemoveFavorite(e, appId)}
-                          className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center shadow-lg border border-white/20 z-10 animate-in zoom-in-50 duration-150"
-                          title="Remove from favorites"
-                        >
-                          <span className="material-symbols-outlined text-[11px] font-bold">close</span>
-                        </button>
-                      )}
-
-                      {/* App Icon */}
-                      <div className="w-10 h-10 flex items-center justify-center">
-                        <ArcAppIcon
-                          icon={app.icon}
-                          label={app.label || app.name}
-                          size={38}
-                          iconTheme={globalIconTheme}
-                          iconShape={iconShape}
-                        />
-                      </div>
-
-                      {/* App Label */}
-                      <span className="text-[10.5px] font-mono-data text-white/80 group-hover:text-primary-fixed truncate max-w-full text-center tracking-tight">
-                        {app.label || app.name || 'App'}
-                      </span>
-                    </div>
-                  )
-                })}
-
-                {/* Add Button Tile */}
-                <button
-                  onClick={() => setIsPickerOpen(true)}
-                  className="flex flex-col items-center justify-center gap-1.5 p-2 rounded-xl border border-dashed border-white/10 hover:border-primary-fixed/40 bg-white/[0.01] hover:bg-white/[0.05] text-white/40 hover:text-primary-fixed transition-all cursor-pointer min-h-[64px]"
-                  title="Add more apps"
-                >
-                  <span className="material-symbols-outlined text-base">add</span>
-                  <span className="text-[10px] font-mono uppercase tracking-wider">ADD</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-        </div>
-
-      {isPickerOpen && typeof document !== 'undefined' && createPortal(
-        <div
-          data-arc-modal="true"
-          onTouchStart={e => e.stopPropagation()}
-          onTouchMove={e => e.stopPropagation()}
-          onTouchEnd={e => e.stopPropagation()}
-          className="fixed inset-0 z-[10050] flex items-center justify-center px-4 py-10"
-        >
-          <div className="absolute inset-0 bg-black/80 backdrop-blur-md animate-in fade-in duration-150" onClick={() => setIsPickerOpen(false)} />
-          <div className="relative glass-surface border border-primary-fixed/40 rounded-2xl p-4 w-full max-w-md max-h-[82dvh] flex flex-col gap-3 z-10 bg-[#070b14]/95 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center justify-between border-b border-white/10 pb-2.5 shrink-0">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary-fixed text-base">apps</span>
-                <span className="text-xs font-mono-data font-bold text-white uppercase tracking-wider">SELECT FAVORITE APPS</span>
-              </div>
-              <button onClick={() => setIsPickerOpen(false)} className="text-white/40 hover:text-white p-1">
-                <span className="material-symbols-outlined text-sm">close</span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 bg-black/50 border border-white/10 rounded-xl px-3 py-1.5 shrink-0">
-              <span className="material-symbols-outlined text-white/40 text-sm">search</span>
-              <input
-                type="text"
-                value={pickerSearch}
-                onChange={e => setPickerSearch(e.target.value)}
-                placeholder="Search installed apps..."
-                className="bg-transparent border-none text-xs text-white placeholder:text-white/30 focus:outline-none w-full font-mono-data"
-              />
-              {pickerSearch && (
-                <button onClick={() => setPickerSearch('')} className="text-white/40 hover:text-white">
-                  <span className="material-symbols-outlined text-xs">close</span>
-                </button>
-              )}
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-y-auto py-1 space-y-1 pr-1 scroll-container">
-              {filteredInstalledApps.map(app => {
-                const appId = app.packageId || app.id
-                const isSelected = favoriteAppIds.includes(appId)
-                return (
-                  <div
-                    key={appId}
-                    onClick={() => handleToggleFavorite(appId)}
-                    className={`flex items-center justify-between p-2.5 rounded-xl border transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-primary-fixed/15 border-primary-fixed/40 text-primary-fixed'
-                        : 'bg-white/[0.02] border-white/5 text-white/70 hover:bg-white/[0.06] hover:text-white'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <ArcAppIcon
-                        icon={app.icon}
-                        label={app.label || app.name}
-                        size={28}
-                        iconTheme={globalIconTheme}
-                        iconShape={iconShape}
-                      />
-                      <div className="truncate">
-                        <p className="text-xs font-mono-data font-semibold truncate">{app.label || app.name || appId}</p>
-                        <p className="text-[10px] font-mono text-white/30 truncate">{appId}</p>
-                      </div>
-                    </div>
-
-                    <div className={`w-5 h-5 rounded-md flex items-center justify-center border transition-all flex-shrink-0 ${
-                      isSelected ? 'bg-primary-fixed border-primary-fixed text-black' : 'border-white/20 bg-black/40'
-                    }`}>
-                      {isSelected && <span className="material-symbols-outlined text-xs font-bold">check</span>}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-
-            <div className="pt-2 border-t border-white/10 flex justify-end shrink-0">
-              <button
-                onClick={() => setIsPickerOpen(false)}
-                className="px-4 py-2 rounded-xl bg-primary-fixed text-black font-mono-data text-xs font-bold hover:bg-primary-fixed/90 transition-all active:scale-95"
-              >
-                DONE ({favoriteAppIds.length} SELECTED)
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
     </div>
   )
 }
@@ -754,9 +345,9 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
       onTouchStart={e => e.stopPropagation()}
       onTouchMove={e => e.stopPropagation()}
       onTouchEnd={e => e.stopPropagation()}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-start pt-14 sm:pt-20 px-4 pb-4 bg-black/75 select-none transition-opacity duration-150 ${animIn ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-start pt-14 sm:pt-20 px-4 pb-4 select-none ${animIn ? '' : 'pointer-events-none'}`}
     >
-      <div className="absolute inset-0" onClick={safeClose} />
+      <div className={`arc-scrim backdrop-blur-md absolute inset-0 transition-opacity duration-150 ${animIn ? 'opacity-100' : 'opacity-0'}`} onClick={safeClose} />
 
       <div 
         ref={cardRef}
@@ -771,7 +362,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
       >
         {/* Search Header Bar */}
         <div className="flex flex-col gap-2">
-          <div className="bg-[#0F131C]/90 rounded-[28px] p-2 flex items-center shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_12px_36px_rgba(0,0,0,0.45)] border border-white/[0.14] focus-within:border-primary-fixed/35 transition-colors">
+          <div className="bg-[#0F131C]/60 rounded-[28px] p-2 flex items-center shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] border border-white/[0.14] focus-within:border-primary-fixed/35 transition-colors">
             <span className="material-symbols-outlined text-primary-fixed px-3">search</span>
             <input
               ref={inputRef}
@@ -947,7 +538,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             {calculatorResult && (
               <button
                 onClick={() => { navigator.clipboard?.writeText(String(calculatorResult.result)); onClose() }}
-                className="bg-[#0a0e1a]/95 border border-green-400/30 rounded-2xl p-4 shadow-[0_0_20px_rgba(0,255,0,0.1)] text-left hover:bg-green-400/10 transition-colors"
+                className="glass-surface arc-glass border border-green-400/30 rounded-2xl p-4 shadow-[0_0_20px_rgba(0,255,0,0.1)] text-left hover:bg-green-400/10 transition-colors"
               >
                 <div className="flex items-center gap-2 mb-2">
                   <span className="material-symbols-outlined text-green-400 text-sm">calculate</span>
@@ -961,7 +552,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
             {unitResult && (
               <button
                 onClick={() => { navigator.clipboard?.writeText(`${unitResult.result} ${unitResult.toUnit}`); onClose() }}
-                className="bg-[#0a0e1a]/95 border border-purple-400/30 rounded-2xl p-4 shadow-[0_0_20px_rgba(128,0,255,0.1)] text-left hover:bg-purple-400/10 transition-colors"
+                className="glass-surface arc-glass border border-purple-400/30 rounded-2xl p-4 shadow-[0_0_20px_rgba(128,0,255,0.1)] text-left hover:bg-purple-400/10 transition-colors"
               >
                 <div className="flex items-center gap-2 mb-2">
                   <span className="material-symbols-outlined text-purple-400 text-sm">straighten</span>
@@ -975,7 +566,7 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
         )}
 
         {results.length > 0 && (
-          <div className="bg-[#0a0e1a]/95 border border-primary-fixed/20 rounded-2xl overflow-hidden flex flex-col shadow-lg max-h-[50vh] overflow-y-auto">
+          <div className="glass-surface arc-glass rounded-2xl overflow-hidden flex flex-col max-h-[50vh] overflow-y-auto">
             {results.map((res, i) => (
               res.type === 'contact' ? (
                 <div key={res.id || i} className="flex items-center justify-between p-4 transition-colors border-b border-white/5 last:border-b-0 hover:bg-white/5 group">

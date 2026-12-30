@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { isDrawerMoving } from '../utils/drawerSheet'
+import { useAppStore } from '../stores/appStore'
 import PowerSaveManager from '../utils/PowerSaveManager'
 
 export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home', isAppActive = true }) {
@@ -102,7 +103,7 @@ export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home
       }
 
       animId = requestAnimationFrame(draw)
-      if (isDrawerMoving()) return
+      if (isDrawerMoving() || useAppStore.getState().showArcSearch) return
 
       const now = performance.now()
       const elapsed = now - lastTime
