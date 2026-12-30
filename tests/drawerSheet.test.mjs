@@ -13,8 +13,11 @@ const runFrames = (count) => {
     current.forEach(({ cb }) => cb(clock))
   }
 }
-const element = () => ({ style: {}, dataset: {} })
-const { settleDrawerSheet, positionDrawerSheet, stopDrawerMotion } = await import('../src/utils/drawerSheet.js')
+const element = () => {
+  const shield = { style: {} }
+  return { style: {}, dataset: {}, shield, querySelector: () => shield }
+}
+const { settleDrawerSheet, positionDrawerSheet, stopDrawerMotion, isDrawerSettling, isDrawerMoving } = await import('../src/utils/drawerSheet.js')
 
 test('a released drawer always comes to rest fully open or fully closed', () => {
   for (const open of [true, false]) {
@@ -24,7 +27,7 @@ test('a released drawer always comes to rest fully open or fully closed', () => 
     settleDrawerSheet(sheet, main, { open, from: 605, velocity: open ? -900 : 300, vh: 850 })
     runFrames(300)
     assert.equal(sheet.style.transform, open ? 'translate3d(0, 0, 0)' : 'translate3d(0, 100%, 0)')
-    assert.equal(sheet.style.pointerEvents, open ? 'auto' : 'none')
+    assert.equal(sheet.shield.style.pointerEvents, open ? 'none' : 'auto')
     assert.equal(main.style.opacity, open ? '0' : '1')
     assert.equal(main.style.transform, '')
   }
@@ -40,4 +43,19 @@ test('a new drawer movement replaces the one in progress', () => {
   assert.equal(sheet.dataset.drawerOpen, 'true')
   assert.equal(sheet.style.transform, 'translate3d(0, 0, 0)')
   stopDrawerMotion()
+})
+
+test('the drawer reports when it is settling so other code leaves it alone', () => {
+  const sheet = element()
+  const main = element()
+  assert.equal(isDrawerSettling(), false)
+  settleDrawerSheet(sheet, main, { open: true, from: 400, vh: 850 })
+  runFrames(2)
+  assert.equal(isDrawerSettling(), true)
+  assert.equal(isDrawerMoving(), true)
+  runFrames(300)
+  assert.equal(isDrawerSettling(), false)
+  settleDrawerSheet(sheet, main, { open: false, from: 0, vh: 850 })
+  stopDrawerMotion()
+  assert.equal(isDrawerSettling(), false)
 })

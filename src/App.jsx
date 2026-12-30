@@ -8,7 +8,7 @@ import TaskAlarmOverlay from './components/TaskAlarmOverlay'
 import LiveVoiceFAB from './components/LiveVoiceFAB'
 import GracefulDegradation from './components/GracefulDegradation'
 import { ErrorBoundary } from './ErrorBoundary'
-import { stopDrawerMotion } from './utils/drawerSheet'
+import { isDrawerSettling, setDrawerTouchable, stopDrawerMotion } from './utils/drawerSheet'
 import PowerSaveManager from './utils/PowerSaveManager'
 import WallpaperManager from './utils/WallpaperManager'
 import Home from './pages/Home'
@@ -240,7 +240,7 @@ export default function App() {
 
   useThemeVars({ themeColor, glassOpacity, darkGlassTheme })
   useAppEffects({ isAppActive, setIsAppActive, setShowChronoLock, setShowVaultExplorer, setIsVaultUnlocked, setShowLiveConfigModal, setActivePage, loadNativeApps, lockedApps, fullscreenActive, isVaultUnlocked, powerSaveMode })
-  const { handleLaunchApp, handleTriggerVault, handleTriggerChronoLock } = usePageRouter({ setActivePage, setChronoTarget, setShowChronoLock, isVaultUnlocked, setShowVaultExplorer })
+  const { handleLaunchApp, handleTriggerVault, handleTriggerChronoLock } = usePageRouter({ setActivePage, setChronoTarget, setShowChronoLock, setShowVaultExplorer })
 
   const { handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel } = useAppGestures({ activePage, setActivePage, setShowArcSearch, launchApp: handleLaunchApp, drawerSheetRef, mainRef })
 
@@ -289,10 +289,12 @@ export default function App() {
         sheetEl.style.transition = `transform ${speed}ms ${ease}`
         sheetEl.style.transform = 'translate3d(0, 0, 0)'
       }
-      sheetEl.style.pointerEvents = 'auto'
+      setDrawerTouchable(sheetEl, true)
       if (mainEl) {
-        mainEl.style.transition = 'opacity 140ms ease-out'
-        mainEl.style.opacity = '0'
+        if (!isDrawerSettling()) {
+          mainEl.style.transition = 'opacity 140ms ease-out'
+          mainEl.style.opacity = '0'
+        }
         mainEl.style.pointerEvents = 'none'
       }
     } else {
@@ -304,10 +306,12 @@ export default function App() {
         sheetEl.style.transition = `transform ${Math.max(150, Math.round(speed * 0.85))}ms ${ease}`
         sheetEl.style.transform = 'translate3d(0, 100%, 0)'
       }
-      sheetEl.style.pointerEvents = 'none'
+      setDrawerTouchable(sheetEl, false)
       if (mainEl) {
-        mainEl.style.transition = 'opacity 140ms ease-out'
-        mainEl.style.opacity = '1'
+        if (!isDrawerSettling()) {
+          mainEl.style.transition = 'opacity 140ms ease-out'
+          mainEl.style.opacity = '1'
+        }
         mainEl.style.pointerEvents = 'auto'
       }
     }
@@ -472,7 +476,7 @@ export default function App() {
       )}
       <TaskAlarmOverlay setActivePage={setActivePage} />
       <TopAppBar title={activePage === 'home' ? 'IRIS-SYSTEM-OS' : `IRIS // ${activePage.toUpperCase()}`} activePage={activePage} use24HourClock={use24HourClock} isAppActive={isAppActive} powerSaveMode={powerSaveMode} onNavigate={setActivePage} />
-      <main ref={mainRef} className="flex-1 flex flex-col overflow-hidden min-h-0 relative z-10" style={{ backfaceVisibility: 'hidden', transform: 'translate3d(0, 0, 0)' }}>
+      <main ref={mainRef} className="flex-1 flex flex-col overflow-hidden min-h-0 relative z-10" style={{ willChange: 'transform', backfaceVisibility: 'hidden', transform: 'translate3d(0, 0, 0)' }}>
         <div
           className="flex-1 flex flex-col min-h-0 w-full h-full overflow-hidden"
           style={{ display: isHomeOrDrawer ? 'flex' : 'none' }}
@@ -552,7 +556,7 @@ export default function App() {
       </main>
       <div
         ref={drawerSheetRef}
-        className="fixed inset-0 z-30 translate-y-full pointer-events-none bg-transparent"
+        className="fixed inset-0 z-30 translate-y-full bg-transparent"
         style={{ willChange: 'transform', backfaceVisibility: 'hidden', contain: 'layout paint style', transform: 'translate3d(0, 100%, 0)' }}
       >
         <Drawer
@@ -568,9 +572,9 @@ export default function App() {
           globalIconTheme={globalIconTheme}
           drawerSheetRef={drawerSheetRef}
           mainRef={mainRef}
-          isDrawerOpen={activePage === 'drawer'}
           isAppActive={isAppActive}
         />
+        <div data-drawer-shield className="absolute inset-0 z-[60]" />
       </div>
       <ErrorBoundary scope="VoiceOverlay" compact onReset={() => setShowVoiceOverlay(false)}>
         <Suspense fallback={null}>

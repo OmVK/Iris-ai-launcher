@@ -220,6 +220,25 @@ class PowerSaveManager {
     this._burstRunning = false
     this._restoreTimer = null
 
+    let touching = false
+    let lastTouchAt = 0
+    let applyTimer = null
+    const setThrottled = (on) => {
+      clearTimeout(applyTimer)
+      const apply = () => {
+        if (touching || Date.now() - lastTouchAt < 800) {
+          applyTimer = setTimeout(apply, 400)
+          return
+        }
+        document.body?.classList?.toggle('power-save-mode', on)
+      }
+      apply()
+    }
+    const trackTouch = (e) => {
+      touching = e.touches.length > 0
+      lastTouchAt = Date.now()
+    }
+
     const sampleBurst = () => {
       if (document.hidden || this._burstRunning) return
       this._burstRunning = true
@@ -231,21 +250,21 @@ class PowerSaveManager {
         if (dt > 24 && dt < 250) {
           this._slowFrameStreak++
           if (this._slowFrameStreak >= 3) {
-            this._throttledUntil = Date.now() + 6000
-            document.body?.classList?.add('power-save-mode')
+            this._throttledUntil = Date.now() + 30000
+            setThrottled(true)
             if (this._restoreTimer) clearTimeout(this._restoreTimer)
             this._restoreTimer = setTimeout(() => {
               if (!this.isEnabled()) {
                 this._throttledUntil = 0
-                document.body?.classList?.remove('power-save-mode')
+                setThrottled(false)
               }
-            }, 6200)
+            }, 30200)
           }
         } else {
           this._slowFrameStreak = Math.max(0, this._slowFrameStreak - 1)
           if (this._throttledUntil > 0 && Date.now() > this._throttledUntil && !this.isEnabled()) {
             this._throttledUntil = 0
-            document.body?.classList?.remove('power-save-mode')
+            setThrottled(false)
           }
         }
         if (--framesLeft > 0) requestAnimationFrame(step)
@@ -254,6 +273,9 @@ class PowerSaveManager {
       requestAnimationFrame(step)
     }
 
+    for (const type of ['touchstart', 'touchend', 'touchcancel']) {
+      window.addEventListener(type, trackTouch, { passive: true, capture: true })
+    }
     window.addEventListener('touchstart', sampleBurst, { passive: true })
   }
 

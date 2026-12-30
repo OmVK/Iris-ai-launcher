@@ -1,6 +1,20 @@
 import { animateSpring, SPRING_PRESETS } from './springPhysics.js'
 
 let cancelMotion = null
+let lastMoveAt = -Infinity
+
+export function isDrawerSettling() {
+  return cancelMotion !== null
+}
+
+export function isDrawerMoving() {
+  return performance.now() - lastMoveAt < 100
+}
+
+export function setDrawerTouchable(sheetEl, open) {
+  const shield = sheetEl.querySelector('[data-drawer-shield]')
+  if (shield) shield.style.pointerEvents = open ? 'none' : 'auto'
+}
 
 export function stopDrawerMotion() {
   if (cancelMotion) cancelMotion()
@@ -10,6 +24,7 @@ export function stopDrawerMotion() {
 export function positionDrawerSheet(sheetEl, mainEl, y, vh) {
   const top = Math.max(0, Math.min(vh, y))
   const p = 1 - top / vh
+  lastMoveAt = performance.now()
   sheetEl.style.transition = 'none'
   sheetEl.style.transformOrigin = 'bottom center'
   sheetEl.style.transform = `translate3d(0, ${top.toFixed(2)}px, 0) scale3d(${(0.9 + p * 0.1).toFixed(4)}, ${(0.92 + p * 0.08).toFixed(4)}, 1)`
@@ -34,7 +49,7 @@ export function settleDrawerSheet(sheetEl, mainEl, { open, from, velocity = 0, v
   stopDrawerMotion()
   const target = String(open)
   sheetEl.dataset.drawerOpen = target
-  sheetEl.style.pointerEvents = open ? 'auto' : 'none'
+  setDrawerTouchable(sheetEl, open)
   if (mainEl) mainEl.style.pointerEvents = open ? 'none' : 'auto'
 
   let finished = false

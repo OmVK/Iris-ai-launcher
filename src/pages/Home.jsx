@@ -1,4 +1,5 @@
 import React, { useEffect, useCallback, useMemo, useRef } from 'react'
+import { isDrawerMoving } from '../utils/drawerSheet'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 import { launchApp } from '../components/LauncherPlugin'
 import { IRIS_ICON_PACK } from '../utils/IrisIconPack'
@@ -41,6 +42,7 @@ export default function Home({
   // Power Save Mode (reactive)
   powerSaveMode: _powerSaveMode
 }) {
+  const homeScrollRef = useRef(null)
   const { gridColumns, gridRows, homeIconSize, homeTextSize, layoutStyle, homePages, activeHomePage, setActiveHomePage, homeScreenFolders, setHomeScreenFolders, iconShape } = useThemeStore()
 
   const {
@@ -54,9 +56,11 @@ export default function Home({
 
 
   useEffect(() => {
+    const tiltEl = homeScrollRef.current
+    if (!tiltEl) return
     if (!isAppActive || PowerSaveManager.shouldDisable('gridAnimations')) {
-      document.documentElement.style.setProperty('--home-tilt-x', '0deg')
-      document.documentElement.style.setProperty('--home-tilt-y', '0deg')
+      tiltEl.style.setProperty('--home-tilt-x', '0deg')
+      tiltEl.style.setProperty('--home-tilt-y', '0deg')
       return
     }
 
@@ -66,7 +70,7 @@ export default function Home({
     let lastY = 0
 
     const handleOrientation = (event) => {
-      if (document.hidden) return
+      if (document.hidden || isDrawerMoving()) return
       const now = performance.now()
       if (now - lastTime < 50) return
 
@@ -84,8 +88,8 @@ export default function Home({
 
       if (rafId) cancelAnimationFrame(rafId)
       rafId = requestAnimationFrame(() => {
-        document.documentElement.style.setProperty('--home-tilt-x', `${(x / 1.5).toFixed(1)}deg`)
-        document.documentElement.style.setProperty('--home-tilt-y', `${(-y / 1.5).toFixed(1)}deg`)
+        tiltEl.style.setProperty('--home-tilt-x', `${(x / 1.5).toFixed(1)}deg`)
+        tiltEl.style.setProperty('--home-tilt-y', `${(-y / 1.5).toFixed(1)}deg`)
       })
     }
 
@@ -106,8 +110,8 @@ export default function Home({
       if (rafId) cancelAnimationFrame(rafId)
       window.removeEventListener('deviceorientation', handleOrientation)
       document.removeEventListener('visibilitychange', onVisChange)
-      document.documentElement.style.setProperty('--home-tilt-x', '0deg')
-      document.documentElement.style.setProperty('--home-tilt-y', '0deg')
+      tiltEl.style.setProperty('--home-tilt-x', '0deg')
+      tiltEl.style.setProperty('--home-tilt-y', '0deg')
     }
   }, [isAppActive, _powerSaveMode])
 
@@ -148,7 +152,6 @@ export default function Home({
 
   const pageCount = Array.isArray(homePages) ? Math.max(1, homePages.length) : Math.max(1, Number(homePages) || 1)
   const glassOpacity = useThemeStore(s => s.glassOpacity)
-  const homeScrollRef = useRef(null)
   useRubberBandOverscroll(homeScrollRef, true)
 
   const homeApps = useMemo(() => {

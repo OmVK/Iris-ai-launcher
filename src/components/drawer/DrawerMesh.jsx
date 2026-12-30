@@ -1,9 +1,11 @@
 import React from 'react'
+import { useAppStore } from '../../stores/appStore'
 import LetterFilterBar from './LetterFilterBar'
 import useDrawerMeshEngine from '../../hooks/useDrawerMeshEngine'
 
 function DrawerMesh({ filteredApps, showAppLabels, drawerIconSize = 100, drawerTextSize: _drawerTextSize = 100, globalIconTheme = 'DEFAULT', activeLetter, setActiveLetter, onAppClick, onContextMenu, isActive = true }) {
-  const { canvasRef, handlers } = useDrawerMeshEngine({ filteredApps, showAppLabels, drawerIconSize, globalIconTheme, onAppClick, onContextMenu, isActive })
+  const isDrawerOpen = useAppStore(s => s.activePage === 'drawer')
+  const { canvasRef, handlers } = useDrawerMeshEngine({ filteredApps, showAppLabels, drawerIconSize, globalIconTheme, onAppClick, onContextMenu, isActive: isActive && isDrawerOpen })
 
   return (
     <div

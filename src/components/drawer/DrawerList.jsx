@@ -11,7 +11,7 @@ function DrawerList({ filteredApps, drawerIconSize, drawerTextSize, globalIconTh
             key={app.packageId}
             onContextMenu={(e) => onContextMenu(e, app)}
             onClick={(e) => onAppClick(e, app)}
-            style={index >= 25 ? { contentVisibility: 'auto', containIntrinsicSize: '0 64px' } : undefined}
+            style={index >= 25 ? { contentVisibility: 'auto', containIntrinsicSize: 'auto 66px' } : undefined}
             className="drawer-app-item app-icon-item flex items-center justify-between p-3 rounded-lg border transition-colors cursor-pointer border-transparent hover:border-primary-fixed-dim/20 hover:bg-primary-fixed-dim/5"
           >
             <div className="flex items-center gap-3">

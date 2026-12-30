@@ -306,6 +306,9 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
         WebkitBackdropFilter: 'blur(14px) saturate(165%)',
       }
     }
+    if (activePage === 'drawer' && dockBackground !== 'none' && dockBackground !== 'solid') {
+      return { background: 'rgba(8, 12, 22, 0.93)' }
+    }
     switch(dockBackground) {
       case 'none': return { background: 'transparent' }
       case 'solid': return { background: 'rgba(12, 16, 28, 1)' }

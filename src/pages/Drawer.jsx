@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { motion } from 'motion/react'
+import { useShallow } from 'zustand/react/shallow'
 import FolderModal from '../components/FolderModal'
 import { useAppContextMenu } from '../hooks/useAppContextMenu'
 import AppContextMenu from '../components/AppContextMenu'
@@ -48,7 +49,7 @@ function detectCategory(app) {
   return fallback
 }
 
-export default function Drawer({
+function Drawer({
   onNavigate,
   onTriggerChronoLock,
   onTriggerVault,
@@ -59,10 +60,9 @@ export default function Drawer({
   onToggleAppLock,
   drawerSheetRef,
   mainRef,
-  isDrawerOpen = false,
   isAppActive = true,
 }) {
-  const { gridColumns, gridRows, showAppLabels, showDrawerSearch, globalIconTheme, drawerIconSize, drawerTextSize, drawerLayout, setDrawerLayout, iconShape } = useThemeStore()
+  const { gridColumns, gridRows, showAppLabels, showDrawerSearch, globalIconTheme, drawerIconSize, drawerTextSize, drawerLayout, setDrawerLayout, iconShape } = useThemeStore(useShallow(s => ({ gridColumns: s.gridColumns, gridRows: s.gridRows, showAppLabels: s.showAppLabels, showDrawerSearch: s.showDrawerSearch, globalIconTheme: s.globalIconTheme, drawerIconSize: s.drawerIconSize, drawerTextSize: s.drawerTextSize, drawerLayout: s.drawerLayout, setDrawerLayout: s.setDrawerLayout, iconShape: s.iconShape })))
   const { hiddenApps, appFrequency, recordAppLaunch } = useAppsStore()
   
   const [searchQuery, setSearchQuery] = useState('')
@@ -145,25 +145,12 @@ export default function Drawer({
   const drawerRootRef = useRef(null)
   const scrollRef = useRef(null)
   useRubberBandOverscroll(scrollRef, drawerLayout !== 'MESH')
-  const scrollTimerRef = useRef(null)
   const drawerLayoutRef = useRef(drawerLayout)
   drawerLayoutRef.current = drawerLayout
   const onNavigateRef = useRef(onNavigate)
   onNavigateRef.current = onNavigate
 
   useEffect(() => { localStorage.setItem('iris_custom_folders', JSON.stringify(customFolders)) }, [customFolders])
-
-  useEffect(() => {
-    const el = scrollRef.current
-    if (!el) return
-    const onScroll = () => {
-      el.classList.add('scrolling')
-      clearTimeout(scrollTimerRef.current)
-      scrollTimerRef.current = setTimeout(() => el.classList.remove('scrolling'), 150)
-    }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => { el.removeEventListener('scroll', onScroll); clearTimeout(scrollTimerRef.current) }
-  }, [])
 
   const categoriesItems = useMemo(() => customFolders.filter(f => f && f.apps && f.apps.length > 0), [customFolders])
 
@@ -343,7 +330,7 @@ export default function Drawer({
       <div className="shrink-0 pt-3 pb-3 px-margin z-40">
         <div className="max-w-xl mx-auto space-y-3">
           {showDrawerSearch && (
-            <div className="glass-surface rounded-full px-4 py-2.5 flex items-center gap-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_8px_24px_rgba(0,0,0,0.28)] focus-within:border-primary-fixed-dim/40 transition-colors">
+            <div className="glass-surface drawer-search rounded-full px-4 py-2.5 flex items-center gap-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_8px_24px_rgba(0,0,0,0.28)] focus-within:border-primary-fixed-dim/40 transition-colors">
               <span className="material-symbols-outlined text-primary-fixed-dim">search</span>
               <input
                 value={searchQuery}
@@ -515,7 +502,7 @@ export default function Drawer({
           globalIconTheme={globalIconTheme}
           activeLetter={activeLetter} setActiveLetter={setActiveLetter}
           onAppClick={handleAppClick} onContextMenu={handleContextMenu}
-          isActive={isDrawerOpen && isAppActive}
+          isActive={isAppActive}
         />
       )}
       </div>
@@ -546,3 +533,5 @@ export default function Drawer({
     </div>
   )
 }
+
+export default React.memo(Drawer)

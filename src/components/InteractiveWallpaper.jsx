@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { isDrawerMoving } from '../utils/drawerSheet'
 import PowerSaveManager from '../utils/PowerSaveManager'
 
 export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home', isAppActive = true }) {
@@ -101,6 +102,7 @@ export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home
       }
 
       animId = requestAnimationFrame(draw)
+      if (isDrawerMoving()) return
 
       const now = performance.now()
       const elapsed = now - lastTime

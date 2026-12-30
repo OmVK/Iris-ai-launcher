@@ -6,7 +6,9 @@ export default function useRubberBandOverscroll(containerRef, enabled = true) {
     const el = containerRef?.current
     if (!el || !enabled) return undefined
 
-    let startY = 0
+    let edgeY = null
+    let lastY = 0
+    let maxScroll = 0
     let isPulling = false
     let currentOffset = 0
     let cancelSpring = null
@@ -31,16 +33,21 @@ export default function useRubberBandOverscroll(containerRef, enabled = true) {
         cancelSpring()
         cancelSpring = null
       }
-      startY = e.touches[0].clientY
+      edgeY = null
+      lastY = e.touches[0].clientY
       isPulling = false
+      maxScroll = el.scrollHeight - el.clientHeight
     }
 
     const onTouchMove = (e) => {
       if (e.touches.length !== 1) return
       const y = e.touches[0].clientY
-      const dy = y - startY
       const atTop = el.scrollTop <= 0
-      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2
+      const atBottom = el.scrollTop >= maxScroll - 2
+      if (!atTop && !atBottom) edgeY = null
+      else if (edgeY === null) edgeY = lastY
+      lastY = y
+      const dy = edgeY === null ? 0 : y - edgeY
 
       if ((atTop && dy > 0) || (atBottom && dy < 0)) {
         isPulling = true
