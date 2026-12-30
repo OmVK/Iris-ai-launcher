@@ -50,6 +50,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
     userBio: '',
     userName: '',
     clipboardTrigger: true,
+    autoReplies: false,
     copilotStyle: 'KEYBOARD_BAR',
     serviceRunning: true,
   })
@@ -93,6 +94,21 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
           value={settings.enabled}
           onChange={(v) => applySetting({ enabled: v })}
         />
+
+        <div className="space-y-1.5">
+          <SettingToggle
+            label="Automatic Reply Suggestions"
+            sublabel={settings.autoReplies ? 'Copilot sends messages by itself' : 'Copilot sends text only when you use it'}
+            icon="quickreply"
+            value={settings.autoReplies}
+            onChange={(v) => applySetting({ autoReplies: v })}
+          />
+          <p className="text-[10px] text-on-surface-variant/60 leading-relaxed">
+            {settings.autoReplies
+              ? 'Incoming messages with the sender’s name, and with the Keyboard Bar the open chat, go to Gemini or Groq without a tap. Your writing style, saved memories and notes about the contact can be sent with them.'
+              : 'Tap "Suggest replies" on the Keyboard Bar, or open Copilot, when you want ideas. Turn this on to get suggestions without a tap; your messages then go to Gemini or Groq by themselves.'}
+          </p>
+        </div>
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">

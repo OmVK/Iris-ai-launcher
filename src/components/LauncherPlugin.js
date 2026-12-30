@@ -1460,13 +1460,14 @@ export async function getCopilotSettings() {
       userBio: '',
       userName: '',
       clipboardTrigger: true,
+      autoReplies: false,
       serviceRunning: false,
     }
   }
   try {
     return await NativeLauncher.getCopilotSettings()
   } catch (e) {
-    return { enabled: true, opacity: 55, timeoutSec: 3, showOnHome: false, pillSize: 'NORMAL', edgeSide: 'RIGHT', autoKeyboard: true, onlyWhenTyping: false, userStyle: 'NATURAL', personaMode: 'AUTO', userBio: '', userName: '', clipboardTrigger: true, serviceRunning: false }
+    return { enabled: true, opacity: 55, timeoutSec: 3, showOnHome: false, pillSize: 'NORMAL', edgeSide: 'RIGHT', autoKeyboard: true, onlyWhenTyping: false, userStyle: 'NATURAL', personaMode: 'AUTO', userBio: '', userName: '', clipboardTrigger: true, autoReplies: false, serviceRunning: false }
   }
 }
 

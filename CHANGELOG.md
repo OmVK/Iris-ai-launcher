@@ -2,6 +2,10 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.0.11] - 2026-12-30
+- **Copilot privacy**: Copilot no longer sends messages by itself. The new setting Automatic Reply Suggestions is off by default, also after updating. While it is off, tap "Suggest replies" on the Keyboard Bar when you want ideas, and no reply banner appears for incoming messages. Turn it on in Settings, IRIS Copilot to get both back.
+- **Keyboard Bar**: Closing the keyboard while replies are being prepared no longer leaves it stuck on "Generating replies".
+
 ## [1.0.10] - 2026-12-30
 - **Gemini Nano**: Now answers on phones that support it. Settings shows whether it is ready, needs a download or is not available, and can start the download.
 - **Privacy**: With Gemini Nano chosen, chats, voice questions and the unread digest never switch to an online AI. IRIS searches the web only if you turn on Web Search or choose Research.

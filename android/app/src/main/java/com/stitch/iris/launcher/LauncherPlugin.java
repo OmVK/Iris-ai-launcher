@@ -3473,6 +3473,7 @@ public class LauncherPlugin extends Plugin {
         ret.put("userBio", prefs.getString(IrisFloatingCopilot.KEY_USER_BIO, ""));
         ret.put("userName", prefs.getString(IrisFloatingCopilot.KEY_USER_NAME, ""));
         ret.put("clipboardTrigger", prefs.getBoolean(IrisFloatingCopilot.KEY_CLIPBOARD_TRIGGER, true));
+        ret.put("autoReplies", prefs.getBoolean(IrisFloatingCopilot.KEY_AUTO_REPLIES, false));
         ret.put("copilotStyle", prefs.getString(IrisFloatingCopilot.KEY_COPILOT_STYLE, "KEYBOARD_BAR"));
         ret.put("serviceRunning", IrisAccessibilityService.getInstance() != null);
         call.resolve(ret);
@@ -3495,6 +3496,7 @@ public class LauncherPlugin extends Plugin {
         if (call.hasOption("userBio")) editor.putString(IrisFloatingCopilot.KEY_USER_BIO, call.getString("userBio", ""));
         if (call.hasOption("userName")) editor.putString(IrisFloatingCopilot.KEY_USER_NAME, call.getString("userName", ""));
         if (call.hasOption("clipboardTrigger")) editor.putBoolean(IrisFloatingCopilot.KEY_CLIPBOARD_TRIGGER, call.getBoolean("clipboardTrigger", true));
+        if (call.hasOption("autoReplies")) editor.putBoolean(IrisFloatingCopilot.KEY_AUTO_REPLIES, call.getBoolean("autoReplies", false));
         if (call.hasOption("copilotStyle")) editor.putString(IrisFloatingCopilot.KEY_COPILOT_STYLE, call.getString("copilotStyle", "KEYBOARD_BAR"));
         editor.apply();
 

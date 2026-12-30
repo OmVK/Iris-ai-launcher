@@ -100,6 +100,7 @@ public class IrisFloatingCopilot {
     public static final String KEY_USER_NAME = "copilot_user_name";
     public static final String KEY_CLIPBOARD_TRIGGER = "copilot_clipboard_trigger";
     public static final String KEY_COPILOT_STYLE = "copilot_display_style";
+    public static final String KEY_AUTO_REPLIES = "copilot_auto_replies";
     private static final String KEY_BACKEND = "copilot_backend";
     private static final String KEY_API_KEY = "copilot_api_key";
     private static final String KEY_GEMINI_KEY = "copilot_gemini_key";
@@ -159,6 +160,7 @@ public class IrisFloatingCopilot {
             android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);
 
     private boolean clipboardTrigger = true;
+    private volatile boolean autoReplies = false;
     private String copilotStyle = "KEYBOARD_BAR"; // KEYBOARD_BAR, MINI_ORB, EDGE_HANDLE
     private boolean interviewListenTrigger = false;
     private int lastKnownImeTopPx = 0;
@@ -193,7 +195,7 @@ public class IrisFloatingCopilot {
     private final java.util.concurrent.atomic.AtomicInteger kbBarSeq = new java.util.concurrent.atomic.AtomicInteger(0);
     private final Runnable kbBarCheckRunnable = () -> {
         isKbBarEvalScheduled = false;
-        evaluateKeyboardBarContent();
+        evaluateKeyboardBarContent(false);
     };
 
     private boolean isPillAttached = false;
@@ -581,6 +583,7 @@ public class IrisFloatingCopilot {
         this.userBio = prefs.getString(KEY_USER_BIO, "");
         this.userName = prefs.getString(KEY_USER_NAME, "");
         this.clipboardTrigger = prefs.getBoolean(KEY_CLIPBOARD_TRIGGER, true);
+        this.autoReplies = prefs.getBoolean(KEY_AUTO_REPLIES, false);
         String rawStyle = prefs.getString(KEY_COPILOT_STYLE, "KEYBOARD_BAR");
         this.copilotStyle = "SIDE_PILL".equalsIgnoreCase(rawStyle) ? "EDGE_HANDLE" : rawStyle;
         this.activationMode = prefs.getString(KEY_ACTIVATION_MODE, "SYSTEM_ASSIST");
@@ -672,7 +675,12 @@ public class IrisFloatingCopilot {
 
     public void reloadSettings() {
         mainHandler.post(() -> {
+            boolean hadAutoReplies = autoReplies;
             loadSettingsFromPrefs();
+            if (hadAutoReplies != autoReplies) {
+                lastKbBarKey = "";
+                if (!autoReplies) hideInlineNotifBanner();
+            }
             updateVisualStyles();
             if (!isEnabled) {
                 hidePill();
@@ -2638,7 +2646,7 @@ public class IrisFloatingCopilot {
             else if ("SHORT".equals(kbBarVibe)) { kbBarVibe = "CHILL"; kbBarVibeBtn.setText("Friendly"); }
             else { kbBarVibe = "AUTO"; kbBarVibeBtn.setText("Natural"); }
             lastKbBarKey = "";
-            evaluateKeyboardBarContent();
+            evaluateKeyboardBarContent(false);
         });
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2710,6 +2718,7 @@ public class IrisFloatingCopilot {
     public void hideKeyboardBar() {
         mainHandler.removeCallbacks(kbBarCheckRunnable);
         isKbBarEvalScheduled = false;
+        if (isKbBarInFlight) lastKbBarKey = "";
         isKbBarInFlight = false;
         kbBarSeq.incrementAndGet();
         if (kbBarView != null && (isKbBarAttached || kbBarView.getParent() != null)) {
@@ -2853,7 +2862,18 @@ public class IrisFloatingCopilot {
         }
     }
 
-    private void evaluateKeyboardBarContent() {
+    private void renderKbBarReplyOffer(CopilotTextAnalyzer.ReminderCandidate reminder) {
+        if (kbBarChipsRow == null) return;
+        renderKbBarReplies(java.util.Collections.emptyList(), reminder);
+        TextView offer = makeKbBarPill("Suggest replies", true);
+        offer.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            evaluateKeyboardBarContent(true);
+        });
+        kbBarChipsRow.addView(offer, 0);
+    }
+
+    private void evaluateKeyboardBarContent(boolean requestedByUser) {
         lastKbBarEvalMs = System.currentTimeMillis();
         if (!isEnabled || !"KEYBOARD_BAR".equalsIgnoreCase(copilotStyle) || !isKbBarAttached) return;
 
@@ -2917,7 +2937,7 @@ public class IrisFloatingCopilot {
                         : null;
         final String msgKey = "CHAT|" + data.packageName + "|" + partnerName + "|" + lastRole + "|" + kbBarVibe + "|" + latestTurn;
 
-        if (msgKey.equals(lastKbBarKey)) {
+        if (msgKey.equals(lastKbBarKey) && !(requestedByUser && !isKbBarInFlight)) {
             if (!isKbBarInFlight && !cachedKbBarReplies.isEmpty() && kbBarChipsRow != null && kbBarChipsRow.getChildCount() == 0) {
                 renderKbBarReplies(cachedKbBarReplies, cachedKbBarReminder);
             }
@@ -2938,6 +2958,12 @@ public class IrisFloatingCopilot {
         lastKbBarKey = msgKey;
         cachedKbBarReplies.clear();
         cachedKbBarReminder = reminder;
+        if (!autoReplies && !requestedByUser) {
+            kbBarSeq.incrementAndGet();
+            isKbBarInFlight = false;
+            renderKbBarReplyOffer(reminder);
+            return;
+        }
         isKbBarInFlight = true;
         if (kbBarChipsRow != null) {
             kbBarChipsRow.removeAllViews();
@@ -3068,7 +3094,7 @@ public class IrisFloatingCopilot {
     }
 
     private void handleIncomingReplyableNotification(final JSONObject notif) {
-        if (!isEnabled || isScreenLocked(service) || isCardAttached || isAuroraAttached) return;
+        if (!isEnabled || !autoReplies || isScreenLocked(service) || isCardAttached || isAuroraAttached) return;
         final String pkg = notif.optString("packageName", "");
         final String notifKey = notif.optString("key", notif.optString("id", pkg));
         final String sender = notif.optString("title", "").trim();
@@ -3112,7 +3138,7 @@ public class IrisFloatingCopilot {
     }
 
     private void showInlineNotifBanner(String sender, String message, String notifKey, List<String> replies) {
-        if (!isEnabled || isScreenLocked(service) || isCardAttached || isAuroraAttached) return;
+        if (!isEnabled || !autoReplies || isScreenLocked(service) || isCardAttached || isAuroraAttached) return;
         hideInlineNotifBanner();
         try {
             LinearLayout card = new LinearLayout(service);

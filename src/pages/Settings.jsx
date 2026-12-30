@@ -117,7 +117,7 @@ export default function Settings({
           setShowDrawerSearch={setShowDrawerSearch}
         />
       )}
-      {matchesFilter('copilot floating pull tab keyboard reply summarize vision clipboard persona opacity auto-hide timeout pill size edge writing style') && (
+      {matchesFilter('copilot automatic replies suggestions privacy floating pull tab keyboard reply summarize vision clipboard persona opacity auto-hide timeout pill size edge writing style') && (
         <CopilotSettingsSection expandedSections={effectiveExpanded} toggleSection={toggleSection} />
       )}
       {matchesFilter('wallpaper theme color live wallpaper dynamic material you photo blur vignette daily rotation presets') && (

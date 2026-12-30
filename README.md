@@ -118,7 +118,7 @@ IRIS needs **Android 8.0 or newer** and an up-to-date Android System WebView. It
 
 ## Privacy
 
-IRIS has no account and no server of its own. Your vault stays on your phone, Secure Files are encrypted and never used by the AI, and Android cloud backup is turned off. Password-protected backups also include your tasks, notes, chats, memories and Secure Files, but not private photos and videos. Some features contact other services. Most do so only when you use them, but Copilot can also send text by itself, as explained below the table:
+IRIS has no account and no server of its own. Your vault stays on your phone, Secure Files are encrypted and never used by the AI, and Android cloud backup is turned off. Password-protected backups also include your tasks, notes, chats, memories and Secure Files, but not private photos and videos. Some features contact other services. They do so when you use them. Copilot can also send text by itself, but only if you turn that on, as explained below the table:
 
 | Feature | Sent to |
 | --- | --- |
@@ -131,12 +131,12 @@ IRIS has no account and no server of its own. Your vault stays on your phone, Se
 | IP lookup | ipinfo.io, ipwho.is |
 | Update check | GitHub |
 
-**What Copilot sends by itself:** Copilot is on by default. Once you save a Gemini or Groq key, it prepares reply suggestions without a tap:
+**Automatic Reply Suggestions:** this Copilot setting is off by default, and Copilot then sends text only when you use it. If you turn it on and have saved a Gemini or Groq key, Copilot prepares replies without a tap:
 
 - When a message you can reply to arrives, its text and the sender's name are sent.
 - With the keyboard bar style, recent lines of the open chat are sent when the bar appears.
 
-Copilot does not support Gemini Nano or Ollama. If you choose one of them but keep a Gemini or Groq key saved, Copilot still uses that key. To stop all of this, turn Copilot off in IRIS settings or remove the saved keys.
+Copilot does not support Gemini Nano or Ollama. If you choose one of them but keep a Gemini or Groq key saved, Copilot still uses that key when you use it. To stop Copilot completely, turn it off in IRIS settings or remove the saved keys.
 
 <details>
 <summary><b>Why IRIS asks for sensitive permissions</b></summary>

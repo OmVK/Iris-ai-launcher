@@ -21,7 +21,7 @@ export default function NanoStatusCard({ nano, onDownload, onRefresh }) {
       {error && <p className="text-red-400">{error}</p>}
       {status === 'downloadable' && <p>Android downloads the model once. It is large, so use Wi-Fi.</p>}
       {status === 'unavailable' && <p>Google supports the Pixel 9, 10 and 11 series (not the 9a) and some Samsung, Xiaomi, OnePlus and other phones. The bootloader must be locked and Android AICore up to date.</p>}
-      <p>Chats are answered on this phone and never switch to an online AI. IRIS searches the web only if you turn on Web Search or choose Research. Images need Gemini or Groq. Copilot does not use Gemini Nano: with a saved Gemini or Groq key it still sends text there.</p>
+      <p>Chats are answered on this phone and never switch to an online AI. IRIS searches the web only if you turn on Web Search or choose Research. Images need Gemini or Groq. Copilot does not use Gemini Nano; it uses your saved Gemini or Groq key.</p>
       <div className="flex gap-2">
         {status === 'downloadable' && <button type="button" onClick={onDownload} className={buttonClass}>DOWNLOAD</button>}
         {status && status !== 'available' && <button type="button" onClick={onRefresh} className={buttonClass}>CHECK AGAIN</button>}
