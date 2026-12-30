@@ -212,6 +212,8 @@ public class LauncherPlugin extends Plugin {
         return null;
     }
 
+    private androidx.activity.result.ActivityResultLauncher<String> permissionLauncher;
+    private final java.util.ArrayDeque<PluginCall> pendingPermissionCalls = new java.util.ArrayDeque<>();
     private final java.util.concurrent.ExecutorService networkExecutor = Executors.newFixedThreadPool(2);
     private final java.util.concurrent.atomic.AtomicLong ttsUtteranceSeq = new java.util.concurrent.atomic.AtomicLong(0L);
     private volatile String activeUtteranceId = "";
@@ -231,6 +233,9 @@ public class LauncherPlugin extends Plugin {
     public void load() {
         super.load();
         instance = this;
+        permissionLauncher = bridge.registerForActivityResult(
+                new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                this::onPermissionAnswered);
         getContext().registerReceiver(screenOffReceiver, new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF));
 
         // Load saved locked packages immediately
@@ -4430,9 +4435,12 @@ public class LauncherPlugin extends Plugin {
 
             // For runtime permissions, use the standard request flow
             if (android.os.Build.VERSION.SDK_INT >= 23) {
-                String[] perms = {getPermissionString(permission)};
-                if (getActivity() != null) {
-                    androidx.core.app.ActivityCompat.requestPermissions(getActivity(), perms, permManager.getRequestCode(permission));
+                if (getActivity() != null && permissionLauncher != null) {
+                    getActivity().runOnUiThread(() -> {
+                        pendingPermissionCalls.add(call);
+                        if (pendingPermissionCalls.size() == 1) launchNextPermissionRequest();
+                    });
+                    return;
                 }
                 ret.put("granted", false);
                 ret.put("sdkRequired", true);
@@ -4449,6 +4457,32 @@ public class LauncherPlugin extends Plugin {
         }
 
         call.resolve(ret);
+    }
+
+    private void launchNextPermissionRequest() {
+        PluginCall next = pendingPermissionCalls.peek();
+        if (next == null) return;
+        try {
+            permissionLauncher.launch(getPermissionString(next.getString("permission", "")));
+        } catch (Exception e) {
+            Log.w(TAG, "Permission request failed: " + e.getMessage());
+            onPermissionAnswered(false);
+        }
+    }
+
+    private void onPermissionAnswered(boolean granted) {
+        PluginCall answered = pendingPermissionCalls.poll();
+        if (answered != null) {
+            String permission = answered.getString("permission", "");
+            JSObject ret = new JSObject();
+            ret.put("granted", granted);
+            ret.put("sdkRequired", true);
+            ret.put("blocked", !granted && getActivity() != null
+                    && !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(getActivity(), getPermissionString(permission)));
+            ret.put("message", PermissionManager.getInstance(getContext()).getRationale(permission));
+            answered.resolve(ret);
+        }
+        launchNextPermissionRequest();
     }
 
     @PluginMethod

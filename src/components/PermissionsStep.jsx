@@ -3,6 +3,8 @@ import HapticFeedback from '../utils/HapticFeedback'
 
 export default function PermissionsStep({
   permissionsGranted,
+  permissionsBlocked = {},
+  asking = false,
   permissionRows,
   requestPermission,
   onGrantAll,
@@ -60,8 +62,8 @@ export default function PermissionsStep({
                   <p className="text-[11px] font-bold uppercase truncate text-white/90">
                     {perm.label}
                   </p>
-                  <p className="text-[10px] text-on-surface-variant/60 uppercase truncate">
-                    {perm.desc}
+                  <p className="text-[10px] text-on-surface-variant/60 uppercase leading-snug">
+                    {permissionsBlocked[perm.id] ? 'Blocked. Allow it in Android settings.' : perm.desc}
                   </p>
                 </div>
               </div>
@@ -75,7 +77,7 @@ export default function PermissionsStep({
                   }}
                   className="px-3 py-1 bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[10.5px] rounded-lg active:scale-95 uppercase font-bold tracking-wider shrink-0 hover:bg-primary-fixed-dim/25 transition-all"
                 >
-                  GRANT
+                  {permissionsBlocked[perm.id] ? 'SETTINGS' : 'ALLOW'}
                 </button>
               ) : (
                 <span className="text-[10.5px] text-success font-bold uppercase tracking-widest shrink-0 pr-1 flex items-center gap-1">
@@ -91,13 +93,14 @@ export default function PermissionsStep({
         {!allGranted && onGrantAll && (
           <button
             type="button"
+            disabled={asking}
             onClick={() => {
               HapticFeedback.light()
               onGrantAll()
             }}
             className="w-full py-2 bg-primary-fixed-dim/10 border border-primary-fixed-dim/30 text-primary-fixed-dim font-bold rounded-xl hover:bg-primary-fixed-dim/20 transition-all active:scale-95 uppercase tracking-widest text-[11px]"
           >
-            GRANT ALL HARDWARE BRIDGES
+            ALLOW ALL
           </button>
         )}
 
@@ -110,7 +113,7 @@ export default function PermissionsStep({
           }}
           className="w-full py-3 bg-primary-fixed-dim/20 border border-primary-fixed-dim/50 text-primary-fixed-dim font-bold rounded-xl hover:bg-primary-fixed-dim/30 transition-all active:scale-95 uppercase tracking-widest text-xs shadow-[0_0_20px_rgba(var(--primary-rgb),0.2)]"
         >
-          {allGranted ? 'ALL AUTHORIZATIONS SECURED — PROCEED' : 'CONTINUE SETUP'}
+          {allGranted ? 'CONTINUE' : 'CONTINUE SETUP'}
         </button>
       </div>
     </div>

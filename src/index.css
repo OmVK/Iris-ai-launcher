@@ -87,10 +87,16 @@ textarea {
   user-select: auto;
 }
 
+.h-page {
+  height: 100vh;
+  height: 100lvh;
+}
+
 body {
   background-color: #020617;
   background: var(--wallpaper-bg);
   overflow: hidden;
+  height: 100vh;
   height: 100lvh;
   width: 100vw;
   margin: 0;

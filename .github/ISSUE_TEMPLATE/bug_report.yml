@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: IRIS Version
-      placeholder: e.g. 6.9.1 (270)
+      placeholder: e.g. 1.0.9, shown in Settings > About
     validations:
       required: true
   - type: input

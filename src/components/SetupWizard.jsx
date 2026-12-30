@@ -6,17 +6,8 @@ import SetupOemStep from './setup/SetupOemStep'
 import SetupNodeStep from './setup/SetupNodeStep'
 import SetupVaultStep from './setup/SetupVaultStep'
 import SetupReadyStep from './setup/SetupReadyStep'
-import {
-  getDeviceOemInfo,
-  batchCheckPermissions,
-  isStorageAccessGranted,
-  checkAndRequestPermission,
-  requestStorageAccess,
-  requestDefaultLauncher,
-  getAssistantAndHomeRoleStatus,
-  requestIgnoreBatteryOptimizations,
-  openOemBatterySettings
-} from './LauncherPlugin'
+import { getDeviceOemInfo, requestIgnoreBatteryOptimizations, openOemBatterySettings } from './LauncherPlugin'
+import useSetupPermissions from '../hooks/useSetupPermissions'
 import { saveWeatherLocation } from '../utils/weather'
 
 export default function SetupWizard({ onComplete }) {
@@ -27,42 +18,9 @@ export default function SetupWizard({ onComplete }) {
   const [oemInfo, setOemInfo] = useState({ manufacturer: 'unknown', model: 'unknown', sdkVersion: 0 })
   const [oemBatteryDone, setOemBatteryDone] = useState(false)
   const [detectingLocation, setDetectingLocation] = useState(false)
-  const [permissionsGranted, setPermissionsGranted] = useState({
-    defaultLauncher: false,
-    location: false,
-    mic: false,
-    camera: false,
-    storage: false,
-    notifications: false,
-  })
 
   useEffect(() => {
-    (async () => {
-      try {
-        const info = await getDeviceOemInfo()
-        setOemInfo(info)
-
-        const storageOk = await isStorageAccessGranted()
-        const checked = await batchCheckPermissions([
-          'RECORD_AUDIO',
-          'CAMERA',
-          'ACCESS_FINE_LOCATION',
-          'READ_EXTERNAL_STORAGE',
-          'POST_NOTIFICATIONS',
-        ])
-        const permMap = { storage: storageOk }
-        checked.forEach((c) => {
-          if (c.permission === 'RECORD_AUDIO' && c.granted) permMap.mic = true
-          if (c.permission === 'CAMERA' && c.granted) permMap.camera = true
-          if (c.permission === 'ACCESS_FINE_LOCATION' && c.granted) permMap.location = true
-          if (c.permission === 'READ_EXTERNAL_STORAGE' && (c.granted || storageOk)) permMap.storage = true
-          if (c.permission === 'POST_NOTIFICATIONS' && c.granted) permMap.notifications = true
-        })
-        setPermissionsGranted((p) => ({ ...p, ...permMap }))
-      } catch (e) {
-        console.error('Could not read device details', e)
-      }
-    })()
+    getDeviceOemInfo().then(setOemInfo).catch(e => console.error('Could not read device details', e))
   }, [])
 
   const manufacturer = (oemInfo.manufacturer || '').toLowerCase().trim()
@@ -101,7 +59,6 @@ export default function SetupWizard({ onComplete }) {
       const data = await res.json()
       const detected = data.city || data.locality || data.principalSubdivision
       if (detected && citySourceRef.current === 'gps') updateCity(detected, 'gps')
-      setPermissionsGranted((p) => ({ ...p, location: true }))
     } catch (e) {
       console.warn('Manual GPS detect error:', e)
     } finally {
@@ -109,90 +66,11 @@ export default function SetupWizard({ onComplete }) {
     }
   }, [updateCity])
 
-  const requestPermission = useCallback(
-    async (type) => {
-      if (type === 'mic') {
-        try {
-          const res = await checkAndRequestPermission('RECORD_AUDIO')
-          if (res?.granted) {
-            setPermissionsGranted((p) => ({ ...p, mic: true }))
-            return
-          }
-        } catch {}
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-          stream.getTracks().forEach((t) => t.stop())
-          setPermissionsGranted((p) => ({ ...p, mic: true }))
-        } catch {
-          setPermissionsGranted((p) => ({ ...p, mic: false }))
-        }
-      } else if (type === 'camera') {
-        try {
-          const res = await checkAndRequestPermission('CAMERA')
-          if (res?.granted) {
-            setPermissionsGranted((p) => ({ ...p, camera: true }))
-            return
-          }
-        } catch {}
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: true })
-          stream.getTracks().forEach((t) => t.stop())
-          setPermissionsGranted((p) => ({ ...p, camera: true }))
-        } catch {
-          setPermissionsGranted((p) => ({ ...p, camera: false }))
-        }
-      } else if (type === 'storage') {
-        try {
-          await checkAndRequestPermission('READ_MEDIA_IMAGES')
-          await requestStorageAccess()
-          const granted = await isStorageAccessGranted()
-          setPermissionsGranted((p) => ({ ...p, storage: granted }))
-        } catch (e) {
-          console.error('Storage request error:', e)
-        }
-      } else if (type === 'location') {
-        try {
-          const { Geolocation } = await import('@capacitor/geolocation')
-          const perm = await Geolocation.requestPermissions({ permissions: ['location', 'coarseLocation'] })
-          const isGranted = perm?.location === 'granted' || perm?.coarseLocation === 'granted'
-          if (isGranted) {
-            setPermissionsGranted((p) => ({ ...p, location: true }))
-            handleDetectLocation({ replaceTyped: false })
-          } else {
-            setPermissionsGranted((p) => ({ ...p, location: false }))
-          }
-        } catch (err) {
-          console.error('Location request failed:', err)
-          setPermissionsGranted((p) => ({ ...p, location: false }))
-        }
-      } else if (type === 'defaultLauncher') {
-        try {
-          await requestDefaultLauncher()
-        } catch {}
-        setTimeout(async () => {
-          try {
-            const roleStatus = await getAssistantAndHomeRoleStatus()
-            setPermissionsGranted((p) => ({ ...p, defaultLauncher: Boolean(roleStatus?.isDefaultHome) }))
-          } catch {}
-        }, 1500)
-      } else if (type === 'notifications') {
-        try {
-          await checkAndRequestPermission('POST_NOTIFICATIONS')
-        } catch {}
-        setPermissionsGranted((p) => ({ ...p, notifications: true }))
-      }
-    },
-    [handleDetectLocation]
-  )
+  const handleLocationAllowed = useCallback(() => {
+    handleDetectLocation({ replaceTyped: false })
+  }, [handleDetectLocation])
 
-  const handleGrantAll = useCallback(async () => {
-    const sequence = ['defaultLauncher', 'location', 'mic', 'camera', 'storage', 'notifications']
-    for (const key of sequence) {
-      if (!permissionsGranted[key]) {
-        await requestPermission(key)
-      }
-    }
-  }, [permissionsGranted, requestPermission])
+  const permissions = useSetupPermissions({ onLocationAllowed: handleLocationAllowed, sdkVersion: oemInfo.sdkVersion })
 
   const handleBatteryOptimization = useCallback(async () => {
     try {
@@ -243,7 +121,7 @@ export default function SetupWizard({ onComplete }) {
 
       <div className="relative z-10 max-w-sm w-full p-5 glass-surface border border-primary-fixed-dim/30 rounded-2xl shadow-[0_0_60px_rgba(var(--primary-rgb),0.15)] backdrop-blur-xl">
         <div className="flex items-center justify-between pb-3 mb-2 border-b border-white/10 text-[10.5px] text-primary-fixed-dim font-bold tracking-widest">
-          <span>STEP {step + 1}</span>
+          <span>STEP {!needsOemStep && step > 2 ? step : step + 1}</span>
           <div className="flex gap-1.5 items-center">
             {stepLabels.map((lbl, idx) => {
               if (idx === 2 && !needsOemStep) return null
@@ -271,10 +149,12 @@ export default function SetupWizard({ onComplete }) {
 
         {step === 1 && (
           <PermissionsStep
-            permissionsGranted={permissionsGranted}
+            permissionsGranted={permissions.granted}
+            permissionsBlocked={permissions.blocked}
+            asking={permissions.asking}
             permissionRows={permissionRows}
-            requestPermission={requestPermission}
-            onGrantAll={handleGrantAll}
+            requestPermission={permissions.requestPermission}
+            onGrantAll={() => permissions.requestAll(permissionRows.map(row => row.id))}
             onNext={handleNext}
             onBatteryOptimization={handleBatteryOptimization}
           />

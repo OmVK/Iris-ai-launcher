@@ -4,6 +4,7 @@ import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 import { launchApp } from '../components/LauncherPlugin'
 import HomeGrid from '../components/HomeGrid'
 import HomePager from '../components/HomePager'
+import HomeWelcomeHint from '../components/HomeWelcomeHint'
 
 import PinnedContacts from '../components/PinnedContacts'
 import { HomeFolderView } from '../components/HomeScreenFolder'
@@ -184,6 +185,7 @@ export default function Home({
         </div>
       )}
 
+      {homeItems.length === 0 && <HomeWelcomeHint />}
       {pageCount > 1 ? (
         <HomePager
           pages={Array.from({ length: pageCount }).map((_, pageIndex) => {

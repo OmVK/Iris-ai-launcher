@@ -2,6 +2,16 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.0.9] - 2026-12-30
+- **More phones**: IRIS now installs on 32-bit phones too.
+- **Permissions**: IRIS waits for your answer. Allowing the microphone, contacts or another permission works on the first try.
+- **Setup**: Allow All asks for one permission at a time and shows what you really allowed. If Android blocks a permission, a button opens its settings. The battery question no longer appears before setup starts.
+- **First start**: An empty Home shows how to open your apps, add them and search.
+- **Notification dots**: Settings tells you when notification access is off and lets you turn it on.
+- **Tour**: Describes the current layouts, widgets and tools.
+- **Older Android System WebView**: IRIS explains what to update instead of showing a blank screen.
+- **Accessibility description**: Android now says what Copilot reads and sends to your AI provider. The old text said nothing was sent, which was wrong.
+
 ## [1.0.8] - 2026-12-30
 - **Notification dots**: App icons and folders show a dot or a number when an app has notifications. Choose Off, Dot or Number in Settings, Display. Needs notification access.
 - **App shortcuts**: Long-press an app to see its own shortcuts, such as a new message or a new tab. Android only allows this while IRIS is the default launcher.

@@ -351,7 +351,7 @@ export default function App() {
       case 'private':
         if (!isVaultUnlocked) {
           return (
-            <div className="flex-1 flex flex-col h-[100lvh] items-center justify-center bg-black/95 z-50">
+            <div className="flex-1 flex flex-col h-page items-center justify-center bg-black/95 z-50">
               <ChronoPinLock
                 onUnlockSuccess={() => setIsVaultUnlocked(true)}
                 onClose={() => setActivePage('iris_tools')}

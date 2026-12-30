@@ -105,7 +105,7 @@ The full list is in the app under **IRIS > Command Reference**.
 
 ## Install
 
-IRIS needs **Android 8.0 or newer**.
+IRIS needs **Android 8.0 or newer** and an up-to-date Android System WebView. It runs on 32-bit and 64-bit phones.
 
 1. Download the APK from the [latest release](https://github.com/OmVK/Iris-ai-launcher/releases/latest).
 2. Open it. Android may ask you to allow installs from your browser or file manager.
@@ -118,17 +118,25 @@ IRIS needs **Android 8.0 or newer**.
 
 ## Privacy
 
-IRIS has no account and no server of its own. Your vault stays on your phone, Secure Files are encrypted and never used by the AI, and Android cloud backup is turned off. Password-protected backups also include your tasks, notes, chats, memories and Secure Files, but not private photos and videos. Some features contact other services when you use them:
+IRIS has no account and no server of its own. Your vault stays on your phone, Secure Files are encrypted and never used by the AI, and Android cloud backup is turned off. Password-protected backups also include your tasks, notes, chats, memories and Secure Files, but not private photos and videos. Some features contact other services. Most do so only when you use them, but Copilot can also send text by itself, as explained below the table:
 
 | Feature | Sent to |
 | --- | --- |
-| AI chat, vision and Copilot | The AI provider you choose. If a question matches your tasks, voice notes, saved memories or recent notifications, short matching parts are sent with it; Incognito chat leaves them out. Nothing leaves your network if you use your own local Ollama server |
+| AI chat and vision | The AI provider you choose. If a question matches your tasks, voice notes, saved memories or recent notifications, short matching parts are sent with it; Incognito chat leaves them out. With your own local Ollama server, these chats stay on your network |
+| Copilot | Gemini or Groq, whichever key you saved. It gets the screen text, screenshots and messages needed for what you ask, and your saved memories can be sent with them |
 | Weather and city lookup | Open-Meteo; BigDataCloud if you use GPS during setup |
 | Stocks and crypto | Yahoo Finance, Binance |
 | Web answers, news and daily quote | DuckDuckGo, Wikipedia, Hacker News, dummyjson.com, stoic-quotes.com |
 | Cartesia voice, if selected | Cartesia |
 | IP lookup | ipinfo.io, ipwho.is |
 | Update check | GitHub |
+
+**What Copilot sends by itself:** Copilot is on by default. Once you save a Gemini or Groq key, it prepares reply suggestions without a tap:
+
+- When a message you can reply to arrives, its text and the sender's name are sent.
+- With the keyboard bar style, recent lines of the open chat are sent when the bar appears.
+
+Copilot does not support Ollama yet. If you choose Ollama but keep a Gemini or Groq key saved, Copilot still uses that key. To stop all of this, turn Copilot off in IRIS settings or remove the saved keys.
 
 <details>
 <summary><b>Why IRIS asks for sensitive permissions</b></summary>

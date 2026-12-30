@@ -13,6 +13,17 @@
       }
     </script>
     <div id="root"></div>
+    <script>
+      if (!Array.prototype.at) {
+        Object.defineProperty(Array.prototype, 'at', {
+          configurable: true, writable: true,
+          value: function (i) { i = Math.trunc(i) || 0; return this[i < 0 ? this.length + i : i]; }
+        });
+      }
+      if (!window.CSS || !CSS.supports || !CSS.supports('inset', '0')) {
+        document.getElementById('root').innerHTML = '<div style="padding:80px 24px;font-family:sans-serif;font-size:16px;line-height:1.5;text-align:center"><b>IRIS needs a newer Android System WebView</b><p>Update "Android System WebView" or Chrome, then open IRIS again. If you got stuck here, open Android Settings and choose another home app.</p></div>';
+      }
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

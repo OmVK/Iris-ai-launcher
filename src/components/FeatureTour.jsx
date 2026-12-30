@@ -12,7 +12,7 @@ const STEPS = [
   {
     title: 'HOME SCREEN',
     subtitle: 'YOUR STARTING POINT',
-    description: 'Your home screen features the Dynamic Island top bar, live phone stats, and quick dock. Double-tap to search, swipe up for App Drawer, and swipe down for notifications.',
+    description: 'Your home screen has a top bar with live phone stats and a quick dock. Double-tap to search, swipe up for your apps, and swipe down for notifications.',
     icon: 'home',
     color: '#00e5ff',
     highlight: 'home',
@@ -20,7 +20,7 @@ const STEPS = [
   {
     title: 'APP DRAWER',
     subtitle: '4 LAYOUTS',
-    description: 'Swipe up from home to access your apps. Choose from Grid, List, Categories, or the 3D Ring layout. Supports folders, search, and A-Z filtering.',
+    description: 'Swipe up from home to access your apps. Choose the Grid, Mesh, List or Folders layout. Hold an app to add it to Home, rename it or put it in a folder.',
     icon: 'grid_view',
     color: '#76ff03',
     highlight: 'drawer',
@@ -28,7 +28,7 @@ const STEPS = [
   {
     title: 'WIDGETS',
     subtitle: 'LIVE DASHBOARDS',
-    description: 'Access 8 widget types: Performance, Weather, Stocks, Media, Tasks, Ping, Signal, and Custom widgets. Arrange them freely on your widget page.',
+    description: 'Add widgets such as Weather, Tasks, Media, Screen Time, Stocks and Battery, and arrange them on your widget page.',
     icon: 'dashboard',
     color: '#ff9100',
     highlight: 'widgets',
@@ -44,7 +44,7 @@ const STEPS = [
   {
     title: 'IRIS TOOLS',
     subtitle: 'SECURITY & NETWORK',
-    description: '12 built-in tools: password generator, hash calculator, IP lookup, port scanner, whois, DNS lookup, SQLmap, and more — all accessible from the tools page.',
+    description: 'Built-in tools such as a password generator, QR codes, Wi-Fi inspector, DNS and ping, a permission check and more, all on the IRIS page.',
     icon: 'security',
     color: '#ff5252',
     highlight: 'tools',
@@ -179,9 +179,8 @@ export default function FeatureTour({ onClose }) {
         </button>
       </div>
 
-      {/* Keyboard hint */}
       <div className="absolute bottom-5 font-mono-data text-[10px] text-on-surface-variant/20 tracking-wider">
-        ← → ARROW KEYS &nbsp;·&nbsp; SPACE TO ADVANCE &nbsp;·&nbsp; ESC TO SKIP
+        SWIPE LEFT OR RIGHT
       </div>
     </div>
   )

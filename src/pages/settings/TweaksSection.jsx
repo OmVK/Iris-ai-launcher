@@ -1,4 +1,5 @@
 import SettingsSection from './SettingsSection'
+import NotificationAccessNotice from '../../components/NotificationAccessNotice'
 import { SettingOptionGrid, SettingSlider, SettingToggle } from './SettingControls'
 import useHapticsSetting from '../../hooks/useHapticsSetting'
 import { useNotificationStore } from '../../stores/notificationStore'
@@ -27,6 +28,7 @@ export default function TweaksSection({ expandedSections, toggleSection, glassOp
           value={notificationDots}
           onChange={setNotificationDots}
         />
+        {notificationDots !== 'OFF' && <NotificationAccessNotice />}
       </div>
       <SettingToggle label="Haptic Vibration Feedback" sublabel="Vibrate on touch and gestures" icon="vibration" value={haptics} onChange={setHaptics} />
       <SettingToggle label="Show Application Labels" sublabel="App names under icons" icon="label" value={showAppLabels} onChange={setShowAppLabels} />

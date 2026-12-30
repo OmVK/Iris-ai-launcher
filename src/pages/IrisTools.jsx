@@ -95,7 +95,7 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
   // ─── Tool Panel ──────────────────────────────────────────
   if (tool) {
     return (
-      <div className="flex-1 flex flex-col h-[100lvh] min-h-0 overflow-hidden">
+      <div className="flex-1 flex flex-col h-page min-h-0 overflow-hidden">
         <div className="fixed inset-0 -z-10 bg-gradient-to-b from-black/35 via-transparent to-black/45 pointer-events-none" />
 
         <div className="flex-1 overflow-y-auto pt-12 px-margin pb-28 scroll-container select-none">
@@ -227,7 +227,7 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
 
   // ─── Grid View ───────────────────────────────────────────
   return (
-    <div className="flex-1 flex flex-col h-[100lvh] min-h-0 overflow-hidden">
+    <div className="flex-1 flex flex-col h-page min-h-0 overflow-hidden">
       <div className="fixed inset-0 -z-10 bg-gradient-to-b from-black/35 via-transparent to-black/45 pointer-events-none" />
 
       <div className="flex-1 overflow-y-auto pt-12 px-margin pb-28 scroll-container select-none">

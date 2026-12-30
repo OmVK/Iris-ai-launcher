@@ -43,9 +43,6 @@ public class MainActivity extends BridgeActivity {
             android.util.Log.w("IrisMain", "Keep-alive service could not start", e);
         }
 
-        // Request battery optimization exemption so the OS doesn't kill us
-        requestBatteryOptimizationExemption();
-        
         // Disable WebView user gesture requirement for audio playback & boost renderer priority
         if (bridge != null && bridge.getWebView() != null) {
             android.webkit.WebView webView = bridge.getWebView();
@@ -202,23 +199,6 @@ public class MainActivity extends BridgeActivity {
                 || intent.getBooleanExtra("iris_trigger_voice_assist", false);
         if (isAssist) {
             LauncherPlugin.onVoiceAssistTriggered();
-        }
-    }
-
-    private void requestBatteryOptimizationExemption() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
-            android.content.SharedPreferences prefs = getSharedPreferences("iris_main_prefs", MODE_PRIVATE);
-            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName()) && !prefs.getBoolean("battery_prompt_shown", false)) {
-                prefs.edit().putBoolean("battery_prompt_shown", true).apply();
-                try {
-                    Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                    intent.setData(Uri.parse("package:" + getPackageName()));
-                    startActivity(intent);
-                } catch (Exception e) {
-                    // User may dismiss — that's fine
-                }
-            }
         }
     }
 
