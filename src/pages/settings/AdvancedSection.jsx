@@ -13,12 +13,13 @@ import {
   setDeveloperDebugMode,
   getDeveloperDebugStatus,
 } from '../../components/LauncherPlugin'
-import HapticFeedback from '../../utils/HapticFeedback'
+import useHapticsSetting from '../../hooks/useHapticsSetting'
 import { useThemeStore } from '../../stores/themeStore'
 import { useNotificationStore } from '../../stores/notificationStore'
 
 export default function AdvancedSection({ expandedSections, toggleSection }) {
   const { notifPopupsEnabled, setNotifPopupsEnabled } = useThemeStore()
+  const [haptics, setHaptics] = useHapticsSetting()
   const [settings, setSettings] = useState({
     debugMode: false,
     debugRemainingMin: 0,
@@ -26,15 +27,11 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
     notificationAccessEnabled: false,
     overlayEnabled: false,
     usageStatsEnabled: false,
-    hapticsEnabled: true,
   })
 
   const [exportStatus, setExportStatus] = useState('')
 
   useEffect(() => {
-    const savedHaptics = HapticFeedback.isEnabled()
-    setSettings(s => ({ ...s, hapticsEnabled: savedHaptics }))
-
     const checkPerms = async () => {
       const [a11y, usage, notif, overlay, dbg] = await Promise.all([
         isAccessibilityServiceEnabled(),
@@ -78,11 +75,6 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
         localStorage.setItem('iris_debug_mode', 'false')
         setSettings(s => ({ ...s, debugMode: false, debugRemainingMin: 0 }))
       }
-      return
-    }
-    if (key === 'hapticsEnabled') {
-      setSettings(s => ({ ...s, hapticsEnabled: value }))
-      HapticFeedback.setEnabled(value)
     }
   }
 
@@ -103,8 +95,8 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
           icon="vibration"
           label="Haptic Vibration Feedback"
           sublabel="Enable touch gesture rumble feedback"
-          value={settings.hapticsEnabled}
-          onChange={(v) => handleToggle('hapticsEnabled', v)}
+          value={haptics}
+          onChange={setHaptics}
         />
 
         <SettingToggle

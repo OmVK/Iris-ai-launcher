@@ -1,17 +1,27 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import HapticFeedback from '../../utils/HapticFeedback'
+import { describeAppsReset } from '../../utils/appsMergeUtils'
 import SettingsSection from './SettingsSection'
 
 export default function FactoryResetSection({ expandedSections, toggleSection, onResetApps }) {
   const [confirming, setConfirming] = useState(false)
+  const [result, setResult] = useState('')
+
+  useEffect(() => {
+    if (!confirming) return undefined
+    const timer = setTimeout(() => setConfirming(false), 6000)
+    return () => clearTimeout(timer)
+  }, [confirming])
 
   const handleReset = () => {
     if (!confirming) {
+      setResult('')
       setConfirming(true)
-      setTimeout(() => setConfirming(false), 3000)
       return
     }
-    onResetApps()
     setConfirming(false)
+    setResult(describeAppsReset(onResetApps()))
+    HapticFeedback.success()
   }
 
   return (
@@ -19,10 +29,11 @@ export default function FactoryResetSection({ expandedSections, toggleSection, o
       <div className="space-y-3">
         <div className="flex justify-between items-center gap-4">
           <div className="font-mono-data text-xs">
-            <p className="text-[10px] text-on-surface-variant/40 uppercase">CLEAR HOME, HIDDEN APPS AND CUSTOM ICONS</p>
+            <p className="text-[10px] text-on-surface-variant/40 uppercase">EMPTIES HOME, SHOWS HIDDEN APPS AND RESTORES ICONS. NO APP IS UNINSTALLED.</p>
             {confirming && (
               <p className="text-[10px] text-amber mt-1 uppercase animate-pulse">CONFIRM: TAP AGAIN TO RESET</p>
             )}
+            {result && <p className="text-[11px] text-primary-fixed-dim mt-1" role="status">{result}</p>}
           </div>
           <button onClick={handleReset}
             className={`px-3 py-1.5 rounded font-bold active:scale-95 transition-transform text-[10.5px] shrink-0 ${

@@ -1,3 +1,4 @@
+import { formatClock } from '../utils/clockFormat'
 import { useCallback, useRef, useEffect } from 'react'
 import { useAssistantStore } from '../stores/assistantStore'
 import { useAIStore } from '../stores/aiStore'
@@ -493,7 +494,7 @@ export default function useAIBackend(speakTextFn) {
 
     const timeStr = isIncognito
       ? 'INCOGNITO'
-      : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      : formatClock(new Date(), { seconds: true })
 
     const userMsg = {
       id: `u_${Date.now()}`,

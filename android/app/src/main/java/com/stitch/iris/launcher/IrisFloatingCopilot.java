@@ -1284,6 +1284,14 @@ public class IrisFloatingCopilot {
         editor.apply();
     }
 
+    static void clearKeys(Context context, boolean gemini, boolean groq) {
+        SharedPreferences.Editor editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit();
+        if (gemini) editor.remove(KEY_GEMINI_KEY);
+        if (groq) editor.remove(KEY_GROQ_KEY);
+        if (gemini || groq) editor.remove(KEY_API_KEY);
+        editor.apply();
+    }
+
     private int dpToPx(int dp) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, service.getResources().getDisplayMetrics());
     }

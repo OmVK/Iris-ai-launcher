@@ -1,3 +1,4 @@
+import { formatClock } from '../utils/clockFormat'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import PowerSaveManager from '../utils/PowerSaveManager'
@@ -35,6 +36,7 @@ const CONDITION_ICONS = {
 
 const PROFILE_PRESETS = {
   AUTO: { baseWidth: 220, baseHeight: 36, topMargin: 8 },
+  BALANCED: { baseWidth: 220, baseHeight: 36, topMargin: 8 },
   PIXEL: { baseWidth: 224, baseHeight: 38, topMargin: 8 },
   GALAXY: { baseWidth: 204, baseHeight: 34, topMargin: 6 },
   PILL: { baseWidth: 240, baseHeight: 36, topMargin: 8 },
@@ -236,11 +238,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
     const updateTime = () => {
       if (document.hidden) return
       const now = new Date()
-      const formatted = now.toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: !use24HourClock
-      }).toUpperCase()
+      const formatted = formatClock(now, { use24: use24HourClock }).toUpperCase()
       setTime(formatted)
     }
     updateTime()

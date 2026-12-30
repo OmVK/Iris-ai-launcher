@@ -211,10 +211,20 @@ public class LauncherPlugin extends Plugin {
     private boolean ttsFallbackAttempted = false;
     private final java.util.concurrent.atomic.AtomicLong cartesiaPlaybackGen = new java.util.concurrent.atomic.AtomicLong(0L);
 
+    private volatile long lastScreenOffMs = 0L;
+    private final android.content.BroadcastReceiver screenOffReceiver = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            lastScreenOffMs = System.currentTimeMillis();
+            notifyListeners("screenOff", new JSObject());
+        }
+    };
+
     @Override
     public void load() {
         super.load();
         instance = this;
+        getContext().registerReceiver(screenOffReceiver, new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF));
 
         // Load saved locked packages immediately
         try {
@@ -479,6 +489,7 @@ public class LauncherPlugin extends Plugin {
         networkExecutor.shutdown();
         vaultReadExecutor.shutdown();
         if (instance == this) instance = null;
+        try { getContext().unregisterReceiver(screenOffReceiver); } catch (IllegalArgumentException ignored) {}
         super.handleOnDestroy();
     }
 
@@ -2733,9 +2744,10 @@ public class LauncherPlugin extends Plugin {
                 Set<android.speech.tts.Voice> voices = tts.getVoices();
                 if (voices != null && !voices.isEmpty()) {
                     boolean isBritish = voiceTimbre != null && (voiceTimbre.contains("british") || voiceTimbre.contains("uk"));
-                    boolean isMale = voiceTimbre != null && (voiceTimbre.contains("male") || voiceTimbre.contains("narrator"));
+                    TtsVoiceGender wanted = TtsVoiceGender.ofTimbre(voiceTimbre);
 
                     android.speech.tts.Voice bestMatch = null;
+                    int bestScore = -1;
                     for (android.speech.tts.Voice v : voices) {
                         if (v.getLocale() == null) continue;
                         String lang = v.getLocale().getLanguage();
@@ -2746,18 +2758,11 @@ public class LauncherPlugin extends Plugin {
                             if (isBritish && !"GB".equalsIgnoreCase(country) && !name.contains("gb") && !name.contains("en-gb")) continue;
                             if (!isBritish && "GB".equalsIgnoreCase(country) && !name.contains("us")) continue;
 
-                            if (isMale) {
-                                if (name.contains("male") || name.contains("man") || name.contains("deep") || name.contains("boy") || name.contains("guy")) {
-                                    bestMatch = v;
-                                    break;
-                                }
-                            } else {
-                                if (name.contains("female") || name.contains("woman") || name.contains("girl") || name.contains("lady") || name.contains("aria")) {
-                                    bestMatch = v;
-                                    break;
-                                }
+                            int score = (TtsVoiceGender.ofVoiceName(name) == wanted ? 2 : 0) + (v.isNetworkConnectionRequired() ? 0 : 1);
+                            if (score > bestScore) {
+                                bestScore = score;
+                                bestMatch = v;
                             }
-                            if (bestMatch == null) bestMatch = v;
                         }
                     }
                     if (bestMatch != null) {
@@ -3387,7 +3392,7 @@ public class LauncherPlugin extends Plugin {
         ret.put("enabled", prefs.getBoolean(IrisFloatingCopilot.KEY_ENABLED, true));
         ret.put("opacity", prefs.getInt(IrisFloatingCopilot.KEY_OPACITY, 55));
         ret.put("timeoutSec", prefs.getInt(IrisFloatingCopilot.KEY_TIMEOUT_SEC, 3));
-        ret.put("showOnHome", prefs.getBoolean(IrisFloatingCopilot.KEY_SHOW_ON_HOME, true));
+        ret.put("showOnHome", prefs.getBoolean(IrisFloatingCopilot.KEY_SHOW_ON_HOME, false));
         ret.put("pillSize", prefs.getString(IrisFloatingCopilot.KEY_PILL_SIZE, "NORMAL"));
         ret.put("edgeSide", prefs.getString(IrisFloatingCopilot.KEY_EDGE_SIDE, "RIGHT"));
         ret.put("autoKeyboard", prefs.getBoolean(IrisFloatingCopilot.KEY_AUTO_KEYBOARD, true));
@@ -3549,6 +3554,19 @@ public class LauncherPlugin extends Plugin {
         IrisFloatingCopilot.syncConfig(getContext(), backend, apiKey, geminiKey, groqKey, model, groqModel);
         JSObject ret = new JSObject();
         ret.put("success", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void clearAIKeys(PluginCall call) {
+        IrisFloatingCopilot.clearKeys(getContext(), call.getBoolean("gemini", false), call.getBoolean("groq", false));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void getLastScreenOff(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("time", lastScreenOffMs);
         call.resolve(ret);
     }
 
@@ -4969,6 +4987,24 @@ public class LauncherPlugin extends Plugin {
         } catch (Exception ignored) {}
     }
 
+    private static java.io.File systemWallpaperFile(Context ctx) {
+        return new java.io.File(ctx.getFilesDir(), "iris_system_wallpaper.jpg");
+    }
+
+    private static void saveSystemWallpaperBytes(Context ctx, byte[] jpegBytes) throws java.io.IOException {
+        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(systemWallpaperFile(ctx))) {
+            fos.write(jpegBytes);
+        }
+    }
+
+    static java.io.InputStream openSystemWallpaper(Context ctx) {
+        try {
+            return new java.io.FileInputStream(systemWallpaperFile(ctx));
+        } catch (java.io.FileNotFoundException e) {
+            return null;
+        }
+    }
+
     @PluginMethod
     public void saveCustomWallpaperNative(PluginCall call) {
         String dataUri = call.getString("dataUri", "");
@@ -5030,8 +5066,8 @@ public class LauncherPlugin extends Plugin {
             bitmap.compress(Bitmap.CompressFormat.JPEG, 82, baos);
             bitmap.recycle();
             byte[] jpegBytes = baos.toByteArray();
-            saveWallpaperBytesToDisk(getContext(), jpegBytes);
-            String streamUrl = "https://localhost/__iris_wallpaper__?t=" + System.currentTimeMillis();
+            saveSystemWallpaperBytes(getContext(), jpegBytes);
+            String streamUrl = "https://localhost/__iris_system_wallpaper__?t=" + System.currentTimeMillis();
             JSObject result = new JSObject();
             result.put("wallpaper", streamUrl);
             result.put("width", width);

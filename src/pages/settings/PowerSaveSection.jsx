@@ -31,9 +31,9 @@ export default function PowerSaveSection({ expandedSections, toggleSection, powe
         <p className="text-[10.5px] text-on-surface-variant/60 uppercase">ACTIVE PRESET</p>
         <div className="grid grid-cols-2 gap-2 text-[10px]">
           {[
-            ['Wallpaper', 'useWallpaper'], ['Particles', 'particleCanvas'], ['Blur/Effects', 'backdropBlur'],
-            ['Polling', null, () => `${PowerSaveManager.getPollingMultiplier()}x`],
-            ['Icon Size', null, () => `${PowerSaveManager.getIconSizeMultiplier()}x`],
+            ['Live Wallpaper', 'useWallpaper'], ['Home Tilt', 'gridAnimations'], ['Blur/Effects', 'backdropBlur'],
+            ['Weather Check', null, () => `${PowerSaveManager.getPollingInterval('weatherPollMs') / 60000} MIN`],
+            ['Battery Check', null, () => `${PowerSaveManager.getPollingInterval('batteryPollMs') / 60000} MIN`],
             ['Transitions', 'pageTransitions']
           ].map(([label, feature, getter]) => (
             <div key={label} className="flex justify-between">

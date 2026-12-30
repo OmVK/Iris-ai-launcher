@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import SettingsSection from './SettingsSection'
 import { isAccessibilityServiceEnabled, openPermissionSettings } from '../../components/LauncherPlugin'
 import { useThemeStore } from '../../stores/themeStore'
+import { useAIStore } from '../../stores/aiStore'
+import { GESTURE_MAP_EVENT, loadGestureMap, saveGestureMap } from '../../utils/gestureMap'
 
 const GESTURE_SLOTS = [
   { id: 'swipe_up', label: 'Swipe Up', icon: 'swipe_up', surface: 'home' },
@@ -27,38 +29,17 @@ const GESTURE_ACTIONS = [
   { id: 'do_nothing', label: 'Do Nothing' },
 ]
 
-const GESTURE_MAP_KEY = 'iris_gesture_map'
-
-function loadGestureMap() {
-  try {
-    const raw = localStorage.getItem(GESTURE_MAP_KEY)
-    if (raw) return JSON.parse(raw)
-  } catch {}
-  return {
-    swipe_up: { action: 'open_drawer' },
-    swipe_down: { action: 'notifications' },
-    double_tap: { action: 'open_search' },
-    swipe_left: { action: 'do_nothing' },
-    swipe_right: { action: 'do_nothing' },
-    long_press_empty: { action: 'do_nothing' },
-    pinch_in: { action: 'do_nothing' },
-    two_finger_swipe_up: { action: 'do_nothing' },
-    two_finger_swipe_down: { action: 'do_nothing' },
-  }
-}
-
-function saveGestureMap(map) {
-  try {
-    localStorage.setItem(GESTURE_MAP_KEY, JSON.stringify(map))
-  } catch {}
-}
-
 export default function GestureSettingsSection({ expandedSections, toggleSection, installedApps = [] }) {
   const [a11yEnabled, setA11yEnabled] = useState(false)
   const [gestureMap, setGestureMap] = useState(loadGestureMap)
   const [selectingAppSlot, setSelectingAppSlot] = useState(null)
   const dockHoldAssistant = useThemeStore(s => s.dockHoldAssistant)
-  const setDockHoldAssistant = useThemeStore(s => s.setDockHoldAssistant)
+
+  useEffect(() => {
+    const sync = () => setGestureMap(loadGestureMap())
+    window.addEventListener(GESTURE_MAP_EVENT, sync)
+    return () => window.removeEventListener(GESTURE_MAP_EVENT, sync)
+  }, [])
 
   useEffect(() => {
     checkAccessibility()
@@ -74,19 +55,12 @@ export default function GestureSettingsSection({ expandedSections, toggleSection
       setSelectingAppSlot(gestureId)
       return
     }
-    setGestureMap(prev => {
-      const next = { ...prev, [gestureId]: { action: actionId } }
-      saveGestureMap(next)
-      return next
-    })
+    setSelectingAppSlot(null)
+    saveGestureMap({ ...loadGestureMap(), [gestureId]: { action: actionId } })
   }, [])
 
   const handleSelectCustomApp = useCallback((gestureId, app) => {
-    setGestureMap(prev => {
-      const next = { ...prev, [gestureId]: { action: 'launch_app', packageId: app.packageId, appName: app.label } }
-      saveGestureMap(next)
-      return next
-    })
+    saveGestureMap({ ...loadGestureMap(), [gestureId]: { action: 'launch_app', packageId: app.packageId, appName: app.label } })
     setSelectingAppSlot(null)
   }, [])
 
@@ -118,7 +92,7 @@ export default function GestureSettingsSection({ expandedSections, toggleSection
             </div>
             <button
               type="button"
-              onClick={() => setDockHoldAssistant(!dockHoldAssistant)}
+              onClick={() => useAIStore.getState().setAssistantActivationMode(dockHoldAssistant ? 'SYSTEM_ASSIST' : 'DOCK_HOLD')}
               className={`w-8 h-4.5 rounded-full relative transition-colors shrink-0 ${dockHoldAssistant ? 'bg-primary-fixed-dim/40' : 'bg-white/10'}`}
             >
               <div className={`absolute top-[2px] w-3.5 h-3.5 rounded-full bg-white transition-all ${dockHoldAssistant ? 'right-[2px]' : 'left-[2px]'}`} />

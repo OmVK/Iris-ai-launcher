@@ -90,6 +90,13 @@ public class MainActivity extends BridgeActivity {
                                     new java.io.ByteArrayInputStream(iconBytes)
                                 );
                             }
+                        } else if (path != null && path.startsWith("/__iris_system_wallpaper__")) {
+                            java.io.InputStream systemWallpaper = LauncherPlugin.openSystemWallpaper(MainActivity.this);
+                            if (systemWallpaper != null) {
+                                java.util.Map<String, String> headers = new java.util.HashMap<>();
+                                headers.put("Cache-Control", "public, max-age=3600");
+                                return new android.webkit.WebResourceResponse("image/jpeg", null, 200, "OK", headers, systemWallpaper);
+                            }
                         } else if (path != null && path.startsWith("/__iris_wallpaper__")) {
                             byte[] wpBytes = LauncherPlugin.getWallpaperBytes(MainActivity.this);
                             if (wpBytes != null && wpBytes.length > 0) {

@@ -2,6 +2,24 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.0.7] - 2026-12-30
+- **App drawer**: Swiping right to close no longer gets stuck partway or opens again, also when the finger curves or stays on the screen, and when Zoom is not 100%.
+- **App icons**: Icon packs, ZIP packs and single icons stay after a restart. System Icons and Reset bring back the original icons and keep your home screen.
+- **Wallpaper**: Choosing another photo shows it right away, Void Space stays after a restart, and the phone wallpaper no longer replaces your own photo.
+- **Daily Rotation**: Changes the wallpaper when you turn it on and once a day after that.
+- **Material You**: Uses the color of your photo, phone or built-in wallpaper, stays on after a restart, and turning it off brings your theme color back.
+- **Vault and app lock**: Time spent outside IRIS counts, touching the screen restarts the timer, and Screen Off locks when the screen turns off.
+- **Dock**: A dock with 3 or 4 icons always keeps Home, IRIS AI and Settings.
+- **Gestures**: The gesture list and the assistant settings no longer overwrite each other. Dock Hold turns off when you switch it off.
+- **Voices**: Male and female voice profiles pick a matching phone voice. Browser Web Speech uses the phone voice where it is not available.
+- **API keys**: Saved only when you tap Save, and Wipe Keys removes them for good.
+- **Assistant**: The Commander persona and the web search switch stay after a restart.
+- **24-hour clock**: Applies to chat, notifications and the weather widget too.
+- **Power Save Mode**: The list shows what each mode really changes, and Medium turns off blur as it says.
+- **Reset Apps**: Says what it reset, also clears home folders and the active icon pack, and gives you more time to confirm.
+- **Factory Reset**: Resets only settings, now including theme, layout, wallpaper, haptic and lock settings. Files, chats, memories, notes, tasks, locked apps and API keys are kept.
+- **Settings**: Vibration switches match everywhere, search finds more settings, and unclear descriptions are explained.
+
 ## [1.0.6] - 2026-12-30
 - **Easier to read**: Very small text is larger in the whole app, and long descriptions wrap instead of being cut off.
 - **Text Size**: New slider in Settings, Layout & Grid, from 90% to 130%. App names keep their own sliders.

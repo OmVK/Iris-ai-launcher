@@ -1,3 +1,5 @@
+import { withoutCustomIcon } from './appIconOverrides.js'
+
 export function mergeInstalledAppsList(currentApps = [], nativeApps = [], irisPackageIds = new Set()) {
   if (!Array.isArray(nativeApps) || nativeApps.length === 0) {
     return { changed: false, apps: currentApps }
@@ -60,13 +62,23 @@ export function mergeInstalledAppsList(currentApps = [], nativeApps = [], irisPa
 export function buildResetAppsState(currentApps = [], isNativePlatform = false) {
   if (!Array.isArray(currentApps) || currentApps.length === 0) return []
   return currentApps.map(app => {
-    const next = { ...app }
+    const next = { ...withoutCustomIcon(app, isNativePlatform) }
     delete next.customLabel
-    delete next.customIcon
     if (isNativePlatform && next.packageId) {
       next.icon = `https://localhost/__iris_icon__/${next.packageId}`
     }
     next.isHome = false
     return next
   })
+}
+
+export function describeAppsReset({ home, folders, hidden, icons }) {
+  const count = (n, one, many) => n > 0 && `${n} ${n === 1 ? one : many}`
+  const parts = [
+    count(home, 'home app', 'home apps'),
+    count(folders, 'home folder', 'home folders'),
+    count(hidden, 'hidden app', 'hidden apps'),
+    count(icons, 'custom icon', 'custom icons'),
+  ].filter(Boolean)
+  return parts.length > 0 ? `Done. Reset ${parts.join(', ')}.` : 'Nothing to reset. Your apps are already at default.'
 }

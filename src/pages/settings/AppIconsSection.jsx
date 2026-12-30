@@ -1,17 +1,20 @@
 import { useState, useEffect } from 'react'
 import SettingsSection from './SettingsSection'
-import { getInstalledIconPacks, loadIconPackFilter, getInstalledApps } from '../../components/LauncherPlugin'
+import { getInstalledIconPacks, isNative, loadIconPackFilter } from '../../components/LauncherPlugin'
 import { useAppsStore } from '../../stores/appsStore'
 import ThemedSelect from '../../components/ThemedSelect'
-
-const DEFAULT_APP_ICONS = {}
+import { applyIconPack, removeIconPack, shrinkIcon, shrinkIconMap, withCustomIcon, withoutCustomIcon } from '../../utils/appIconOverrides'
 
 const ICON_GLYPHS = ['settings', 'chat', 'token', 'password', 'database', 'play_circle', 'rocket_launch', 'bolt', 'visibility', 'face', 'memory', 'vpn_key', 'shield', 'dns', 'radio', 'radar', 'monitoring', 'code', 'space_dashboard', 'explore', 'api', 'globe']
 
-export default function AppIconsSection({ expandedSections, toggleSection, installedApps, setInstalledApps }) {
+export default function AppIconsSection({ expandedSections, toggleSection, installedApps }) {
   const [selectedIconAppPkg, setSelectedIconAppPkg] = useState('')
   const [installedPacks, setInstalledPacks] = useState([])
   const [activePackPkg, setActivePackPkg] = useState(() => localStorage.getItem('iris_active_icon_pack') || 'DEFAULT')
+
+  useEffect(() => {
+    setActivePackPkg(localStorage.getItem('iris_active_icon_pack') || 'DEFAULT')
+  }, [installedApps])
   const [isLoadingPack, setIsLoadingPack] = useState(false)
 
   const selectedIconApp = Array.isArray(installedApps) ? installedApps.find(app => app.packageId === selectedIconAppPkg) : null
@@ -26,78 +29,94 @@ export default function AppIconsSection({ expandedSections, toggleSection, insta
     return () => { isMounted = false }
   }, [])
 
-  const handleApplyPlayStorePack = async (packPkg) => {
-    setActivePackPkg(packPkg)
-    localStorage.setItem('iris_active_icon_pack', packPkg)
+  const updateApps = (updater) => useAppsStore.getState().setInstalledApps(updater)
 
+  const handleApplyPlayStorePack = async (packPkg) => {
     if (packPkg === 'DEFAULT') {
-      const nativeApps = await getInstalledApps()
-      if (nativeApps && nativeApps.length > 0) {
-        useAppsStore.getState().setInstalledApps(nativeApps)
-        if (typeof setInstalledApps === 'function') setInstalledApps(nativeApps)
-      }
-      alert("Reset to default system app icons.")
+      rememberPack('DEFAULT')
+      updateApps(apps => removeIconPack(apps, isNative))
+      useAppsStore.getState().loadNativeApps()
+      alert('App icons are back to normal.')
       return
     }
 
     setIsLoadingPack(true)
     try {
-      const iconMap = await loadIconPackFilter(packPkg)
-      const currentApps = useAppsStore.getState().installedApps || []
-      if (iconMap && Object.keys(iconMap).length > 0) {
-        let matchCount = 0
-        const updatedApps = currentApps.map(app => {
-          if (iconMap[app.packageId]) {
-            matchCount++
-            return { ...app, icon: iconMap[app.packageId] }
-          }
-          return app
-        })
-        useAppsStore.getState().setInstalledApps(updatedApps)
-        if (typeof setInstalledApps === 'function') {
-          setInstalledApps(updatedApps)
-        }
-        alert(`Successfully applied ${matchCount} custom icons from Play Store icon pack!`)
+      const iconMap = await shrinkIconMap(await loadIconPackFilter(packPkg))
+      const { apps, matched } = applyIconPack(useAppsStore.getState().installedApps || [], iconMap, isNative)
+      if (matched > 0) {
+        updateApps(apps)
+        rememberPack(packPkg)
+        alert(`Changed ${matched} app icons.`)
       } else {
-        alert("No matching app icons found in this icon pack.")
+        alert('No matching app icons found in this icon pack.')
       }
     } catch {
-      alert("Failed to extract icons from icon pack.")
+      alert('Failed to extract icons from icon pack.')
     } finally {
       setIsLoadingPack(false)
     }
   }
 
-  const handleUpdateAppIcon = (packageId, newIcon) => {
-    const currentApps = useAppsStore.getState().installedApps || []
-    const updated = currentApps.map(app => app.packageId === packageId ? { ...app, icon: newIcon } : app)
-    useAppsStore.getState().setInstalledApps(updated)
-    if (typeof setInstalledApps === 'function') setInstalledApps(updated)
+  const rememberPack = (packPkg) => {
+    setActivePackPkg(packPkg)
+    localStorage.setItem('iris_active_icon_pack', packPkg)
   }
 
-  const handleCustomIconUpload = (e) => {
-    const file = e.target.files[0]; if (!file || !selectedIconAppPkg) return
-    const reader = new FileReader(); reader.onload = (event) => handleUpdateAppIcon(selectedIconAppPkg, event.target.result); reader.readAsDataURL(file)
+  const handleUpdateAppIcon = (packageId, newIcon) => {
+    updateApps(apps => apps.map(app => app.packageId === packageId ? withCustomIcon(app, newIcon) : app))
+  }
+
+  const handleResetAppIcon = () => {
+    updateApps(apps => apps.map(app => app.packageId === selectedIconAppPkg ? withoutCustomIcon(app, isNative) : app))
+    useAppsStore.getState().loadNativeApps()
+  }
+
+  const readFile = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = reject
+    reader.readAsDataURL(file)
+  })
+
+  const handleCustomIconUpload = async (e) => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (!file || !selectedIconAppPkg) return
+    const icon = await shrinkIcon(await readFile(file))
+    if (icon) handleUpdateAppIcon(selectedIconAppPkg, icon)
+    else alert('This image could not be used.')
   }
 
   const handleIconPackUpload = async (e) => {
-    const file = e.target.files?.[0]; if (!file) return
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
     try {
       const { default: JSZip } = await import('jszip')
-      const zip = new JSZip(), contents = await zip.loadAsync(file)
-      let updatedApps = [...(installedApps || [])], matchCount = 0
+      const contents = await new JSZip().loadAsync(file)
+      const apps = useAppsStore.getState().installedApps || []
+      const iconMap = {}
       for (const [filename, fileData] of Object.entries(contents.files)) {
-        if (fileData.dir || !filename.match(/\.(png|jpg|jpeg|webp|svg)$/i)) continue
-        const baseName = filename.split('/').pop().replace(/\.(png|jpg|jpeg|webp|svg)$/i, '').replace(/_/g, '.')
-        const idx = updatedApps.findIndex(app => app.packageId.toLowerCase() === baseName.toLowerCase() || app.label.toLowerCase() === baseName.toLowerCase())
-        if (idx !== -1) { const blob = await fileData.async('blob'); const base64 = await new Promise(r => { const reader = new FileReader(); reader.onload = (e) => r(e.target.result); reader.readAsDataURL(blob) }); updatedApps[idx] = { ...updatedApps[idx], icon: base64 }; matchCount++ }
+        const match = !fileData.dir && filename.match(/([^/]+)\.(png|jpg|jpeg|webp|svg)$/i)
+        if (!match) continue
+        const names = [match[1].toLowerCase(), match[1].replace(/_/g, '.').toLowerCase()]
+        const app = apps.find(a => names.includes((a.rawPackageId || a.packageId || '').toLowerCase()) || names.includes((a.label || '').toLowerCase()))
+        if (!app) continue
+        const ext = match[2].toLowerCase()
+        const type = ext === 'svg' ? 'svg+xml' : ext === 'jpg' ? 'jpeg' : ext
+        const icon = await shrinkIcon(`data:image/${type};base64,${await fileData.async('base64')}`)
+        if (icon) iconMap[app.rawPackageId || app.packageId] = icon
       }
-      if (matchCount > 0) {
-        useAppsStore.getState().setInstalledApps(updatedApps)
-        if (typeof setInstalledApps === 'function') setInstalledApps(updatedApps)
-        alert(`Successfully applied ${matchCount} icons!`)
-      } else { alert("No matching icons found.") }
-    } catch { alert("Failed to parse ZIP.") }
+      const result = applyIconPack(apps, iconMap, isNative)
+      if (result.matched > 0) {
+        updateApps(result.apps)
+        rememberPack('ZIP')
+        alert(`Changed ${result.matched} app icons.`)
+      } else {
+        alert('No matching icons found.')
+      }
+    } catch { alert('Failed to read the ZIP file.') }
   }
 
   return (
@@ -186,7 +205,7 @@ export default function AppIconsSection({ expandedSections, toggleSection, insta
                 <label htmlFor="custom-app-icon-file-input" className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-primary-fixed-dim/30 bg-primary-fixed-dim/10 text-primary-fixed-dim hover:bg-primary-fixed-dim/20 cursor-pointer font-bold text-[10px] uppercase active:scale-95 transition-transform">
                   <span className="material-symbols-outlined text-[10px]">upload_file</span>Upload Image
                 </label>
-                <button onClick={() => { if (!selectedIconAppPkg) return; handleUpdateAppIcon(selectedIconAppPkg, DEFAULT_APP_ICONS[selectedIconAppPkg] || 'rocket_launch') }} className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-error/30 bg-error/10 text-error hover:bg-error/20 font-bold text-[10px] uppercase active:scale-95 transition-transform">
+                <button onClick={handleResetAppIcon} className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-error/30 bg-error/10 text-error hover:bg-error/20 font-bold text-[10px] uppercase active:scale-95 transition-transform">
                   <span className="material-symbols-outlined text-xs">restart_alt</span>RESET
                 </button>
               </div>

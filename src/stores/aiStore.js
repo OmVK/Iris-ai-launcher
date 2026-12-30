@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import { SecureStorage } from '../utils/secureStorage'
 import { getLS } from '../utils/storage'
-import { syncAIConfig, getAIConfig, syncActivationConfig } from '../components/LauncherPlugin'
+import { syncAIConfig, getAIConfig, syncActivationConfig, clearAIKeys } from '../components/LauncherPlugin'
+import { useThemeStore } from './themeStore'
+import { setAssistantGestureSlot } from '../utils/gestureMap'
 import { fetchLiveGeminiModels, fetchLiveGroqModels, isDiscontinuedGeminiModel, sanitizeGeminiModelId } from '../utils/modelResolver'
 
 function getInitialGeminiModel() {
@@ -16,6 +18,14 @@ function getInitialGeminiModel() {
 function syncToNative(backend, geminiKey, groqKey, model, groqModel) {
   const key = backend === 'GROQ' ? groqKey : geminiKey
   syncAIConfig(backend, key, model, geminiKey, groqKey, groqModel).catch(() => {})
+}
+
+function syncKeyChange(name, value, get) {
+  const cleared = value && value.trim() ? Promise.resolve() : clearAIKeys({ [name]: true })
+  cleared.finally(() => {
+    const { llmBackend, geminiKey, groqKey, geminiModel, groqModel } = get()
+    syncToNative(llmBackend, geminiKey, groqKey, geminiModel, groqModel)
+  })
 }
 
 export const useAIStore = create((set, get) => ({
@@ -96,7 +106,7 @@ export const useAIStore = create((set, get) => ({
     SecureStorage.setItem('gemini_api_key', v).catch(() => {
       set({ geminiKey: prev })
     })
-    syncToNative(get().llmBackend, v, get().groqKey, get().geminiModel, get().groqModel)
+    syncKeyChange('gemini', v, get)
     if (v && v.trim()) {
       fetchLiveGeminiModels(v).then((list) => {
         if (Array.isArray(list) && list.length > 0 && !list.includes(get().geminiModel)) {
@@ -111,7 +121,7 @@ export const useAIStore = create((set, get) => ({
     SecureStorage.setItem('groq_api_key', v).catch(() => {
       set({ groqKey: prev })
     })
-    syncToNative(get().llmBackend, get().geminiKey, v, get().geminiModel, get().groqModel)
+    syncKeyChange('groq', v, get)
     if (v && v.trim()) {
       fetchLiveGroqModels(v).then((list) => {
         if (Array.isArray(list) && list.length > 0 && !list.includes(get().groqModel)) {
@@ -138,7 +148,11 @@ export const useAIStore = create((set, get) => ({
     set({ groqModel: v })
     syncToNative(get().llmBackend, get().geminiKey, get().groqKey, get().geminiModel, v)
   },
-  setVoiceEnabled: (v) => { localStorage.setItem('iris_voice_enabled', v); set({ voiceEnabled: v }) },
+  setVoiceEnabled: (v) => {
+    localStorage.setItem('iris_voice_enabled', v)
+    localStorage.setItem('assistant_tts_enabled', String(v))
+    set({ voiceEnabled: v })
+  },
   setVoicePitch: (v) => { localStorage.setItem('iris_voice_pitch', v); set({ voicePitch: v }) },
   setVoiceRate: (v) => { localStorage.setItem('iris_voice_rate', v); set({ voiceRate: v }) },
   setVoiceTimbre: (v) => { localStorage.setItem('iris_voice_timbre', v); set({ voiceTimbre: v }) },
@@ -148,7 +162,8 @@ export const useAIStore = create((set, get) => ({
     localStorage.setItem('iris_assistant_activation_mode', mode)
     localStorage.setItem('iris_wake_word_enabled', String(isHeyIris))
     localStorage.setItem('iris_shake_wake_enabled', String(isShake))
-    localStorage.setItem('iris_dock_hold_assistant', String(mode === 'DOCK_HOLD'))
+    useThemeStore.getState().setDockHoldAssistant(mode === 'DOCK_HOLD')
+    if (mode !== 'HOME_GESTURE') setAssistantGestureSlot(null)
     set({
       assistantActivationMode: mode,
       wakeWordEnabled: isHeyIris,

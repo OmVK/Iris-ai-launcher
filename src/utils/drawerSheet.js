@@ -27,7 +27,7 @@ export function positionDrawerSheet(sheetEl, mainEl, y, vh) {
   lastMoveAt = performance.now()
   sheetEl.style.transition = 'none'
   sheetEl.style.transformOrigin = 'bottom center'
-  sheetEl.style.transform = `translate3d(0, ${top.toFixed(2)}px, 0) scale3d(${(0.9 + p * 0.1).toFixed(4)}, ${(0.92 + p * 0.08).toFixed(4)}, 1)`
+  sheetEl.style.transform = `translate3d(0, ${((1 - p) * 100).toFixed(3)}%, 0) scale3d(${(0.9 + p * 0.1).toFixed(4)}, ${(0.92 + p * 0.08).toFixed(4)}, 1)`
   if (mainEl) {
     const s = (1 - p * 0.06).toFixed(4)
     mainEl.style.transition = 'none'
@@ -53,17 +53,24 @@ export function settleDrawerSheet(sheetEl, mainEl, { open, from, velocity = 0, v
   if (mainEl) mainEl.style.pointerEvents = open ? 'none' : 'auto'
 
   let finished = false
-  const stop = animateSpring({
+  let stop = null
+  const finish = () => {
+    if (finished) return
+    finished = true
+    if (stop) stop()
+    cancelMotion = null
+    restDrawerSheet(sheetEl, mainEl, open)
+  }
+  stop = animateSpring({
     from,
     to: open ? 0 : vh,
     velocity,
     ...SPRING_PRESETS.genie,
-    onUpdate: (y) => positionDrawerSheet(sheetEl, mainEl, y, vh),
-    onComplete: () => {
-      finished = true
-      cancelMotion = null
-      restDrawerSheet(sheetEl, mainEl, open)
+    onUpdate: (y) => {
+      positionDrawerSheet(sheetEl, mainEl, y, vh)
+      if (open ? y <= 0 : y >= vh) finish()
     },
+    onComplete: finish,
   })
   if (!finished) cancelMotion = stop
 }

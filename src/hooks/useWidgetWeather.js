@@ -2,12 +2,15 @@ import { useState, useEffect, useCallback } from 'react'
 import { Geolocation } from '@capacitor/geolocation'
 import { fetchDetailedWeather, getWeatherLocationName, isWeatherCityChosen } from '../utils/weather'
 import PowerSaveManager from '../utils/PowerSaveManager'
+import { formatClock } from '../utils/clockFormat'
+import { useThemeStore } from '../stores/themeStore'
 
 export default function useWidgetWeather({ isAppActive, activePage, powerSaveMode }) {
   const [weatherCity, setWeatherCity] = useState(getWeatherLocationName)
   const [weatherData, setWeatherData] = useState(null)
   const [isWeatherStale, setIsWeatherStale] = useState(false)
   const [isWeatherLoading, setIsWeatherLoading] = useState(false)
+  const use24HourClock = useThemeStore(s => s.use24HourClock)
   const [weatherLocalTime, setWeatherLocalTime] = useState('')
 
   useEffect(() => {
@@ -15,7 +18,7 @@ export default function useWidgetWeather({ isAppActive, activePage, powerSaveMod
     let intervalId
     if (isAppActive && activePage === 'widgets') {
       const updateClock = () =>
-        setWeatherLocalTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }))
+        setWeatherLocalTime(formatClock(new Date(), { use24: use24HourClock }))
       updateClock()
       const msUntilNextMinute = 60000 - (Date.now() % 60000)
       timeoutId = setTimeout(() => {
@@ -27,7 +30,7 @@ export default function useWidgetWeather({ isAppActive, activePage, powerSaveMod
       if (timeoutId) clearTimeout(timeoutId)
       if (intervalId) clearInterval(intervalId)
     }
-  }, [isAppActive, activePage, powerSaveMode])
+  }, [isAppActive, activePage, powerSaveMode, use24HourClock])
 
   const fetchWeather = useCallback(async () => {
     setIsWeatherLoading(true)

@@ -4,6 +4,7 @@ import { useThemeStore } from '../stores/themeStore'
 import { useAssistantStore } from '../stores/assistantStore'
 import { useNotificationStore } from '../stores/notificationStore'
 import HapticFeedback from '../utils/HapticFeedback'
+import { pickDockTabs } from '../utils/dockTabs'
 
 export default function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
   const { dockColumns, dockBackground, dockHoldAssistant } = useThemeStore(useShallow(s => ({ dockColumns: s.dockColumns, dockBackground: s.dockBackground, dockHoldAssistant: s.dockHoldAssistant })))
@@ -58,7 +59,7 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
     startCollapseTimer()
   }, [startCollapseTimer])
 
-  const tabsToRender = tabs.slice(0, dockColumns)
+  const tabsToRender = pickDockTabs(tabs, dockColumns)
   
   const expWidth = 360
   const expHeight = 68

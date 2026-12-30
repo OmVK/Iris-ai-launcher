@@ -212,7 +212,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs text-red-400 font-mono-data">FACTORY RESET</p>
-            <p className="text-[11px] text-white/30 font-mono-data">Erase all configuration and settings</p>
+            <p className="text-[11px] text-white/30 font-mono-data">Resets settings only. Your files, chats, notes, tasks, apps and API keys stay.</p>
           </div>
           <button
             type="button"

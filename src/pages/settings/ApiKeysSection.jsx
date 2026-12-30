@@ -1,23 +1,30 @@
 import { useState, useEffect } from 'react'
 import SettingsSection from './SettingsSection'
 import { SecureStorage } from '../../utils/secureStorage'
-import { useAIStore } from '../../stores/aiStore'
 import { fetchLiveGeminiModels, isDiscontinuedGeminiModel } from '../../utils/modelResolver'
 
 export default function ApiKeysSection({ expandedSections, toggleSection, geminiKey, setGeminiKey, groqKey, setGroqKey, embedded = false }) {
+  const [geminiDraft, setGeminiDraft] = useState(geminiKey || '')
+  const [groqDraft, setGroqDraft] = useState(groqKey || '')
   const [nvidiaKey, setNvidiaKey] = useState('')
+  const [savedNvidia, setSavedNvidia] = useState('')
   const [saveStatus, setSaveStatus] = useState('')
   const [testResult, setTestResult] = useState(null)
 
   useEffect(() => {
     (async () => {
-      setNvidiaKey(await SecureStorage.getItem('nvidia_api_key') || '')
+      const stored = await SecureStorage.getItem('nvidia_api_key') || ''
+      setNvidiaKey(stored)
+      setSavedNvidia(stored)
     })()
   }, [])
 
+  useEffect(() => { setGeminiDraft(geminiKey || '') }, [geminiKey])
+  useEffect(() => { setGroqDraft(groqKey || '') }, [groqKey])
+
   const handleSaveKeys = async () => {
-    const cleanGemini = (geminiKey || '').trim()
-    const cleanGroq = (groqKey || '').trim()
+    const cleanGemini = geminiDraft.trim()
+    const cleanGroq = groqDraft.trim()
     const cleanNvidia = (nvidiaKey || '').trim()
     setGeminiKey(cleanGemini)
     setGroqKey(cleanGroq)
@@ -26,7 +33,7 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
       SecureStorage.setItem('groq_api_key', cleanGroq),
       SecureStorage.setItem('nvidia_api_key', cleanNvidia),
     ])
-    await useAIStore.getState().loadKeys().catch(() => {})
+    setSavedNvidia(cleanNvidia)
     const failures = results.filter(r => r.status === 'rejected')
     if (failures.length > 0) {
       setSaveStatus(`SAVED (${3 - failures.length}/3) — ${failures.length} FAILED`)
@@ -39,7 +46,10 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
   const handleResetKeys = () => {
     setGeminiKey('')
     setGroqKey('')
+    setGeminiDraft('')
+    setGroqDraft('')
     setNvidiaKey('')
+    setSavedNvidia('')
     ;['gemini_api_key', 'groq_api_key', 'nvidia_api_key'].forEach(k => SecureStorage.removeItem(k))
     setSaveStatus('API CREDENTIALS ERASED')
     setTestResult(null)
@@ -68,8 +78,9 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
   const keyEntries = [
     {
       label: 'GEMINI_API_KEY',
-      value: geminiKey,
-      onChange: setGeminiKey,
+      value: geminiDraft,
+      saved: geminiKey,
+      onChange: setGeminiDraft,
       placeholder: 'AIzaSy... (Google AI Studio Key)',
       test: async (val) => {
         const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', { headers: { 'x-goog-api-key': val } })
@@ -83,8 +94,9 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
     },
     {
       label: 'GROQ_API_KEY',
-      value: groqKey,
-      onChange: setGroqKey,
+      value: groqDraft,
+      saved: groqKey,
+      onChange: setGroqDraft,
       placeholder: 'gsk_... (Groq Cloud LPU Key)',
       test: async (val) => {
         const res = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: `Bearer ${val}` } })
@@ -99,6 +111,7 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
     {
       label: 'NVIDIA_NIM_API_KEY',
       value: nvidiaKey,
+      saved: savedNvidia,
       onChange: setNvidiaKey,
       placeholder: 'nvapi-... (NVIDIA NIM Key)',
       test: async (val) => {
@@ -139,11 +152,11 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
             <div className="flex items-center gap-1.5">
               <span className="font-mono-data font-bold">{k.label}</span>
               <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded border ${
-                k.value?.trim()
+                k.saved?.trim()
                   ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
                   : 'bg-white/5 border-white/15 text-white/40'
               }`}>
-                {k.value?.trim() ? 'CONFIGURED' : 'EMPTY'}
+                {k.saved?.trim() ? 'SAVED' : 'EMPTY'}
               </span>
             </div>
             <button

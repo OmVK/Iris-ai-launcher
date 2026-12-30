@@ -6,8 +6,9 @@ import VoiceSettingsSection from './VoiceSettingsSection'
 import ApiKeysSection from './ApiKeysSection'
 import { useAIStore } from '../../stores/aiStore'
 import { useAssistantStore } from '../../stores/assistantStore'
-import { useThemeStore } from '../../stores/themeStore'
 import HapticFeedback from '../../utils/HapticFeedback'
+import useHapticsSetting from '../../hooks/useHapticsSetting'
+import { GESTURE_MAP_EVENT, getAssistantGestureSlot, setAssistantGestureSlot } from '../../utils/gestureMap'
 import {
   requestDefaultLauncher,
   openSystemSettings,
@@ -57,45 +58,6 @@ const HOME_GESTURE_OPTIONS = [
   { id: 'two_finger_swipe_up', label: '2-FINGER UP' },
 ]
 
-function getActiveAssistantGesture() {
-  try {
-    const raw = localStorage.getItem('iris_gesture_map')
-    if (!raw) return 'double_tap'
-    const map = JSON.parse(raw)
-    for (const slot of ['double_tap', 'long_press_empty', 'two_finger_swipe_up']) {
-      if (map?.[slot]?.action === 'assistant') return slot
-    }
-  } catch {}
-  return 'double_tap'
-}
-
-function setAssistantGestureSlot(slotId) {
-  try {
-    const defaults = {
-      swipe_up: { action: 'open_drawer' },
-      swipe_down: { action: 'notifications' },
-      double_tap: { action: 'open_search' },
-      swipe_left: { action: 'do_nothing' },
-      swipe_right: { action: 'do_nothing' },
-      long_press_empty: { action: 'do_nothing' },
-      pinch_in: { action: 'do_nothing' },
-      two_finger_swipe_up: { action: 'do_nothing' },
-      two_finger_swipe_down: { action: 'do_nothing' },
-    }
-    const raw = localStorage.getItem('iris_gesture_map')
-    const map = raw ? { ...defaults, ...JSON.parse(raw) } : { ...defaults }
-    for (const s of ['double_tap', 'long_press_empty', 'two_finger_swipe_up']) {
-      if (map[s]?.action === 'assistant') {
-        map[s] = { action: s === 'double_tap' ? 'open_search' : 'do_nothing' }
-      }
-    }
-    if (slotId && slotId !== 'NONE') {
-      map[slotId] = { action: 'assistant' }
-    }
-    localStorage.setItem('iris_gesture_map', JSON.stringify(map))
-  } catch {}
-}
-
 export default function IrisAssistantHubSection({
   expandedSections,
   toggleSection,
@@ -116,8 +78,8 @@ export default function IrisAssistantHubSection({
 }) {
   const [activeTab, setActiveTab] = useState('HOME_ROLES')
   const [roleStatus, setRoleStatus] = useState({ isDefaultHome: false, isDefaultAssistant: false })
-  const [haptics, setHaptics] = useState(() => HapticFeedback.isEnabled())
-  const [homeGestureSlot, setHomeGestureSlot] = useState(getActiveAssistantGesture)
+  const [haptics, setHaptics] = useHapticsSetting()
+  const [homeGestureSlot, setHomeGestureSlot] = useState(getAssistantGestureSlot)
 
   const {
     voiceEnabled,
@@ -138,7 +100,11 @@ export default function IrisAssistantHubSection({
     togglePrivate,
   } = useAssistantStore()
 
-  const { setDockHoldAssistant } = useThemeStore()
+  useEffect(() => {
+    const sync = () => setHomeGestureSlot(getAssistantGestureSlot())
+    window.addEventListener(GESTURE_MAP_EVENT, sync)
+    return () => window.removeEventListener(GESTURE_MAP_EVENT, sync)
+  }, [])
 
   const refreshRoleStatus = useCallback(async () => {
     const res = await getAssistantAndHomeRoleStatus()
@@ -164,30 +130,12 @@ export default function IrisAssistantHubSection({
   const handleSelectActivationMode = (mode) => {
     HapticFeedback.light()
     setAssistantActivationMode(mode)
-    setDockHoldAssistant(mode === 'DOCK_HOLD')
-    if (mode === 'HOME_GESTURE') {
-      const slot = homeGestureSlot || 'double_tap'
-      setAssistantGestureSlot(slot)
-      setHomeGestureSlot(slot)
-    } else {
-      setAssistantGestureSlot('NONE')
-    }
+    if (mode === 'HOME_GESTURE') setAssistantGestureSlot(homeGestureSlot || 'double_tap')
   }
 
   const handleHomeGestureSelect = (slotId) => {
     HapticFeedback.light()
-    setHomeGestureSlot(slotId)
     setAssistantGestureSlot(slotId)
-  }
-
-  const handleToggleVoice = (v) => {
-    setVoiceEnabled(v)
-    try { localStorage.setItem('assistant_tts_enabled', v.toString()) } catch {}
-  }
-
-  const handleHapticsChange = (val) => {
-    HapticFeedback.setEnabled(val)
-    setHaptics(val)
   }
 
   const handleSetDefaultHome = async () => {
@@ -346,8 +294,8 @@ export default function IrisAssistantHubSection({
             </div>
 
             <div className="pt-2 border-t border-white/10 space-y-2 font-mono-data text-xs">
-              <SettingToggle label="Spoken Voice Replies (Home & Iris AI)" sublabel="Read answers aloud" icon="volume_up" value={voiceEnabled} onChange={handleToggleVoice} />
-              <SettingToggle label="Haptic Vibration Feedback" sublabel="Vibrate on touch and replies" icon="sensors" value={haptics} onChange={handleHapticsChange} />
+              <SettingToggle label="Spoken Voice Replies (Home & Iris AI)" sublabel="Read answers aloud" icon="volume_up" value={voiceEnabled} onChange={setVoiceEnabled} />
+              <SettingToggle label="Haptic Vibration Feedback" sublabel="Vibrate on touch and replies" icon="sensors" value={haptics} onChange={setHaptics} />
               <SettingToggle label="Show App Drawer Search Bar" sublabel="Search box at the top of the drawer" icon="search" value={showDrawerSearch} onChange={setShowDrawerSearch} />
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { hasWebSpeech, pickWebVoice } from '../utils/webVoice'
 import { useEffect, useRef, useCallback } from 'react'
 import { registerPlugin } from '@capacitor/core'
 import { useAssistantStore } from '../stores/assistantStore'
@@ -320,7 +321,7 @@ export default function useVoiceEngine() {
     const effectivePitch = Math.max(0.1, Math.min(2.0, voicePitch * pitchMod))
 
     // 3. PROVIDER: NATIVE (Android Google TTS)
-    if (currentProvider === 'NATIVE' || (isNative && currentProvider !== 'WEB')) {
+    if (currentProvider === 'NATIVE' || (isNative && (currentProvider !== 'WEB' || !hasWebSpeech()))) {
       try {
         if (setVoiceSettingsNative) setVoiceSettingsNative(voicePitch, voiceRate, voiceTimbre)
         await speakTextNative(text)
@@ -340,23 +341,7 @@ export default function useVoiceEngine() {
       const utterance = new SpeechSynthesisUtterance(text)
       const voices = window.speechSynthesis.getVoices()
 
-      let selectedVoice = null
-      if (voiceTimbre === 'british_female') {
-        selectedVoice = voices.find(v => v.lang.startsWith('en-GB') && (v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('hazel') || v.name.toLowerCase().includes('victoria') || v.name.toLowerCase().includes('emma'))) ||
-          voices.find(v => v.lang.startsWith('en-GB'))
-      } else if (voiceTimbre === 'british_male') {
-        selectedVoice = voices.find(v => v.lang.startsWith('en-GB') && (v.name.toLowerCase().includes('male') || v.name.toLowerCase().includes('george') || v.name.toLowerCase().includes('oliver'))) ||
-          voices.find(v => v.lang.startsWith('en-GB'))
-      } else if (voiceTimbre === 'natural_male' || voiceTimbre === 'narrator') {
-        selectedVoice = voices.find(v => v.lang.startsWith('en') && (v.name.toLowerCase().includes('male') || v.name.toLowerCase().includes('david') || v.name.toLowerCase().includes('guy') || v.name.toLowerCase().includes('george')))
-      } else {
-        selectedVoice = voices.find(v => v.name.includes("Google US English") && v.name.includes("Natural")) ||
-          voices.find(v => v.name.includes("Natural") || v.name.includes("Aria") || v.name.includes("Samantha")) ||
-          voices.find(v => v.lang.startsWith("en-US")) ||
-          voices.find(v => v.lang.startsWith("en")) ||
-          voices[0]
-      }
-
+      const selectedVoice = pickWebVoice(voices, voiceTimbre)
       if (selectedVoice) utterance.voice = selectedVoice
       utterance.pitch = effectivePitch
       utterance.rate = voiceRate

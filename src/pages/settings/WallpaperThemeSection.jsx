@@ -4,7 +4,7 @@ import { SettingOptionGrid, SettingSlider } from './SettingControls'
 import { Capacitor } from '@capacitor/core'
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
 import WallpaperManager from '../../utils/WallpaperManager'
-import MaterialYou from '../../utils/MaterialYou'
+import PowerSaveManager from '../../utils/PowerSaveManager'
 import ThemePresets from '../../utils/ThemePresets'
 import { useThemeStore } from '../../stores/themeStore'
 
@@ -24,16 +24,23 @@ const LIVE_WALLPAPERS = [
   { id: 'NEON_PARTICLES', label: 'Constellations', desc: 'Pointer gravity networks', icon: 'star' }
 ]
 
-export default function WallpaperThemeSection({ expandedSections, toggleSection, themeColor, setThemeColor, wallpaper, setWallpaper, hasCustomWallpaper, setHasCustomWallpaper, activeLiveWallpaper, setActiveLiveWallpaper, glassOpacity: _glassOpacity, setGlassOpacity }) {
+export default function WallpaperThemeSection({ expandedSections, toggleSection, themeColor, setThemeColor, wallpaper, setWallpaper, hasCustomWallpaper, activeLiveWallpaper, setActiveLiveWallpaper, glassOpacity: _glassOpacity, setGlassOpacity }) {
   const [dailyRotation, setDailyRotation] = useState(WallpaperManager.shouldRotateDaily())
-  const [dynamicColor, setDynamicColor] = useState(MaterialYou.isDynamicColorEnabled())
+  const [photoError, setPhotoError] = useState('')
   const [_showPresets, setShowPresets] = useState(false)
   const presets = ThemePresets.getAllPresets()
   const {
     wallpaperBlur, wallpaperVignette, setWallpaperBlur, setWallpaperVignette,
     setGlobalIconTheme, setShowAppLabels, setUse24HourClock,
-    setPageTransitionEffect, setPageTransitionSpeed, setPageTransitionEasing
+    setPageTransitionEffect, setPageTransitionSpeed, setPageTransitionEasing,
+    dynamicColorEnabled, setDynamicColorEnabled, dynamicPalette, applyCustomPhoto
   } = useThemeStore()
+
+  const saveCustomPhoto = async (dataUrl) => {
+    const resized = await WallpaperManager.resizeForWallpaper(dataUrl)
+    const saved = await applyCustomPhoto(resized)
+    setPhotoError(saved ? '' : 'This photo could not be saved. Try a smaller one.')
+  }
 
   const handleCustomWallpaperUpload = async (e) => {
     try {
@@ -41,60 +48,16 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
         const image = await Camera.getPhoto({
           quality: 95, allowEditing: false, resultType: CameraResultType.DataUrl, source: CameraSource.Photos
         })
-        if (image.dataUrl) {
-          const resized = await WallpaperManager.resizeForWallpaper(image.dataUrl)
-          WallpaperManager.setCustomWallpaper(resized)
-          if (setHasCustomWallpaper) setHasCustomWallpaper(true)
-          setWallpaper('CUSTOM')
-          if (dynamicColor) {
-            MaterialYou.extractAndApplyFromWallpaper(resized)
-          }
-        }
+        if (image.dataUrl) await saveCustomPhoto(image.dataUrl)
       } else {
         const file = e.target.files?.[0]
         if (!file) return
         const reader = new FileReader()
-        reader.onload = async (event) => {
-          const resized = await WallpaperManager.resizeForWallpaper(event.target.result)
-          WallpaperManager.setCustomWallpaper(resized)
-          if (setHasCustomWallpaper) setHasCustomWallpaper(true)
-          setWallpaper('CUSTOM')
-          if (dynamicColor) {
-            MaterialYou.extractAndApplyFromWallpaper(resized)
-          }
-        }
+        reader.onload = (event) => saveCustomPhoto(event.target.result)
         reader.readAsDataURL(file)
+        e.target.value = ''
       }
     } catch (err) { console.error("Gallery picker error:", err) }
-  }
-
-  const handleWallpaperChange = (id) => {
-    setWallpaper(id)
-    if (id !== 'CUSTOM') {
-      if (setHasCustomWallpaper) setHasCustomWallpaper(false)
-    }
-    if (dynamicColor && id !== 'CUSTOM') {
-      const wp = WallpaperManager.WALLPAPERS.find(w => w.id === id)
-      if (wp) {
-        const colors = {
-          primary: themeColor === 'cyan' ? '#00dbe7' : themeColor === 'pink' ? '#ff007f' : '#39ff14',
-          secondary: '#0088aa',
-          tertiary: '#66f0ff',
-          surface: '#0a0e17',
-        }
-        MaterialYou.cacheColors(colors)
-        MaterialYou.applyDynamicColors(colors)
-      }
-    }
-  }
-
-  const handleDynamicColorToggle = (enabled) => {
-    setDynamicColor(enabled)
-    MaterialYou.setDynamicColorEnabled(enabled)
-    if (enabled) {
-      const cached = MaterialYou.getCachedColors()
-      if (cached) MaterialYou.applyDynamicColors(cached)
-    }
   }
 
   const handleBlurChange = (value) => {
@@ -108,6 +71,8 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
   const handleDailyRotation = (enabled) => {
     setDailyRotation(enabled)
     WallpaperManager.setDailyRotation(enabled)
+    const next = enabled && WallpaperManager.checkDailyRotation()
+    if (next) setWallpaper(next)
   }
 
   const handleApplyPreset = (preset) => {
@@ -150,13 +115,13 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <p className="text-[10px] text-on-surface-variant/40 uppercase">MATERIAL YOU DYNAMIC COLOR</p>
-          <button onClick={() => handleDynamicColorToggle(!dynamicColor)}
-            className={`w-8 h-4 rounded-full transition-colors ${dynamicColor ? 'bg-primary-fixed-dim' : 'bg-white/10'}`}>
-            <div className={`w-3.5 h-3.5 rounded-full bg-white shadow transition-transform ${dynamicColor ? 'translate-x-4' : 'translate-x-0.5'}`} />
+          <button onClick={() => setDynamicColorEnabled(!dynamicColorEnabled)}
+            className={`w-8 h-4 rounded-full transition-colors ${dynamicColorEnabled ? 'bg-primary-fixed-dim' : 'bg-white/10'}`}>
+            <div className={`w-3.5 h-3.5 rounded-full bg-white shadow transition-transform ${dynamicColorEnabled ? 'translate-x-4' : 'translate-x-0.5'}`} />
           </button>
         </div>
-        {dynamicColor && (
-          <p className="text-[10px] text-primary-fixed-dim/60 font-mono-data">Colors extracted from wallpaper</p>
+        {dynamicColorEnabled && (
+          <p className="text-[10px] text-primary-fixed-dim/60 font-mono-data">{dynamicPalette ? 'Color taken from your wallpaper' : 'This wallpaper has no color to use. Showing your theme color.'}</p>
         )}
       </div>
 
@@ -164,7 +129,7 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
         <p className="text-[10px] text-on-surface-variant/40 uppercase">SELECT LAUNCHER WALLPAPER BACKDROP</p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {WallpaperManager.WALLPAPERS.map(wp => (
-            <button key={wp.id} onClick={() => handleWallpaperChange(wp.id)}
+            <button key={wp.id} onClick={() => setWallpaper(wp.id)}
               className={`p-2 rounded border text-left transition-all active:scale-95 flex flex-col justify-between min-h-14 ${wallpaper === wp.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim shadow-[0_0_8px_rgba(var(--primary-rgb),0.15)]' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
               <span className="font-bold text-[10px]">{wp.label}</span>
               <span className="text-[10px] text-on-surface-variant/45 uppercase">{wp.desc}</span>
@@ -181,13 +146,15 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
               <span className="material-symbols-outlined text-xs">photo_camera</span>Choose Photo
             </button>
             {hasCustomWallpaper && (
-              <button onClick={() => handleWallpaperChange('CUSTOM')} className={`p-2 rounded border text-left transition-all active:scale-95 flex items-center justify-between h-9 flex-1 ${wallpaper === 'CUSTOM' ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
+              <button onClick={() => setWallpaper('CUSTOM')} className={`p-2 rounded border text-left transition-all active:scale-95 flex items-center justify-between h-9 flex-1 ${wallpaper === 'CUSTOM' ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
                 <span className="font-bold text-[10px]">Use Custom Wallpaper</span>
-                <span className="text-[10px] text-primary-fixed-dim/60 font-mono uppercase bg-primary-fixed-dim/10 px-1 py-0.5 rounded ml-2 shrink-0">ACTIVE</span>
+                <span className="text-[10px] text-primary-fixed-dim/60 font-mono uppercase bg-primary-fixed-dim/10 px-1 py-0.5 rounded ml-2 shrink-0">{wallpaper === 'CUSTOM' ? 'ACTIVE' : 'USE'}</span>
               </button>
             )}
           </div>
         </div>
+
+        {photoError && <p className="text-[10px] text-error">{photoError}</p>}
 
         <div className="pt-3 border-t border-white/5 flex flex-col gap-2">
           <div className="flex items-center justify-between">
@@ -206,6 +173,9 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
 
         <div className="pt-3 border-t border-white/5 flex flex-col gap-2">
           <p className="text-[10px] text-on-surface-variant/40 uppercase">OR USE A LIVE WALLPAPER</p>
+          {PowerSaveManager.shouldDisable('useWallpaper') && (
+            <p className="text-[10px] text-amber">Live wallpapers are off in the current power mode. Choose HIGH in Power Save Mode to see them.</p>
+          )}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {LIVE_WALLPAPERS.map(liveWp => (
               <button key={liveWp.id} onClick={() => setActiveLiveWallpaper(liveWp.id)} className={`p-2 rounded border text-left transition-all active:scale-95 flex flex-col justify-between min-h-14 ${activeLiveWallpaper === liveWp.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim shadow-[0_0_8px_rgba(var(--primary-rgb),0.15)]' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>

@@ -1,4 +1,6 @@
+import { packAppsForStorage, unpackStoredApps } from '../utils/appIconOverrides'
 import { create } from 'zustand'
+import { useThemeStore } from './themeStore'
 import { getInstalledApps, isNative } from '../components/LauncherPlugin'
 import { BUILTIN_APPS as DEFAULT_APPS } from '../utils/constants'
 import { mergeInstalledAppsList, buildResetAppsState } from '../utils/appsMergeUtils'
@@ -17,7 +19,7 @@ const loadApps = () => {
   try {
     const cached = localStorage.getItem('installed_apps')
     if (cached) {
-      const parsed = JSON.parse(cached)
+      const parsed = unpackStoredApps(cached)
       let mutated = false
       const filtered = []
       for (const app of parsed) {
@@ -32,7 +34,7 @@ const loadApps = () => {
         filtered.push(app)
       }
       if (mutated) {
-        localStorage.setItem('installed_apps', JSON.stringify(filtered))
+        localStorage.setItem('installed_apps', packAppsForStorage(filtered))
       }
       return filtered
     }
@@ -73,7 +75,7 @@ function persistInstalledAppsDeferred(apps) {
   if (persistAppsTimer) clearTimeout(persistAppsTimer)
   persistAppsTimer = setTimeout(() => {
     try {
-      localStorage.setItem('installed_apps', JSON.stringify(apps))
+      localStorage.setItem('installed_apps', packAppsForStorage(apps))
     } catch {}
     persistAppsTimer = null
   }, 250)
@@ -169,13 +171,24 @@ export const useAppsStore = create((set, get) => ({
       clearTimeout(persistAppsTimer)
       persistAppsTimer = null
     }
+    const current = get().installedApps || []
+    const { homeScreenFolders, setHomeScreenFolders } = useThemeStore.getState()
+    const summary = {
+      home: current.filter(app => app.isHome).length,
+      folders: homeScreenFolders.length,
+      hidden: get().hiddenApps.length,
+      icons: current.filter(app => app.customIcon).length,
+    }
     const resetApps = buildResetAppsState(get().installedApps || DEFAULT_APPS, isNative)
     try {
       localStorage.setItem(HIDDEN_APPS_KEY, JSON.stringify([]))
+      localStorage.setItem('iris_active_icon_pack', 'DEFAULT')
       localStorage.setItem('installed_apps', JSON.stringify(resetApps))
     } catch {}
+    setHomeScreenFolders([])
     set({ installedApps: resetApps, hiddenApps: [] })
     get().loadNativeApps()
+    return summary
   },
 
   loadNativeApps: async () => {

@@ -2,11 +2,12 @@ import { saveCustomWallpaperNative, isNative } from '../components/LauncherPlugi
 
 const WALLPAPER_KEY = 'wallpaper'
 const CUSTOM_WALLPAPER_KEY = 'custom_wallpaper'
+const SYSTEM_WALLPAPER_KEY = 'system_wallpaper'
+const WALLPAPER_SPLIT_KEY = 'iris_wallpaper_split'
 const WALLPAPER_BLUR_KEY = 'wallpaper_blur'
 const WALLPAPER_VIGNETTE_KEY = 'wallpaper_vignette'
 const DAILY_ROTATION_KEY = 'daily_wallpaper_rotation'
 const DAILY_ROTATION_LAST_KEY = 'daily_wallpaper_last_date'
-const _WALLPAPER_CACHE_KEY = 'wallpaper_cache'
 
 const WALLPAPERS = [
   { id: 'SYSTEM', label: 'Phone Wallpaper', desc: 'Android native wallpaper', type: 'system', css: (o) => `radial-gradient(ellipse at 50% 0%, rgba(10,14,23,${o}) 0%, rgba(2,6,23,${o}) 100%)` },
@@ -39,23 +40,32 @@ function getCustomWallpaper() {
   } catch { return null }
 }
 
-function setCustomWallpaper(dataUrl) {
+async function setCustomWallpaper(dataUrl) {
+  if (!dataUrl) return false
+  const streamUrl = isNative ? await saveCustomWallpaperNative(dataUrl).catch(() => null) : null
   try {
-    if (dataUrl && dataUrl.length > 5000000) return false
-    if (dataUrl) {
-      if (isNative && typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
-        saveCustomWallpaperNative(dataUrl).then((streamUrl) => {
-          if (streamUrl) {
-            try { localStorage.setItem(CUSTOM_WALLPAPER_KEY, streamUrl) } catch {}
-          }
-        }).catch(() => {})
-      }
-      localStorage.setItem(CUSTOM_WALLPAPER_KEY, dataUrl)
-    } else {
-      localStorage.removeItem(CUSTOM_WALLPAPER_KEY)
-    }
+    if (!streamUrl && dataUrl.length > 5000000) return false
+    localStorage.setItem(CUSTOM_WALLPAPER_KEY, streamUrl || dataUrl)
     return true
   } catch { return false }
+}
+
+function getActivePhoto(wallpaper) {
+  const key = wallpaper === 'CUSTOM' ? CUSTOM_WALLPAPER_KEY : wallpaper === 'SYSTEM' ? SYSTEM_WALLPAPER_KEY : null
+  if (!key) return ''
+  try { return localStorage.getItem(key) || '' } catch { return '' }
+}
+
+function moveOldSystemWallpaper() {
+  try {
+    if (localStorage.getItem(WALLPAPER_SPLIT_KEY)) return
+    localStorage.setItem(WALLPAPER_SPLIT_KEY, 'true')
+    if ((localStorage.getItem(WALLPAPER_KEY) || 'SYSTEM') !== 'SYSTEM' || localStorage.getItem(SYSTEM_WALLPAPER_KEY)) return
+    const old = localStorage.getItem(CUSTOM_WALLPAPER_KEY)
+    if (!old) return
+    localStorage.setItem(SYSTEM_WALLPAPER_KEY, old)
+    localStorage.removeItem(CUSTOM_WALLPAPER_KEY)
+  } catch {}
 }
 
 function getBlur() {
@@ -118,20 +128,22 @@ function shouldRotateDaily() {
 }
 
 function setDailyRotation(enabled) {
-  try { localStorage.setItem(DAILY_ROTATION_KEY, String(enabled)) } catch {}
+  try {
+    localStorage.setItem(DAILY_ROTATION_KEY, String(enabled))
+    localStorage.removeItem(DAILY_ROTATION_LAST_KEY)
+  } catch {}
 }
 
 function checkDailyRotation() {
-  if (!shouldRotateDaily()) return false
+  if (!shouldRotateDaily()) return null
   const today = new Date().toDateString()
   const lastDate = localStorage.getItem(DAILY_ROTATION_LAST_KEY)
-  if (lastDate === today) return false
+  if (lastDate === today) return null
   const wallpapers = getDailyRotationWallpapers()
   const dayOfYear = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 86400000)
   const wpIndex = dayOfYear % wallpapers.length
-  localStorage.setItem(WALLPAPER_KEY, wallpapers[wpIndex])
   localStorage.setItem(DAILY_ROTATION_LAST_KEY, today)
-  return true
+  return wallpapers[wpIndex]
 }
 
 function cropImage(dataUrl, cropX, cropY, cropWidth, cropHeight, outputWidth, outputHeight) {
@@ -177,6 +189,8 @@ export default {
   getWallpaperStyle,
   getCustomWallpaper,
   setCustomWallpaper,
+  getActivePhoto,
+  moveOldSystemWallpaper,
   getBlur,
   setBlur,
   getVignette,

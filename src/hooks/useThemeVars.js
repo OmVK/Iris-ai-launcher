@@ -9,14 +9,16 @@ const COLOR_MAP = {
   red: ['255, 23, 68', '#ff1744', '#ff4d6a'],
 }
 
-export default function useThemeVars({ themeColor, glassOpacity, darkGlassTheme, textSize }) {
+export default function useThemeVars({ themeColor, dynamicPalette, glassOpacity, darkGlassTheme, textSize }) {
   useEffect(() => {
-    const [rgb, hex, hexSec] = COLOR_MAP[themeColor] || COLOR_MAP.cyan
+    const [rgb, hex, hexSec] = dynamicPalette?.primaryRgb
+      ? [dynamicPalette.primaryRgb, dynamicPalette.primary, dynamicPalette.secondary]
+      : (COLOR_MAP[themeColor] || COLOR_MAP.cyan)
     document.documentElement.style.setProperty('--primary-rgb', rgb)
     document.documentElement.style.setProperty('--primary-rgb-space', rgb.replace(/,\s*/g, ' '))
     document.documentElement.style.setProperty('--primary-color', hex)
     document.documentElement.style.setProperty('--primary-color-secondary', hexSec)
-  }, [themeColor])
+  }, [themeColor, dynamicPalette])
 
   useEffect(() => {
     document.documentElement.style.setProperty('--glass-opacity', glassOpacity / 100)

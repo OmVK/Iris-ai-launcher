@@ -1,10 +1,12 @@
 import { create } from 'zustand'
 import { getLS, getLSNum, getLSBool } from '../utils/storage'
 import { getSystemWallpaper, saveCustomWallpaperNative, isNative } from '../components/LauncherPlugin'
+import WallpaperManager from '../utils/WallpaperManager'
+import MaterialYou from '../utils/MaterialYou'
 
 const currentWpMode = getLS('wallpaper', 'SYSTEM')
+WallpaperManager.moveOldSystemWallpaper()
 const existingCustomWp = getLS('custom_wallpaper', '')
-const shouldSyncWallpaper = (currentWpMode === 'VOID' || currentWpMode === 'SYSTEM') && (!existingCustomWp || existingCustomWp.startsWith('data:image/'))
 
 export const useThemeStore = create((set, get) => ({
   themeColor: getLS('theme_color', 'cyan'),
@@ -20,6 +22,9 @@ export const useThemeStore = create((set, get) => ({
       return !!cw
     } catch { return false }
   })(),
+  wallpaperVersion: 0,
+  dynamicColorEnabled: MaterialYou.isDynamicColorEnabled(),
+  dynamicPalette: MaterialYou.getCachedColors(),
   dpiScale: getLSNum('dpi_scale', 100),
   textSize: getLSNum('text_size', 100),
   gridColumns: getLSNum('grid_columns', 5),
@@ -70,7 +75,24 @@ export const useThemeStore = create((set, get) => ({
   dockHoldAssistant: getLSBool('iris_dock_hold_assistant', false),
   notifPopupsEnabled: getLSBool('iris_notif_popups_enabled', true),
 
-  setThemeColor: (v) => { try { localStorage.setItem('theme_color', v) } catch {} set({ themeColor: v }) },
+  setThemeColor: (v) => {
+    try { localStorage.setItem('theme_color', v) } catch {}
+    MaterialYou.setDynamicColorEnabled(false)
+    set({ themeColor: v, dynamicColorEnabled: false })
+  },
+  setDynamicColorEnabled: (v) => {
+    MaterialYou.setDynamicColorEnabled(v)
+    set({ dynamicColorEnabled: v })
+    get().refreshDynamicPalette()
+  },
+  refreshDynamicPalette: async () => {
+    if (!get().dynamicColorEnabled) return
+    const wallpaper = get().wallpaper
+    const palette = await MaterialYou.getWallpaperPalette(wallpaper, WallpaperManager.getActivePhoto(wallpaper))
+    if (get().wallpaper !== wallpaper) return
+    MaterialYou.cacheColors(palette)
+    set({ dynamicPalette: palette })
+  },
   setGlassOpacity: (v) => { try { localStorage.setItem('glass_opacity', v) } catch {} set({ glassOpacity: v }) },
   setWallpaper: (v) => {
     try { localStorage.setItem('wallpaper', v) } catch {}
@@ -78,8 +100,15 @@ export const useThemeStore = create((set, get) => ({
     if (v === 'SYSTEM') {
       get().syncSystemWallpaper()
     }
+    get().refreshDynamicPalette()
   },
-  setHasCustomWallpaper: (v) => set({ hasCustomWallpaper: v }),
+  applyCustomPhoto: async (dataUrl) => {
+    const saved = await WallpaperManager.setCustomWallpaper(dataUrl)
+    if (!saved) return false
+    set(s => ({ hasCustomWallpaper: true, wallpaperVersion: s.wallpaperVersion + 1 }))
+    get().setWallpaper('CUSTOM')
+    return true
+  },
   setDpiScale: (v) => { try { localStorage.setItem('dpi_scale', v) } catch {} set({ dpiScale: v }) },
   setTextSize: (v) => { try { localStorage.setItem('text_size', v) } catch {} set({ textSize: v }) },
   setGridColumns: (v) => { try { localStorage.setItem('grid_columns', v) } catch {} set({ gridColumns: v }) },
@@ -117,7 +146,11 @@ export const useThemeStore = create((set, get) => ({
   setIconShape: (v) => { try { localStorage.setItem('icon_shape', v) } catch {} set({ iconShape: v }) },
   setDockColumns: (v) => { try { localStorage.setItem('dock_columns', v) } catch {} set({ dockColumns: v }) },
   setDockBackground: (v) => { try { localStorage.setItem('dock_background', v) } catch {} set({ dockBackground: v }) },
-  setHomeScreenFolders: (v) => { try { localStorage.setItem('home_screen_folders', JSON.stringify(v)) } catch {} set({ homeScreenFolders: v }) },
+  setHomeScreenFolders: (v) => {
+    const folders = typeof v === 'function' ? v(get().homeScreenFolders) : v
+    try { localStorage.setItem('home_screen_folders', JSON.stringify(folders)) } catch {}
+    set({ homeScreenFolders: folders })
+  },
   setWallpaperBlur: (v) => { try { localStorage.setItem('wallpaper_blur', v) } catch {} set({ wallpaperBlur: v }) },
   setWallpaperVignette: (v) => { try { localStorage.setItem('wallpaper_vignette', v) } catch {} set({ wallpaperVignette: v }) },
   setIslandProfile: (v) => { try { localStorage.setItem('iris_island_profile', v) } catch {} set({ islandProfile: v }) },
@@ -132,11 +165,9 @@ export const useThemeStore = create((set, get) => ({
       if (!isNative) return
       const result = await getSystemWallpaper()
       if (result?.wallpaper) {
-        try {
-          localStorage.setItem('custom_wallpaper', result.wallpaper)
-          localStorage.setItem('wallpaper', 'SYSTEM')
-        } catch {}
-        set({ wallpaper: 'SYSTEM', hasCustomWallpaper: true })
+        try { localStorage.setItem('system_wallpaper', result.wallpaper) } catch {}
+        set(s => ({ wallpaperVersion: s.wallpaperVersion + 1 }))
+        if (get().wallpaper === 'SYSTEM') get().refreshDynamicPalette()
       }
     } catch (e) {
       console.warn('System wallpaper sync failed:', e)
@@ -144,10 +175,10 @@ export const useThemeStore = create((set, get) => ({
   },
 }))
 
-if (shouldSyncWallpaper) {
-  const { syncSystemWallpaper } = useThemeStore.getState()
-  syncSystemWallpaper()
-} else if (isNative && existingCustomWp.startsWith('data:image/')) {
+if (currentWpMode === 'SYSTEM') {
+  setTimeout(() => useThemeStore.getState().syncSystemWallpaper(), WallpaperManager.getActivePhoto('SYSTEM') ? 4000 : 0)
+}
+if (isNative && existingCustomWp.startsWith('data:image/')) {
   saveCustomWallpaperNative(existingCustomWp).then((url) => {
     if (url) {
       try { localStorage.setItem('custom_wallpaper', url) } catch {}

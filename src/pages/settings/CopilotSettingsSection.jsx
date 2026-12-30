@@ -40,7 +40,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
     enabled: true,
     opacity: 55,
     timeoutSec: 3,
-    showOnHome: true,
+    showOnHome: false,
     pillSize: 'NORMAL',
     edgeSide: 'RIGHT',
     autoKeyboard: true,
@@ -208,6 +208,12 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
           />
         </div>
 
+        {settings.copilotStyle === 'KEYBOARD_BAR' && (
+          <p className="text-[10px] text-on-surface-variant/45">
+            The Keyboard Bar appears and hides with your keyboard. Auto-hide, pill size, edge side, Show on IRIS Home and Show Only When Typing are for Mini Bubble and Slim Edge.
+          </p>
+        )}
+
         <div className="space-y-1.5">
           <p className="text-[11px]">Auto-Hide Timeout</p>
           <SettingOptionGrid
@@ -248,7 +254,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
 
         <SettingToggle
           label="Show on IRIS Home"
-          sublabel="Fade out on the home screen"
+          sublabel="Also show it on the IRIS home screen"
           icon="home"
           value={settings.showOnHome}
           onChange={(v) => applySetting({ showOnHome: v })}

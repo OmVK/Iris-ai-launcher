@@ -4,6 +4,7 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { APP_VERSION } from './constants'
 import { encryptBackupPayload, decryptBackupPayload } from './encryptedBackup'
 import { PERSONAL_DATA_KEYS, mergeSavedData } from './backupMerge'
+import { SETTING_KEYS } from './settingKeys'
 import { isProtectedKey, secureDataReady, SecureStorage, VAULT_FILES_KEY } from './secureStorage'
 
 const BACKUP_VERSION = 1
@@ -22,7 +23,7 @@ async function createBackupBundle({ includePersonalData = false } = {}) {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)
       if (!key) continue
-      if (key === 'custom_wallpaper' || key.startsWith('CapacitorStorage') || isProtectedKey(key)) continue
+      if (key === 'custom_wallpaper' || key === 'system_wallpaper' || key.startsWith('CapacitorStorage') || isProtectedKey(key)) continue
       if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
       const val = localStorage.getItem(key)
       if (val !== null && val.length < 500000) {
@@ -35,7 +36,7 @@ async function createBackupBundle({ includePersonalData = false } = {}) {
     const { keys } = await Preferences.keys()
     for (const key of keys) {
       if (key.startsWith('CapacitorStorage')) continue
-      if (key === 'custom_wallpaper' || isProtectedKey(key)) continue
+      if (key === 'custom_wallpaper' || key === 'system_wallpaper' || isProtectedKey(key)) continue
       if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
       const { value } = await Preferences.get({ key })
       if (value !== null && !(key in bundle.localStorage)) {
@@ -209,27 +210,10 @@ export async function importBackup(filePathOrJson, options = {}) {
 }
 
 export async function resetToDefaults() {
-  const protectedKeys = ['custom_wallpaper', 'iris_setup_complete']
-
-  const { keys } = await Preferences.keys()
-  for (const key of keys) {
-    if (key.startsWith('CapacitorStorage')) continue
-    if (protectedKeys.includes(key)) continue
-    if (key.startsWith('iris_') || key.startsWith('iris_ds_')) {
-      await Preferences.remove({ key })
-      localStorage.removeItem(key)
-    }
-  }
-
-  for (const key of Object.keys(localStorage)) {
-    if (protectedKeys.includes(key)) continue
-    if (key.startsWith('iris_') || key.startsWith('iris_ds_')) {
-      localStorage.removeItem(key)
-    }
-  }
-
-  localStorage.removeItem(VAULT_FILES_KEY)
-
+  await Promise.all(SETTING_KEYS.map(key => {
+    localStorage.removeItem(key)
+    return Preferences.remove({ key })
+  }))
   return { success: true }
 }
 

@@ -59,3 +59,20 @@ test('the drawer reports when it is settling so other code leaves it alone', () 
   stopDrawerMotion()
   assert.equal(isDrawerSettling(), false)
 })
+
+test('the drawer position is relative to its own height so page zoom cannot leave it short', () => {
+  const sheet = element()
+  positionDrawerSheet(sheet, element(), 844, 844)
+  assert.match(sheet.style.transform, /^translate3d\(0, 100\.000%, 0\)/)
+  positionDrawerSheet(sheet, element(), 422, 844)
+  assert.match(sheet.style.transform, /^translate3d\(0, 50\.000%, 0\)/)
+})
+
+test('a closing drawer finishes as soon as it reaches the bottom', () => {
+  const sheet = element()
+  settleDrawerSheet(sheet, element(), { open: false, from: 0, velocity: 420, vh: 844 })
+  let frames = 0
+  while (isDrawerSettling() && frames < 300) { runFrames(1); frames++ }
+  assert.ok(frames < 22, `took ${frames} frames`)
+  assert.equal(sheet.style.transform, 'translate3d(0, 100%, 0)')
+})

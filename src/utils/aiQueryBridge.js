@@ -1,3 +1,4 @@
+import { formatClock } from './clockFormat'
 import { useAIStore } from '../stores/aiStore'
 import { useAssistantStore } from '../stores/assistantStore'
 import { SecureStorage } from './secureStorage'
@@ -116,7 +117,7 @@ function syncVoiceTurnToAssistantStore(userPrompt, aiReply, backendUsed, rawText
     const CleanPrompt = userPrompt.split('\n[REAL-TIME DEVICE OS ACTIONS')[0].trim()
     if (!store.isPrivateSession) {
       appendConversationTurn(CleanPrompt, rawText || aiReply)
-      const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      const nowTime = formatClock()
       store.setChatLog(prev => [
         ...prev,
         { id: `home_u_${Date.now()}`, time: nowTime, sender: 'USER', text: CleanPrompt, type: 'user' },
@@ -135,7 +136,7 @@ export function syncActionTurnToAssistantStore(userPrompt, actionReply) {
     const CleanPrompt = userPrompt.split('\n[REAL-TIME DEVICE OS ACTIONS')[0].trim()
     if (!store.isPrivateSession) {
       appendConversationTurn(CleanPrompt, actionReply)
-      const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      const nowTime = formatClock()
       store.setChatLog(prev => [
         ...prev,
         { id: `act_u_${Date.now()}`, time: nowTime, sender: 'USER', text: CleanPrompt, type: 'user' },

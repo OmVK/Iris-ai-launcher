@@ -41,12 +41,14 @@ import useAppGestures from './hooks/useAppGestures'
 import useAppEffects from './hooks/useAppEffects'
 import useThemeVars from './hooks/useThemeVars'
 import usePageRouter from './hooks/usePageRouter'
-import { isNative, isAccessibilityServiceEnabled, syncActivationConfig, consumePendingVoiceAssist, subscribeToVoiceAssistTrigger } from './components/LauncherPlugin'
+import { isNative, syncActivationConfig, consumePendingVoiceAssist, subscribeToVoiceAssistTrigger } from './components/LauncherPlugin'
 import { dataUriToBlob } from './utils/wallpaperBlobUrl'
 
 export default function App() {
   const { activePage, setActivePage, showChronoLock, setShowChronoLock, chronoTarget, setChronoTarget, isVaultUnlocked, setIsVaultUnlocked, showVaultExplorer, setShowVaultExplorer, vaultTab, setVaultTab, lockedApps, toggleAppLock, showArcSearch, setShowArcSearch, isAppActive, setIsAppActive, setupComplete, setSetupComplete } = useAppStore(useShallow(s => ({ activePage: s.activePage, setActivePage: s.setActivePage, showChronoLock: s.showChronoLock, setShowChronoLock: s.setShowChronoLock, chronoTarget: s.chronoTarget, setChronoTarget: s.setChronoTarget, isVaultUnlocked: s.isVaultUnlocked, setIsVaultUnlocked: s.setIsVaultUnlocked, showVaultExplorer: s.showVaultExplorer, setShowVaultExplorer: s.setShowVaultExplorer, vaultTab: s.vaultTab, setVaultTab: s.setVaultTab, lockedApps: s.lockedApps, toggleAppLock: s.toggleAppLock, showArcSearch: s.showArcSearch, setShowArcSearch: s.setShowArcSearch, isAppActive: s.isAppActive, setIsAppActive: s.setIsAppActive, setupComplete: s.setupComplete, setSetupComplete: s.setSetupComplete })))
   const { themeColor, glassOpacity, wallpaper, hasCustomWallpaper, dpiScale, textSize, showAppLabels, use24HourClock, globalIconTheme, activeLiveWallpaper, pageTransitionEffect, pageTransitionSpeed, pageTransitionEasing, fullscreenActive, darkGlassTheme, wallpaperBlur, wallpaperVignette, setThemeColor, setGlassOpacity } = useThemeStore(useShallow(s => ({ themeColor: s.themeColor, glassOpacity: s.glassOpacity, wallpaper: s.wallpaper, hasCustomWallpaper: s.hasCustomWallpaper, dpiScale: s.dpiScale, textSize: s.textSize, showAppLabels: s.showAppLabels, use24HourClock: s.use24HourClock, globalIconTheme: s.globalIconTheme, activeLiveWallpaper: s.activeLiveWallpaper, pageTransitionEffect: s.pageTransitionEffect, pageTransitionSpeed: s.pageTransitionSpeed, pageTransitionEasing: s.pageTransitionEasing, fullscreenActive: s.fullscreenActive, darkGlassTheme: s.darkGlassTheme, wallpaperBlur: s.wallpaperBlur, wallpaperVignette: s.wallpaperVignette, setThemeColor: s.setThemeColor, setGlassOpacity: s.setGlassOpacity })))
+  const wallpaperVersion = useThemeStore(s => s.wallpaperVersion)
+  const dynamicPalette = useThemeStore(s => s.dynamicColorEnabled ? s.dynamicPalette : null)
   const { llmBackend, setLlmBackend, geminiKey, geminiModel, groqKey, voicePitch, voiceRate, assistantActivationMode, shakeSensitivity } = useAIStore(useShallow(s => ({ llmBackend: s.llmBackend, setLlmBackend: s.setLlmBackend, geminiKey: s.geminiKey, geminiModel: s.geminiModel, groqKey: s.groqKey, voicePitch: s.voicePitch, voiceRate: s.voiceRate, assistantActivationMode: s.assistantActivationMode, shakeSensitivity: s.shakeSensitivity })))
   const { isLiveVoice, isListening, showVoiceOverlay, setShowVoiceOverlay, showLiveConfigModal, setShowLiveConfigModal, liveSetupEngine, setLiveSetupEngine, liveSetupKey, setLiveSetupKey } = useAssistantStore(useShallow(s => ({ isLiveVoice: s.isLiveVoice, isListening: s.isListening, showVoiceOverlay: s.showVoiceOverlay, setShowVoiceOverlay: s.setShowVoiceOverlay, showLiveConfigModal: s.showLiveConfigModal, setShowLiveConfigModal: s.setShowLiveConfigModal, liveSetupEngine: s.liveSetupEngine, setLiveSetupEngine: s.setLiveSetupEngine, liveSetupKey: s.liveSetupKey, setLiveSetupKey: s.setLiveSetupKey })))
   const { installedApps, setInstalledApps, loadNativeApps, resetToDefaults } = useAppsStore(useShallow(s => ({ installedApps: s.installedApps, setInstalledApps: s.setInstalledApps, loadNativeApps: s.loadNativeApps, resetToDefaults: s.resetToDefaults })))
@@ -99,9 +101,7 @@ export default function App() {
   }, [assistantActivationMode, shakeSensitivity])
 
   useEffect(() => {
-    if (assistantActivationMode !== 'WRIST_SHAKE') return undefined
-    let cancelled = false
-    let listenerRegistered = false
+    if (assistantActivationMode !== 'WRIST_SHAKE' || isNative) return undefined
     let shakeHits = 0
     let firstShakeTs = 0
     let lastPeakTs = 0
@@ -132,30 +132,15 @@ export default function App() {
       }
     }
 
-    const setupMotion = async () => {
-      if (isNative) {
-        try {
-          const nativeA11yActive = await isAccessibilityServiceEnabled()
-          if (cancelled || nativeA11yActive) return
-        } catch {}
-      }
-      if (!cancelled) {
-        window.addEventListener('devicemotion', onMotion)
-        listenerRegistered = true
-      }
-    }
-    setupMotion()
+    window.addEventListener('devicemotion', onMotion)
 
     return () => {
-      cancelled = true
-      if (listenerRegistered) {
-        window.removeEventListener('devicemotion', onMotion)
-      }
+      window.removeEventListener('devicemotion', onMotion)
     }
   }, [assistantActivationMode, shakeSensitivity, setShowVoiceOverlay, isAppActive])
 
   useEffect(() => {
-    if (assistantActivationMode !== 'HEY_IRIS' || !isAppActive || showVoiceOverlay || isListening || isLiveVoice) {
+    if (isNative || assistantActivationMode !== 'HEY_IRIS' || !isAppActive || showVoiceOverlay || isListening || isLiveVoice) {
       return undefined
     }
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
@@ -238,7 +223,7 @@ export default function App() {
   const aiBackend = useAIBackend(voiceEngine.speakText)
   voiceEngine.setSubmitPrompt(aiBackend.submitPrompt, aiBackend.isGeneratingRef, aiBackend.abortControllerRef)
 
-  useThemeVars({ themeColor, glassOpacity, darkGlassTheme, textSize })
+  useThemeVars({ themeColor, dynamicPalette, glassOpacity, darkGlassTheme, textSize })
   useAppEffects({ isAppActive, setIsAppActive, setShowChronoLock, setShowVaultExplorer, setIsVaultUnlocked, setShowLiveConfigModal, setActivePage, loadNativeApps, lockedApps, fullscreenActive, isVaultUnlocked, powerSaveMode })
   const { handleLaunchApp, handleTriggerVault, handleTriggerChronoLock } = usePageRouter({ setActivePage, setChronoTarget, setShowChronoLock, setShowVaultExplorer })
 
@@ -250,14 +235,13 @@ export default function App() {
   }, [loadNativeApps])
 
   useEffect(() => {
-    const needsPan = !showArcSearch && (activePage === 'assistant' || activePage === 'settings' || activePage === 'vault' || activePage === 'tools')
+    const needsPan = !showArcSearch && (activePage === 'assistant' || activePage === 'settings' || activePage === 'private' || activePage === 'iris_tools')
     import('./components/LauncherPlugin').then(({ setSoftInputMode }) => {
       setSoftInputMode(needsPan ? 'adjustPan' : 'adjustNothing')
     }).catch(() => {})
   }, [activePage, showArcSearch])
 
   useEffect(() => {
-    WallpaperManager.checkDailyRotation()
     if (PowerSaveManager.isEnabled()) return undefined
     const schedule = typeof requestIdleCallback === 'function'
       ? (cb) => requestIdleCallback(cb, { timeout: 6000 })
@@ -269,6 +253,12 @@ export default function App() {
     })
     return () => cancel(id)
   }, [])
+
+  useEffect(() => {
+    if (!isAppActive) return
+    const next = WallpaperManager.checkDailyRotation()
+    if (next) useThemeStore.getState().setWallpaper(next)
+  }, [isAppActive])
 
   useEffect(() => {
     const sheetEl = drawerSheetRef.current
@@ -347,7 +337,7 @@ export default function App() {
           activeLiveWallpaper={activeLiveWallpaper}
           fullscreenActive={fullscreenActive}
           onResetApps={resetToDefaults} llmBackend={llmBackend} setLlmBackend={setLlmBackend}
-          installedApps={installedApps} setInstalledApps={setInstalledApps} globalIconTheme={globalIconTheme}
+          installedApps={installedApps} globalIconTheme={globalIconTheme}
           pageTransitionEffect={pageTransitionEffect}
           pageTransitionSpeed={pageTransitionSpeed}
           pageTransitionEasing={pageTransitionEasing}
@@ -392,7 +382,7 @@ export default function App() {
   useEffect(() => {
     let createdObjectUrl = null
     try {
-      const raw = localStorage.getItem('custom_wallpaper') || ''
+      const raw = WallpaperManager.getActivePhoto(wallpaper)
       if (!raw) {
         setCustomWallpaperUrl(null)
         return undefined
@@ -416,20 +406,19 @@ export default function App() {
         try { URL.revokeObjectURL(createdObjectUrl) } catch {}
       }
     }
-  }, [wallpaper, hasCustomWallpaper])
+  }, [wallpaper, wallpaperVersion])
 
   const rootBgStyle = useMemo(() => {
-    const o = (bg, fg) => hasCustomWallpaper ? fg : bg
     const g = {
       VOID: '#020617',
-      CYBER: `radial-gradient(circle at center, rgba(15, 23, 42, ${o('1', '0.4')}) 0%, rgba(2, 6, 23, ${o('1', '0.85')}) 100%)`,
-      GRID: `linear-gradient(to bottom, rgba(2, 6, 23, ${o('1', '0.4')}), rgba(15, 23, 42, ${o('1', '0.85')}))`,
-      NEBULA: `radial-gradient(ellipse at top, rgba(30, 27, 75, ${o('1', '0.5')}) 0%, rgba(2, 6, 23, ${o('1', '0.85')}) 100%)`,
-      AURORA: `linear-gradient(135deg, rgba(2, 6, 23, ${o('1', '0.8')}) 0%, rgba(6, 78, 59, ${o('1', '0.45')}) 50%, rgba(2, 6, 23, ${o('1', '0.8')}) 100%)`,
-      FIBER: `linear-gradient(180deg, rgba(10, 14, 23, ${o('1', '0.6')}) 0%, rgba(20, 25, 35, ${o('1', '0.4')}) 50%, rgba(10, 14, 23, ${o('1', '0.7')}) 100%)`,
-      OCEAN: `linear-gradient(180deg, rgba(0, 20, 40, ${o('1', '0.8')}) 0%, rgba(0, 10, 20, ${o('1', '0.9')}) 100%)`,
-      SUNSET: `linear-gradient(180deg, rgba(40, 10, 20, ${o('1', '0.8')}) 0%, rgba(20, 5, 10, ${o('1', '0.9')}) 100%)`,
-      FOREST: `linear-gradient(180deg, rgba(5, 20, 10, ${o('1', '0.8')}) 0%, rgba(2, 10, 5, ${o('1', '0.9')}) 100%)`,
+      CYBER: `radial-gradient(circle at center, rgba(15, 23, 42, 1) 0%, rgba(2, 6, 23, 1) 100%)`,
+      GRID: `linear-gradient(to bottom, rgba(2, 6, 23, 1), rgba(15, 23, 42, 1))`,
+      NEBULA: `radial-gradient(ellipse at top, rgba(30, 27, 75, 1) 0%, rgba(2, 6, 23, 1) 100%)`,
+      AURORA: `linear-gradient(135deg, rgba(2, 6, 23, 1) 0%, rgba(6, 78, 59, 1) 50%, rgba(2, 6, 23, 1) 100%)`,
+      FIBER: `linear-gradient(180deg, rgba(10, 14, 23, 1) 0%, rgba(20, 25, 35, 1) 50%, rgba(10, 14, 23, 1) 100%)`,
+      OCEAN: `linear-gradient(180deg, rgba(0, 20, 40, 1) 0%, rgba(0, 10, 20, 1) 100%)`,
+      SUNSET: `linear-gradient(180deg, rgba(40, 10, 20, 1) 0%, rgba(20, 5, 10, 1) 100%)`,
+      FOREST: `linear-gradient(180deg, rgba(5, 20, 10, 1) 0%, rgba(2, 10, 5, 1) 100%)`,
       CUSTOM: 'transparent',
     }
     const getGrad = (type) => g[type] || '#020617'
@@ -448,7 +437,7 @@ export default function App() {
       bg.background = getGrad('VOID')
     }
     return bg
-  }, [wallpaper, hasCustomWallpaper, customWallpaperUrl])
+  }, [wallpaper, customWallpaperUrl])
 
   const wallpaperOverlayStyle = useMemo(() => {
     const s = { ...rootBgStyle, position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none' }

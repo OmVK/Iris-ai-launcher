@@ -34,6 +34,30 @@ function hslToRgb(h, s, l) {
   return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)]
 }
 
+const toHex = (rgb) => `#${rgb.map(c => c.toString(16).padStart(2, '0')).join('')}`
+
+export function paletteFromHue(h, s = 80, l = 60) {
+  const primary = hslToRgb(h, s, l)
+  return { primary: toHex(primary), secondary: toHex(hslToRgb(h, s, Math.min(l + 12, 85))), primaryRgb: primary.join(', ') }
+}
+
+export function pickAccent(colorBuckets) {
+  let best = null
+  for (const [key, count] of Object.entries(colorBuckets)) {
+    const [h, s, l] = rgbToHsl(...key.split(',').map(Number))
+    const score = count * s
+    if (s >= 15 && (!best || score > best.score)) best = { h, s, l, score }
+  }
+  return best ? paletteFromHue(best.h, Math.max(best.s, 55), Math.min(Math.max(best.l, 55), 72)) : null
+}
+
+const WALLPAPER_HUES = { NEBULA: 248, AURORA: 160, OCEAN: 205, SUNSET: 14, FOREST: 130 }
+
+async function getWallpaperPalette(wallpaper, photoUrl) {
+  if (photoUrl) return extractColorsFromImage(photoUrl)
+  return wallpaper in WALLPAPER_HUES ? paletteFromHue(WALLPAPER_HUES[wallpaper]) : null
+}
+
 function extractColorsFromImage(imageUrl) {
   return new Promise((resolve) => {
     const img = new Image()
@@ -58,61 +82,14 @@ function extractColorsFromImage(imageUrl) {
         if (a < 128) continue
         const brightness = (r + g + b) / 3
         if (brightness < 20 || brightness > 240) continue
-        const key = `${Math.round(r / 32) * 32},${Math.round(g / 32) * 32},${Math.round(b / 32) * 32}`
+        const key = [r, g, b].map(c => Math.min(255, Math.round(c / 32) * 32)).join(',')
         colorBuckets[key] = (colorBuckets[key] || 0) + 1
       }
-
-      const sorted = Object.entries(colorBuckets).sort((a, b) => b[1] - a[1])
-      if (sorted.length === 0) {
-        resolve({ primary: '#00dbe7', secondary: '#0088aa', tertiary: '#66f0ff', surface: '#0a0e17' })
-        return
-      }
-
-      const [pr, pg, pb] = sorted[0][0].split(',').map(Number)
-      const [h, s, l] = rgbToHsl(pr, pg, pb)
-
-      const secondaryH = (h + 30) % 360
-      const [sr, sg, sb] = hslToRgb(secondaryH, Math.min(s + 10, 100), Math.max(l - 10, 10))
-
-      const tertiaryH = (h + 180) % 360
-      const [tr, tg, tb] = hslToRgb(tertiaryH, Math.min(s + 5, 100), Math.max(l - 5, 10))
-
-      const surfaceH = (h + 210) % 360
-      const [surR, surG, surB] = hslToRgb(surfaceH, Math.min(s, 30), Math.max(l - 55, 5))
-
-      resolve({
-        primary: `#${pr.toString(16).padStart(2, '0')}${pg.toString(16).padStart(2, '0')}${pb.toString(16).padStart(2, '0')}`,
-        secondary: `#${sr.toString(16).padStart(2, '0')}${sg.toString(16).padStart(2, '0')}${sb.toString(16).padStart(2, '0')}`,
-        tertiary: `#${tr.toString(16).padStart(2, '0')}${tg.toString(16).padStart(2, '0')}${tb.toString(16).padStart(2, '0')}`,
-        surface: `#${surR.toString(16).padStart(2, '0')}${surG.toString(16).padStart(2, '0')}${surB.toString(16).padStart(2, '0')}`,
-        primaryRgb: `${pr}, ${pg}, ${pb}`,
-      })
+      resolve(pickAccent(colorBuckets))
     }
-    img.onerror = () => {
-      resolve({ primary: '#00dbe7', secondary: '#0088aa', tertiary: '#66f0ff', surface: '#0a0e17', primaryRgb: '0, 219, 231' })
-    }
+    img.onerror = () => resolve(null)
     img.src = imageUrl
   })
-}
-
-function applyDynamicColors(colors) {
-  const root = document.documentElement
-  if (colors.primaryRgb) {
-    root.style.setProperty('--primary-rgb', colors.primaryRgb)
-    root.style.setProperty('--primary-rgb-space', colors.primaryRgb.replace(/,\s*/g, ' '))
-  }
-  if (colors.primary) {
-    root.style.setProperty('--primary-color', colors.primary)
-  }
-  if (colors.secondary) {
-    root.style.setProperty('--secondary-color', colors.secondary)
-  }
-  if (colors.tertiary) {
-    root.style.setProperty('--tertiary-color', colors.tertiary)
-  }
-  if (colors.surface) {
-    root.style.setProperty('--surface-color', colors.surface)
-  }
 }
 
 const DYNAMIC_COLOR_KEY = 'dynamic_color_enabled'
@@ -134,27 +111,19 @@ function getCachedColors() {
 }
 
 function cacheColors(colors) {
-  try { localStorage.setItem(DYNAMIC_COLORS_KEY, JSON.stringify(colors)) } catch {}
-}
-
-async function extractAndApplyFromWallpaper(wallpaperUrl) {
-  if (!wallpaperUrl) return null
-  const colors = await extractColorsFromImage(wallpaperUrl)
-  cacheColors(colors)
-  if (isDynamicColorEnabled()) {
-    applyDynamicColors(colors)
-  }
-  return colors
+  try {
+    if (colors) localStorage.setItem(DYNAMIC_COLORS_KEY, JSON.stringify(colors))
+    else localStorage.removeItem(DYNAMIC_COLORS_KEY)
+  } catch {}
 }
 
 export default {
   rgbToHsl,
   hslToRgb,
   extractColorsFromImage,
-  applyDynamicColors,
+  getWallpaperPalette,
   isDynamicColorEnabled,
   setDynamicColorEnabled,
   getCachedColors,
   cacheColors,
-  extractAndApplyFromWallpaper,
 }

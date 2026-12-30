@@ -1,3 +1,4 @@
+import useAutoLock from './useAutoLock'
 import { useEffect } from 'react'
 import { isNative, setFullscreen, restartKeepAlive, setVaultPackages, addNotificationListener, addNotificationPostedListener, getArchivedNotifications, dismissNotification, addPackageChangeListener, addHomePressedListener, consumeCopilotSavedItems } from '../components/LauncherPlugin'
 import PowerSaveManager from '../utils/PowerSaveManager'
@@ -148,34 +149,7 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
     }
   }, [isAppActive])
 
-  useEffect(() => {
-    if (!isVaultUnlocked) return
-
-    const mapAppLockTimeout = (label) => {
-      if (label === '30 seconds') return 30000
-      if (label === '1 minute') return 60000
-      if (label === '5 minutes') return 300000
-      return 0
-    }
-
-    const vaultMs = parseInt(localStorage.getItem('vault_auto_lock') || '0', 10)
-    const appLockLabel = localStorage.getItem('iris_app_lock_timeout') || 'Immediate'
-    const appLockMs = mapAppLockTimeout(appLockLabel)
-
-    if (!isAppActive && (appLockLabel === 'Immediate' || appLockLabel === 'Screen off')) {
-      setIsVaultUnlocked(false)
-      setShowVaultExplorer(false)
-      return
-    }
-
-    const activeTimeoutMs = vaultMs > 0 ? vaultMs : appLockMs
-    if (!activeTimeoutMs) return
-    const timer = setTimeout(() => {
-      setIsVaultUnlocked(false)
-      setShowVaultExplorer(false)
-    }, activeTimeoutMs)
-    return () => clearTimeout(timer)
-  }, [isVaultUnlocked, isAppActive, setIsVaultUnlocked, setShowVaultExplorer])
+  useAutoLock({ isVaultUnlocked, isAppActive, setIsVaultUnlocked, setShowVaultExplorer })
 
   useEffect(() => {
     const handle = (e) => {

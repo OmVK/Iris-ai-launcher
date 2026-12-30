@@ -10,7 +10,7 @@ export default function LayoutConfigSection({ expandedSections, toggleSection, d
       <SettingSlider label="Global DPI Scale (Zoom)" value={dpiScale} onChange={setDpiScale} min="70" max="130" unit="%" description="SCALES ALL LAYOUTS, FONTS, AND MARGINS NATIVELY" />
       <SettingSlider label="Text Size" value={textSize} onChange={setTextSize} min="90" max="130" step="5" unit="%" description="CHANGES TEXT IN THE WHOLE APP. APP NAMES HAVE THEIR OWN SLIDERS BELOW" />
       <SettingSlider label="Custom Grid Columns" value={gridColumns} onChange={setGridColumns} min="4" max="10" unit=" Columns" />
-      <SettingSlider label="Custom Grid Rows" value={gridRows} onChange={setGridRows} min="4" max="10" unit=" Rows" />
+      <SettingSlider label="Custom Grid Rows" value={gridRows} onChange={setGridRows} min="4" max="10" unit=" Rows" description="HOW MANY ROWS FIT ON EACH HOME PAGE WHEN YOU USE MORE THAN ONE" />
       <SettingSlider label="Home Screen Pages" value={Array.isArray(homePages) ? homePages.length : (typeof homePages === 'number' ? homePages : 1)} onChange={setHomePages} min="1" max="5" unit=" Pages" />
 
       {/* Dynamic Island Camera Cutout Alignment */}
@@ -18,6 +18,7 @@ export default function LayoutConfigSection({ expandedSections, toggleSection, d
         <label className="text-[11px] font-bold text-primary-fixed-dim block tracking-wider uppercase">DYNAMIC ISLAND CAMERA CUTOUT TUNER</label>
         <div className="grid grid-cols-3 gap-1.5">
           {[
+            { id: 'BALANCED', label: 'Standard' },
             { id: 'AUTO', label: 'Auto Detect' },
             { id: 'PIXEL', label: 'Pixel Cutout' },
             { id: 'GALAXY', label: 'Galaxy Cutout' },
@@ -53,14 +54,14 @@ export default function LayoutConfigSection({ expandedSections, toggleSection, d
         <label className="text-[10.5px] text-on-surface-variant block">DOCK BACKGROUND STYLE</label>
         <div className="grid grid-cols-4 gap-2">
           {[{ id: 'none', label: 'None' }, { id: 'blur', label: 'Blur' }, { id: 'solid', label: 'Solid' }, { id: 'gradient', label: 'Gradient' }].map(style => (
-            <button key={style.id} onClick={() => setDockBackground(style.id)} className={`py-1.5 px-1 rounded border text-[10.5px] transition-all active:scale-95 ${dockBackground === style.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
+            <button key={style.id} onClick={() => setDockBackground(style.id)} className={`py-1.5 px-1 rounded border text-[10.5px] transition-all active:scale-95 ${(dockBackground === style.id || (style.id === 'blur' && dockBackground === 'glass')) ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
               {style.label}
             </button>
           ))}
         </div>
       </div>
 
-      <SettingSlider label="Dock Icon Columns" value={dockColumns} onChange={setDockColumns} min="3" max="5" unit=" Icons" />
+      <SettingSlider label="Dock Icon Columns" value={dockColumns} onChange={setDockColumns} min="3" max="5" unit=" Icons" description="HOME, IRIS AI AND SETTINGS ALWAYS STAY" />
 
       <div className="space-y-2">
         <label className="text-[10.5px] text-on-surface-variant block">HOME GRID POSITIONING</label>

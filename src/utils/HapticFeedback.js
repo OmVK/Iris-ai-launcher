@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 
 const HAPTIC_ENABLED_KEY = 'haptic_enabled'
+export const HAPTICS_CHANGED_EVENT = 'iris-haptics-changed'
 const isNative = Capacitor.isNativePlatform()
 
 function isEnabled() {
@@ -10,6 +11,7 @@ function isEnabled() {
 
 function setEnabled(enabled) {
   try { localStorage.setItem(HAPTIC_ENABLED_KEY, String(enabled)) } catch {}
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(HAPTICS_CHANGED_EVENT))
 }
 
 function vibrate(pattern) {

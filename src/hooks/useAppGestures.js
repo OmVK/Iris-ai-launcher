@@ -4,6 +4,7 @@ import HapticFeedback from '../utils/HapticFeedback'
 import { useAppStore } from '../stores/appStore'
 import { positionDrawerSheet, settleDrawerSheet, stopDrawerMotion } from '../utils/drawerSheet'
 import { classifyHomeGesture } from '../utils/gestureClassifier'
+import { loadGestureMap } from '../utils/gestureMap'
 
 let contextMenuOpen = false
 let doubleTapTimerRef = null
@@ -23,29 +24,8 @@ function isOverlayActive() {
   }
 }
 
-const DEFAULT_GESTURE_MAP = {
-  swipe_up: { action: 'open_drawer' },
-  swipe_down: { action: 'notifications' },
-  double_tap: { action: 'open_search' },
-  swipe_left: { action: 'do_nothing' },
-  swipe_right: { action: 'do_nothing' },
-  long_press_empty: { action: 'do_nothing' },
-  pinch_in: { action: 'do_nothing' },
-  two_finger_swipe_up: { action: 'do_nothing' },
-  two_finger_swipe_down: { action: 'do_nothing' },
-}
-
-function getGestureMap() {
-  try {
-    const raw = localStorage.getItem('iris_gesture_map')
-    if (raw) return { ...DEFAULT_GESTURE_MAP, ...JSON.parse(raw) }
-  } catch {}
-  return DEFAULT_GESTURE_MAP
-}
-
 function getGestureAction(gestureId) {
-  const map = getGestureMap()
-  const entry = map[gestureId]
+  const entry = loadGestureMap()[gestureId]
   if (!entry || entry.action === 'do_nothing') return null
   return entry
 }
@@ -66,6 +46,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
   const lastSampleTimeRef = useRef(0)
   const releaseVelocityYRef = useRef(0)
   const draggedToRef = useRef(null)
+  const touchPageRef = useRef(null)
 
   useEffect(() => {
     return () => {
@@ -118,7 +99,10 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
       case 'launch_app': if (actionData && launchApp) launchApp(actionData); break
       case 'quick_settings':
         performAccessibilityAction('quick_settings').then((res) => {
-          if (!res?.success) setActivePage('settings')
+          if (res?.needsPermission) {
+            logNotification('ACCESSIBILITY', 'Enable IRIS Accessibility Service for Quick Settings gesture', 'warning')
+            openSystemSettings('accessibility')
+          }
         })
         break
       case 'screen_lock':
@@ -161,7 +145,9 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
   }, [])
 
   const handleTouchStart = useCallback((e) => {
+    if (e.touches.length === 1) touchPageRef.current = null
     if (isOverlayActive()) return
+    if (e.touches.length === 1) touchPageRef.current = activePage
 
     touchCountRef.current = e.touches.length
     if (e.touches.length === 1) {
@@ -255,7 +241,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
       // Exclude touches originating from the bottom 64px system navigation zone (Recent Apps swipe)
       const vh = window.innerHeight || 800
       const isFromBottomSystemNav = touchStartY.current !== null && touchStartY.current > vh - 64
-      if (activePage === 'home' && maxTouchCountRef.current === 1 && drawerSheetRef?.current && !isFromBottomSystemNav) {
+      if (activePage === 'home' && touchPageRef.current === 'home' && maxTouchCountRef.current === 1 && drawerSheetRef?.current && !isFromBottomSystemNav) {
         if (!swipeUpActiveRef.current) {
           const swipeUpGesture = getGestureAction('swipe_up')
           swipeUpActiveRef.current = swipeUpGesture?.action === 'open_drawer'
@@ -336,6 +322,12 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
       return
     }
     swipeUpActiveRef.current = false
+
+    if (touchPageRef.current !== activePage) {
+      touchStartX.current = null; touchEndX.current = null; touchStartY.current = null; touchEndY.current = null
+      initialPinchDistRef.current = 0; currentPinchDistRef.current = 0
+      return
+    }
 
     // Sub-Pages & Drawer handling: Home gestures must not run outside 'home'
     if (activePage !== 'home') {

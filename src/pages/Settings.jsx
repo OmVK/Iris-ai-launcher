@@ -24,7 +24,7 @@ export default function Settings({
   groqKey, setGroqKey,
   isVaultUnlocked, onResetVault, onResetApps,
   llmBackend, setLlmBackend,
-  installedApps = [], setInstalledApps,
+  installedApps = [],
   voicePitch, setVoicePitch,
   voiceRate, setVoiceRate,
   powerSaveMode, setPowerSaveMode,
@@ -34,7 +34,7 @@ export default function Settings({
     dpiScale, setDpiScale, gridColumns, setGridColumns, gridRows, setGridRows,
     homeIconSize, setHomeIconSize, drawerIconSize, setDrawerIconSize, drawerTextSize, setDrawerTextSize,
     homeTextSize, setHomeTextSize, layoutStyle, setLayoutStyle, glassOpacity, setGlassOpacity,
-    themeColor, setThemeColor, wallpaper, setWallpaper, hasCustomWallpaper, setHasCustomWallpaper,
+    themeColor, setThemeColor, wallpaper, setWallpaper, hasCustomWallpaper,
     showAppLabels, setShowAppLabels, showDrawerSearch, setShowDrawerSearch, activeLiveWallpaper, setActiveLiveWallpaper,
     fullscreenActive, setFullscreenActive, globalIconTheme, setGlobalIconTheme, use24HourClock, setUse24HourClock,
     pageTransitionEffect, setPageTransitionEffect, pageTransitionSpeed, setPageTransitionSpeed,
@@ -97,7 +97,7 @@ export default function Settings({
         )}
       </div>
 
-      {matchesFilter('iris home ai assistant wake roles voice tts api keys gemini groq nvidia model wrist shake hey iris dock hold') && (
+      {matchesFilter('iris home ai assistant wake roles voice tts api keys gemini groq nvidia ollama model wrist shake hey iris dock hold speech pitch rate speed spoken replies haptic vibration drawer search memory web search incognito default launcher') && (
         <IrisAssistantHubSection
           expandedSections={effectiveExpanded}
           toggleSection={toggleSection}
@@ -117,22 +117,22 @@ export default function Settings({
           setShowDrawerSearch={setShowDrawerSearch}
         />
       )}
-      {matchesFilter('copilot floating pull tab keyboard reply summarize vision clipboard persona') && (
+      {matchesFilter('copilot floating pull tab keyboard reply summarize vision clipboard persona opacity auto-hide timeout pill size edge writing style') && (
         <CopilotSettingsSection expandedSections={effectiveExpanded} toggleSection={toggleSection} />
       )}
-      {matchesFilter('wallpaper theme color live wallpaper glass opacity dynamic material you') && (
-        <WallpaperThemeSection expandedSections={effectiveExpanded} toggleSection={toggleSection} themeColor={themeColor} setThemeColor={setThemeColor} wallpaper={wallpaper} setWallpaper={setWallpaper} hasCustomWallpaper={hasCustomWallpaper} setHasCustomWallpaper={setHasCustomWallpaper} activeLiveWallpaper={activeLiveWallpaper} setActiveLiveWallpaper={setActiveLiveWallpaper} glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} />
+      {matchesFilter('wallpaper theme color live wallpaper dynamic material you photo blur vignette daily rotation presets') && (
+        <WallpaperThemeSection expandedSections={effectiveExpanded} toggleSection={toggleSection} themeColor={themeColor} setThemeColor={setThemeColor} wallpaper={wallpaper} setWallpaper={setWallpaper} hasCustomWallpaper={hasCustomWallpaper} activeLiveWallpaper={activeLiveWallpaper} setActiveLiveWallpaper={setActiveLiveWallpaper} glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} />
       )}
-      {matchesFilter('layout config dpi grid columns rows icon size text size dock drawer pages') && (
+      {matchesFilter('layout config dpi zoom grid columns rows icon size text size dock background drawer home pages dynamic island camera cutout notch position') && (
         <LayoutConfigSection expandedSections={effectiveExpanded} toggleSection={toggleSection} dpiScale={dpiScale} setDpiScale={setDpiScale} gridColumns={gridColumns} setGridColumns={setGridColumns} gridRows={gridRows} setGridRows={setGridRows} layoutStyle={layoutStyle} setLayoutStyle={setLayoutStyle} homeIconSize={homeIconSize} setHomeIconSize={setHomeIconSize} drawerIconSize={drawerIconSize} setDrawerIconSize={setDrawerIconSize} drawerTextSize={drawerTextSize} setDrawerTextSize={setDrawerTextSize} homeTextSize={homeTextSize} setHomeTextSize={setHomeTextSize} drawerLayout={drawerLayout} setDrawerLayout={setDrawerLayout} dockColumns={dockColumns} setDockColumns={setDockColumns} dockBackground={dockBackground} setDockBackground={setDockBackground} homePages={homePages} setHomePages={setHomePages} />
       )}
-      {matchesFilter('app icons icon pack custom icon shape') && (
-        <AppIconsSection expandedSections={effectiveExpanded} toggleSection={toggleSection} installedApps={installedApps} setInstalledApps={setInstalledApps} />
+      {matchesFilter('app icons icon pack custom icon zip') && (
+        <AppIconsSection expandedSections={effectiveExpanded} toggleSection={toggleSection} installedApps={installedApps} />
       )}
-      {matchesFilter('transitions animation speed easing spring icon theme') && (
+      {matchesFilter('transitions animation speed easing spring screen effect icon theme style') && (
         <TransitionsSection expandedSections={effectiveExpanded} toggleSection={toggleSection} globalIconTheme={globalIconTheme} setGlobalIconTheme={setGlobalIconTheme} pageTransitionEffect={pageTransitionEffect} setPageTransitionEffect={setPageTransitionEffect} pageTransitionSpeed={pageTransitionSpeed} setPageTransitionSpeed={setPageTransitionSpeed} pageTransitionEasing={pageTransitionEasing} setPageTransitionEasing={setPageTransitionEasing} />
       )}
-      {matchesFilter('tweaks labels 24h clock fullscreen dark glass notification popups haptics') && (
+      {matchesFilter('tweaks display app labels 24h 24-hour clock fullscreen status bar dark glass opacity notification popups haptics vibration') && (
         <TweaksSection expandedSections={effectiveExpanded} toggleSection={toggleSection} glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} showAppLabels={showAppLabels} setShowAppLabels={setShowAppLabels} use24HourClock={use24HourClock} setUse24HourClock={setUse24HourClock} fullscreenActive={fullscreenActive} setFullscreenActive={setFullscreenActive} darkGlassTheme={darkGlassTheme} setDarkGlassTheme={setDarkGlassTheme} notifPopupsEnabled={notifPopupsEnabled} setNotifPopupsEnabled={setNotifPopupsEnabled} />
       )}
 
@@ -140,28 +140,28 @@ export default function Settings({
         <p className="text-[10.5px] text-white/20 font-mono-data mb-3 uppercase">System Configuration</p>
       </div>
 
-      {matchesFilter('gestures swipe double tap long press two finger') && (
+      {matchesFilter('gestures swipe double tap long press two finger pinch dock hold') && (
         <GestureSettingsSection expandedSections={effectiveExpanded} toggleSection={toggleSection} installedApps={installedApps} />
       )}
-      {matchesFilter('app lock security privacy chrono pin biometric') && (
+      {matchesFilter('app lock timeout security privacy chrono pin biometric screen off notification shield') && (
         <AppLockSection expandedSections={effectiveExpanded} toggleSection={toggleSection} />
       )}
-      {matchesFilter('backup restore export import json') && (
+      {matchesFilter('backup restore export import json password encrypt factory reset') && (
         <BackupRestoreSection expandedSections={effectiveExpanded} toggleSection={toggleSection} />
       )}
-      {matchesFilter('advanced developer debug accessibility permissions') && (
+      {matchesFilter('advanced developer debug accessibility permissions crash logs haptic vibration notification popups overlay usage') && (
         <AdvancedSection expandedSections={effectiveExpanded} toggleSection={toggleSection} />
       )}
-      {matchesFilter('power save battery performance mode') && (
+      {matchesFilter('power save battery performance mode live wallpaper blur') && (
         <PowerSaveSection expandedSections={effectiveExpanded} toggleSection={toggleSection} powerSaveMode={powerSaveMode} setPowerSaveMode={setPowerSaveMode} />
       )}
-      {matchesFilter('factory reset wipe defaults') && (
+      {matchesFilter('factory reset apps wipe defaults hidden home') && (
         <FactoryResetSection expandedSections={effectiveExpanded} toggleSection={toggleSection} onResetApps={onResetApps} />
       )}
       {isVaultUnlocked && matchesFilter('vault lock chrono auto lock security') && (
         <VaultLockSection expandedSections={effectiveExpanded} toggleSection={toggleSection} onResetVault={onResetVault} />
       )}
-      {matchesFilter('about version feature tour info') && (
+      {matchesFilter('about version feature tour info check for updates') && (
         <AboutSection expandedSections={effectiveExpanded} toggleSection={toggleSection} onTriggerFeatureTour={onTriggerFeatureTour} />
       )}
     </div>

@@ -1,3 +1,4 @@
+import { formatClock } from '../utils/clockFormat.js'
 import { create } from 'zustand'
 import { getAppTheme } from '../utils/notificationColor'
 import { clearArchivedNotifications, deleteArchivedNotification } from '../components/LauncherPlugin'
@@ -111,7 +112,7 @@ function formatRecord(notif, installedApps = []) {
     title: rawTitle || theme.name,
     text: rawText || 'New notification received',
     rawSig: notif.rawSig || `${pkg}|${rawTitle}|${rawText}`,
-    time: notif.time || dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    time: notif.time || formatClock(dt),
     date: notif.date || dt.toLocaleDateString([], { month: 'short', day: 'numeric' }),
     timestamp: ts,
     postTime: notif.postTime || ts,

@@ -34,7 +34,7 @@ const FEATURE_PRESETS = {
   MEDIUM: {
     useWallpaper: false,
     particleCanvas: false,
-    backdropBlur: true,
+    backdropBlur: false,
     pageTransitions: true,
     liveWidgetUpdates: true,
     backgroundNotifications: true,
@@ -185,20 +185,6 @@ class PowerSaveManager {
     const val = this.getFeature(key)
     if (typeof val === 'boolean') return !val
     return false
-  }
-
-  getPollingMultiplier() {
-    const tier = this.getEffectiveTier()
-    if (tier === 'LOW') return 3
-    if (tier === 'MEDIUM') return 2
-    return 1
-  }
-
-  getIconSizeMultiplier() {
-    const tier = this.getEffectiveTier()
-    if (tier === 'LOW') return 0.5
-    if (tier === 'MEDIUM') return 0.75
-    return 1
   }
 
   subscribe(listener) {

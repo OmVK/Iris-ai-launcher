@@ -1394,6 +1394,27 @@ export async function syncAIConfig(backend, apiKey, model, geminiKey, groqKey, g
   }
 }
 
+export async function clearAIKeys({ gemini = false, groq = false }) {
+  if (!isNative) return false
+  try {
+    await NativeLauncher.clearAIKeys({ gemini, groq })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function getLastScreenOff() {
+  if (!isNative) return 0
+  const res = await NativeLauncher.getLastScreenOff()
+  return res?.time || 0
+}
+
+export function addScreenOffListener(callback) {
+  if (!isNative) return null
+  return NativeLauncher.addListener('screenOff', callback)
+}
+
 export async function getAIConfig() {
   if (!isNative) return { backend: 'GEMINI', geminiKey: '', groqKey: '', apiKey: '', model: 'gemini-2.5-flash', groqModel: 'llama-3.3-70b-versatile' }
   try {
@@ -1409,7 +1430,7 @@ export async function getCopilotSettings() {
       enabled: true,
       opacity: 55,
       timeoutSec: 3,
-      showOnHome: true,
+      showOnHome: false,
       pillSize: 'NORMAL',
       edgeSide: 'RIGHT',
       autoKeyboard: true,
@@ -1425,7 +1446,7 @@ export async function getCopilotSettings() {
   try {
     return await NativeLauncher.getCopilotSettings()
   } catch (e) {
-    return { enabled: true, opacity: 55, timeoutSec: 3, showOnHome: true, pillSize: 'NORMAL', edgeSide: 'RIGHT', autoKeyboard: true, onlyWhenTyping: false, userStyle: 'NATURAL', personaMode: 'AUTO', userBio: '', userName: '', clipboardTrigger: true, serviceRunning: false }
+    return { enabled: true, opacity: 55, timeoutSec: 3, showOnHome: false, pillSize: 'NORMAL', edgeSide: 'RIGHT', autoKeyboard: true, onlyWhenTyping: false, userStyle: 'NATURAL', personaMode: 'AUTO', userBio: '', userName: '', clipboardTrigger: true, serviceRunning: false }
   }
 }
 

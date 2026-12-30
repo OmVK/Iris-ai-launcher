@@ -3,12 +3,14 @@ import SettingsSection from './SettingsSection'
 import { SettingSlider, SettingToggle } from './SettingControls'
 import { useAIStore } from '../../stores/aiStore'
 import HapticFeedback from '../../utils/HapticFeedback'
+import useHapticsSetting from '../../hooks/useHapticsSetting'
+import { hasWebSpeech, pickWebVoice } from '../../utils/webVoice'
 import { testCartesiaKey, speakCartesia, getCartesiaKey } from '../../utils/cartesiaTTS'
 import { speakPiper } from '../../utils/piperTTS'
 import { openSystemSettings, speakTextNative, setVoiceSettingsNative } from '../../components/LauncherPlugin'
 
 export default function VoiceSettingsSection({ expandedSections, toggleSection, voicePitch, setVoicePitch, voiceRate, setVoiceRate, embedded = false }) {
-  const [haptics, setHaptics] = useState(() => HapticFeedback.isEnabled())
+  const [haptics, setHaptics] = useHapticsSetting()
   const { 
     voiceTimbre, 
     setVoiceTimbre, 
@@ -36,11 +38,13 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
       const ok = await speakPiper(txt, activeTimbre).catch(() => false)
       if (ok) return
     }
-    if (voiceEngineProvider === 'WEB' && window.speechSynthesis) {
+    if (voiceEngineProvider === 'WEB' && hasWebSpeech()) {
       try {
         window.speechSynthesis.cancel()
         const u = new SpeechSynthesisUtterance(txt)
-        u.pitch = voicePitch
+        const voice = pickWebVoice(window.speechSynthesis.getVoices(), activeTimbre)
+        if (voice) u.voice = voice
+        u.pitch = voicePitch * (activeTimbre === 'narrator' ? 0.85 : 1)
         u.rate = voiceRate
         window.speechSynthesis.speak(u)
         return
@@ -58,11 +62,6 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
     setKeyInput(cartesiaKey || '')
   }, [cartesiaKey])
 
-  const handleHapticsChange = (val) => {
-    HapticFeedback.setEnabled(val)
-    setHaptics(val)
-  }
-
   const handleSaveKey = () => {
     const trimmed = keyInput.trim()
     setCartesiaKey(trimmed)
@@ -70,7 +69,7 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
       setVoiceEngineProvider('CARTESIA')
     }
     setIsSaved(true)
-    HapticFeedback.trigger()
+    HapticFeedback.light()
     setTimeout(() => setIsSaved(false), 2500)
   }
 
@@ -128,7 +127,7 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
               key={p.id}
               onClick={() => {
                 setVoiceEngineProvider(p.id)
-                HapticFeedback.trigger()
+                HapticFeedback.light()
               }}
               className={`p-2 rounded border text-left transition-all active:scale-95 flex flex-col justify-between ${
                 voiceEngineProvider === p.id 
@@ -210,7 +209,7 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
 
       {!embedded && (
         <>
-          <SettingToggle label="Haptic Vibration Feedback" sublabel="Vibrate on touch and gestures" icon="vibration" value={haptics} onChange={handleHapticsChange} />
+          <SettingToggle label="Haptic Vibration Feedback" sublabel="Vibrate on touch and gestures" icon="vibration" value={haptics} onChange={setHaptics} />
 
           <SettingToggle
             label="Hands-Free Voice Wake"
@@ -270,7 +269,11 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
       
       <div className="flex items-center justify-between gap-4 mt-3 pt-2 border-t border-white/5">
         <p className="text-[10.5px] text-on-surface-variant/50 uppercase leading-relaxed border-l-2 border-primary-fixed-dim/30 pl-2">
-          Multi-profile voice synthesis engine active.
+          {voiceEngineProvider === 'PIPER'
+            ? 'Piper has one built-in voice. Profile, pitch and speed do not change it.'
+            : voiceEngineProvider === 'CARTESIA'
+              ? 'Pitch and speed only change the Android and browser voices.'
+              : 'Test the voice after changing it.'}
         </p>
         <button onClick={handlePreview}
           className="px-3 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold active:scale-95 transition-transform text-[10.5px] shrink-0 flex items-center gap-1">

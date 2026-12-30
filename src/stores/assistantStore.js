@@ -1,12 +1,12 @@
 import { create } from 'zustand'
+import { formatClock } from '../utils/clockFormat.js'
 
 const DEFAULT_LOG = [
   { time: "READY", sender: "IRIS", text: "Hi! How can I help you today?", type: "system" }
 ]
 
 const normalizePersona = (raw) => {
-  if (!raw || raw === 'COMMANDER') return 'CHAT'
-  return raw
+  return raw || 'CHAT'
 }
 
 const loadSessions = () => {
@@ -53,7 +53,7 @@ export const useAssistantStore = create((set, get) => ({
   isGenerating: false,
   isLiveVoice: false,
   isPrivateSession: false,
-  webSearchEnabled: false,
+  webSearchEnabled: (() => { try { return localStorage.getItem('iris_web_search_enabled') === 'true' } catch { return false } })(),
   isLiveScreenOpen: false,
   showVoiceOverlay: false,
   activeUserTranscript: '',
@@ -77,7 +77,10 @@ export const useAssistantStore = create((set, get) => ({
   setIsGenerating: (v) => set({ isGenerating: v }),
   setIsLiveVoice: (v) => set({ isLiveVoice: v }),
   setIsPrivateSession: (v) => set({ isPrivateSession: v }),
-  setWebSearchEnabled: (v) => set({ webSearchEnabled: v }),
+  setWebSearchEnabled: (v) => {
+    try { localStorage.setItem('iris_web_search_enabled', String(v)) } catch {}
+    set({ webSearchEnabled: v })
+  },
   setIsLiveScreenOpen: (v) => set({ isLiveScreenOpen: v }),
   setShowVoiceOverlay: (v) => set({ showVoiceOverlay: v }),
   setActiveUserTranscript: (v) => set({ activeUserTranscript: v }),
@@ -147,7 +150,7 @@ export const useAssistantStore = create((set, get) => ({
     const newSession = {
       id: newId,
       name: 'New Chat',
-      log: [{ time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), sender: "IRIS", text: "Hi! How can I help you today?", type: "system" }]
+      log: [{ time: formatClock(), sender: "IRIS", text: "Hi! How can I help you today?", type: "system" }]
     }
     set((s) => {
       const trimmed = [...s.sessions, newSession]

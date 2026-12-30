@@ -1,0 +1,18 @@
+export const SETTING_KEYS = [
+  'theme_color', 'glass_opacity', 'dark_glass_theme', 'dynamic_color_enabled', 'dynamic_colors',
+  'wallpaper', 'wallpaper_blur', 'wallpaper_vignette', 'active_live_wallpaper',
+  'daily_wallpaper_rotation', 'daily_wallpaper_last_date',
+  'dpi_scale', 'text_size', 'grid_columns', 'grid_rows', 'layout_style', 'home_pages',
+  'home_icon_size', 'home_text_size', 'drawer_icon_size', 'drawer_text_size', 'icon_shape',
+  'drawer_layout', 'show_app_labels', 'show_drawer_search', 'dock_columns', 'dock_background',
+  'iris_island_profile', 'iris_island_width_scale', 'iris_island_height_scale', 'iris_island_top_margin',
+  'use_24_hour_clock', 'fullscreen_active', 'haptic_enabled', 'iris_notif_popups_enabled',
+  'page_transition_effect', 'page_transition_easing', 'iris_page_transition_speed', 'global_icon_theme',
+  'iris_gesture_map', 'iris_dock_hold_assistant', 'iris_assistant_activation_mode', 'iris_assistant_wake_target',
+  'iris_shake_sensitivity', 'iris_shake_wake_enabled', 'iris_wake_word_enabled',
+  'iris_assistant_persona', 'iris_web_search_enabled', 'system_llm_backend', 'gemini_model', 'groq_model',
+  'iris_voice_enabled', 'assistant_tts_enabled', 'iris_voice_engine_provider', 'iris_voice_timbre',
+  'iris_voice_pitch', 'iris_voice_rate',
+  'iris_app_lock_timeout', 'vault_auto_lock', 'iris_power_save_mode', 'iris_power_save_overrides',
+  'iris_weather_source', 'iris_weather_city', 'iris_weather_city_coords', 'iris_weather_lat', 'iris_weather_lon',
+]
