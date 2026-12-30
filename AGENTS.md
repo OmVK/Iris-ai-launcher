@@ -18,7 +18,7 @@ ADB: `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`
 ## Project
 - Version 6.9.2 (web `src/utils/constants.js` & `package.json`, native `versionCode 271` / `versionName "6.9.2"`).
 - App ID `com.stitch.iris.launcher`; Android launcher (Capacitor 8, minSdk 26, targetSdk 36).
-- Stack: React 18, Zustand 5, Tailwind 3, Vite 5, Android Java.
+- Stack: React 18, Zustand 5, Tailwind 3, Vite 7, Android Java.
 - Size: ~182 JS/JSX files (~37k lines), 23 Java files (~17k lines).
 - `IrisFloatingCopilot.java` (~7k lines) is the native on-screen AI copilot; `LauncherPlugin.java` is the main Capacitor bridge.
 

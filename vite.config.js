@@ -13,6 +13,7 @@ export default defineConfig(({ mode }) => ({
     '__IRIS_BUILD_TIME__': JSON.stringify(new Date().toISOString())
   },
   build: {
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
     sourcemap: false,
     minify: 'esbuild',
     rollupOptions: {
