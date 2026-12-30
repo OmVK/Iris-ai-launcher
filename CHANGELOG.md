@@ -2,6 +2,21 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.0.5] - 2026-12-30
+- **Privacy**: Secure Files in the IRIS Vault are now encrypted. Files you already have are converted without losing any.
+- **Privacy**: Secure Files are never used for AI answers. Before, a short matching part could be sent with a question.
+- **Backups**: Secure Files are only included in backups protected with a password.
+- **Command Reference**: Opens again, without a PIN.
+- **IRIS Vision**: Analyze works on the first tap, the camera returns after Retake, and it turns off while you look at a photo.
+- **IP Geolocation**: The backup service works again, and private or wrong addresses are explained.
+- **Security Check**: Shows failed unlocks, intruder photos and vault protection. Failed unlocks are counted from this version on.
+- **Permission Auditor**: Includes accessibility, notification access, display over other apps and all-files access. Apps it cannot read say so.
+- **Wi-Fi Inspector**: Shows the network's security type on Android 12 or newer and warns about networks without a password.
+- **Device Security**: Checks wireless debugging.
+- **DNS & Ping**: Sends real pings, and results keep the record type and address they belong to.
+- **Vault PIN**: The tile in the Vault Hub lets you change your PIN.
+- **Back button**: Goes from a tool to the tools list before it goes home.
+
 ## [1.0.4] - 2026-12-30
 - **Privacy**: QR codes are now drawn on your phone. Before, the text, including Wi-Fi passwords, was sent to an outside website to draw the code. QR codes also work offline now.
 - **QR codes**: Wi-Fi codes work with names and passwords that contain characters such as `;` or `:`, and with networks that have no password.

@@ -3,10 +3,11 @@ import { Preferences } from '@capacitor/preferences'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { APP_VERSION } from './constants'
 import { encryptBackupPayload, decryptBackupPayload } from './encryptedBackup'
+import { isProtectedKey, secureDataReady, SecureStorage, VAULT_FILES_KEY } from './secureStorage'
 
 const BACKUP_VERSION = 1
 
-async function createBackupBundle() {
+async function createBackupBundle({ includeVaultFiles = false } = {}) {
   const bundle = {
     version: BACKUP_VERSION,
     createdAt: new Date().toISOString(),
@@ -20,7 +21,7 @@ async function createBackupBundle() {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i)
       if (!key) continue
-      if (key === 'custom_wallpaper' || key.startsWith('CapacitorStorage')) continue
+      if (key === 'custom_wallpaper' || key.startsWith('CapacitorStorage') || isProtectedKey(key)) continue
       if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
       const val = localStorage.getItem(key)
       if (val !== null && val.length < 500000) {
@@ -33,7 +34,7 @@ async function createBackupBundle() {
     const { keys } = await Preferences.keys()
     for (const key of keys) {
       if (key.startsWith('CapacitorStorage')) continue
-      if (key === 'custom_wallpaper') continue
+      if (key === 'custom_wallpaper' || isProtectedKey(key)) continue
       if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
       const { value } = await Preferences.get({ key })
       if (value !== null && !(key in bundle.localStorage)) {
@@ -41,6 +42,13 @@ async function createBackupBundle() {
       }
     }
   } catch {}
+
+  if (includeVaultFiles) {
+    await secureDataReady
+    const vaultFiles = localStorage.getItem(VAULT_FILES_KEY)
+    if (vaultFiles) bundle.localStorage[VAULT_FILES_KEY] = vaultFiles
+    else if (SecureStorage.hasStored(VAULT_FILES_KEY)) throw new Error('Secure Files could not be unlocked. Restart IRIS and try again.')
+  }
 
   const storeKeys = [
     'iris_ds_app_positions_positions',
@@ -100,7 +108,7 @@ export async function exportBackup(filename) {
 
 export async function exportEncryptedBackup(password, filename) {
   try {
-    const bundle = await createBackupBundle()
+    const bundle = await createBackupBundle({ includeVaultFiles: true })
     const envelope = await encryptBackupPayload(bundle, password)
     const json = JSON.stringify(envelope, null, 2)
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
@@ -160,13 +168,18 @@ export async function importBackup(filePathOrJson, options = {}) {
       return { success: false, error: `Incompatible backup version: ${bundle.version}` }
     }
 
+    await secureDataReady
     let migratedCount = 0
 
     for (const [key, value] of Object.entries(bundle.localStorage || {})) {
       try {
         if (key.startsWith('ks_') || key.startsWith('iris_enc_') || key.includes('api_key') || key.includes('token') || key.includes('secret')) continue
         localStorage.setItem(key, value)
-        try { await Preferences.set({ key, value }) } catch {}
+        if (isProtectedKey(key)) {
+          if (await SecureStorage.whenSaved(key) === false) continue
+        } else {
+          try { await Preferences.set({ key, value }) } catch {}
+        }
         migratedCount++
       } catch (e) { /* skip */ }
     }
@@ -204,6 +217,8 @@ export async function resetToDefaults() {
       localStorage.removeItem(key)
     }
   }
+
+  localStorage.removeItem(VAULT_FILES_KEY)
 
   return { success: true }
 }

@@ -1,5 +1,13 @@
 import React, { useState, useCallback } from 'react'
 import { getWifiDiagnostics, isNative } from '../LauncherPlugin'
+import { rateWifi, wifiSecurityLabel } from '../../utils/networkTools'
+
+const RATING_STYLES = {
+  good: { icon: 'verified', color: 'text-emerald-400' },
+  warn: { icon: 'help', color: 'text-amber-400' },
+  bad: { icon: 'warning', color: 'text-red-400' },
+  none: { icon: 'wifi_off', color: 'text-on-surface-variant/60' },
+}
 
 function getSignalLabel(rssi) {
   if (!rssi || rssi <= -100) return 'Unknown'
@@ -31,19 +39,7 @@ export default function WifiInspector({ glassBg }) {
         setError(data?.error || 'Live Wi-Fi details need the Android app (IRIS APK).')
         return
       }
-      const openPorts = (data.portsScanned || []).filter(p => p.status === 'OPEN')
-      const telnetOpen = openPorts.some(p => p.port === 23)
-      const sshOpen = openPorts.some(p => p.port === 22)
-      let securityRating = 'CONNECTED'
-      if (!data.isConnected) securityRating = 'OFFLINE'
-      else if (telnetOpen) securityRating = 'HIGH RISK (TELNET)'
-      else if (sshOpen || openPorts.length >= 3) securityRating = 'REVIEW PORTS'
-      else if (data.isWifi) securityRating = 'LOW EXPOSURE'
-
-      setScanResult({
-        ...data,
-        securityRating,
-      })
+      setScanResult({ ...data, rating: rateWifi(data) })
     } catch (e) {
       setError(e?.message || 'Could not read network details.')
     } finally {
@@ -95,19 +91,19 @@ export default function WifiInspector({ glassBg }) {
         <div className="space-y-3">
           <div className="flex items-center justify-between p-3 rounded-xl border border-emerald-500/30" style={{ backgroundColor: glassBg }}>
             <div className="flex items-center gap-2.5">
-              <span className={`material-symbols-outlined text-2xl ${scanResult.securityRating.includes('RISK') ? 'text-red-400' : 'text-emerald-400'}`}>
-                {scanResult.securityRating.includes('RISK') ? 'warning' : 'verified'}
+              <span className={`material-symbols-outlined text-2xl ${RATING_STYLES[scanResult.rating.tone].color}`}>
+                {RATING_STYLES[scanResult.rating.tone].icon}
               </span>
               <div>
                 <span className="text-[9px] text-emerald-400/70 uppercase block">Exposure Status</span>
-                <span className="text-sm font-bold text-white tracking-wider">{scanResult.securityRating}</span>
+                <span className="text-sm font-bold text-white tracking-wider">{scanResult.rating.label}</span>
               </div>
             </div>
 
             <div className="text-right">
               <span className="text-[9px] text-on-surface-variant/60 uppercase block">Gateway Latency</span>
               <span className="text-xs font-bold text-emerald-400">
-                {scanResult.latencyMs >= 0 ? `${scanResult.latencyMs} ms` : 'Unreachable'}
+                {scanResult.latencyMs >= 0 ? `${scanResult.latencyMs} ms` : scanResult.isWifi ? 'No reply' : 'N/A'}
               </span>
             </div>
           </div>
@@ -137,6 +133,12 @@ export default function WifiInspector({ glassBg }) {
             <span className="text-[9px] text-on-surface-variant/60 font-bold tracking-widest uppercase block border-b border-white/5 pb-1">
               LIVE LINK DETAILS
             </span>
+            <div className="flex justify-between items-center text-[10px]">
+              <span className="text-on-surface-variant/75">Wi-Fi Security</span>
+              <span className={`font-bold ${['OPEN', 'WEP'].includes(scanResult.securityType) ? 'text-red-400' : 'text-white/85'}`}>
+                {scanResult.isWifi ? wifiSecurityLabel(scanResult.securityType) : 'N/A'}
+              </span>
+            </div>
             <div className="flex justify-between items-center text-[10px]">
               <span className="text-on-surface-variant/75">BSSID</span>
               <span className="text-white/85 font-mono">{scanResult.bssid}</span>

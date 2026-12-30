@@ -6,6 +6,7 @@ import ThreatPhotoCapture from './ThreatPhotoCapture'
 import HapticFeedback from '../utils/HapticFeedback'
 import { hasVaultPin, checkVaultPin, setVaultPin } from '../utils/vaultPin'
 import { saveThreatPhoto } from '../utils/vaultMedia'
+import { recordFailedUnlock } from '../utils/securityAudit'
 
 let lockoutUntil = 0
 
@@ -199,6 +200,7 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
     addLog("Wrong PIN.")
     logNotification('SECURITY', 'Access Denied: Unrecognized vault PIN.', 'warning')
     captureThreatPhoto()
+    recordFailedUnlock()
     HapticFeedback.error()
     const [res] = await Promise.all([
       recordFailedVaultAttempt(),

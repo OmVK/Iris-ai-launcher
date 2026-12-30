@@ -1,10 +1,10 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useEffect } from 'react'
 import { TOOLS } from '../tools/irisToolsData'
 import ResultDisplay from '../components/ToolResultDisplay'
 import { useThemeStore } from '../stores/themeStore'
+import { registerOpenPicker } from '../utils/openPicker'
 import ThreatDashboard from '../components/ThreatDashboard'
 import CommandReference from '../components/CommandReference'
-import ChronoPinLock from '../components/ChronoPinLock'
 import AppPermissionAuditor from '../components/tools/AppPermissionAuditor'
 import WifiInspector from '../components/tools/WifiInspector'
 import VisionAssistant from '../components/VisionAssistant'
@@ -19,8 +19,6 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
   const [result, setResult] = useState(null)
   const [inputVals, setInputVals] = useState({})
   const [copied, setCopied] = useState(null)
-  const [showVaultLock, setShowVaultLock] = useState(false)
-  const [vaultUnlockedForTool, setVaultUnlockedForTool] = useState(false)
   const glassOpacity = useThemeStore(s => s.glassOpacity)
   const darkGlassTheme = useThemeStore(s => s.darkGlassTheme)
   const glassBg = darkGlassTheme
@@ -50,8 +48,6 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
     }
   }, [tool, inputVals, onNavigate, onTriggerChronoLock, onTriggerVault])
 
-  const [pendingLockedToolId, setPendingLockedToolId] = useState(null)
-
   const handleToolClick = (t) => {
     const seeded = {}
     if (Array.isArray(t.inputs)) {
@@ -59,42 +55,32 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
         if (inp.defaultVal !== undefined) seeded[inp.key] = inp.defaultVal
       }
     }
-    if (t.locked && !vaultUnlockedForTool) {
-      setPendingLockedToolId(t.id)
-      setInputVals(seeded)
-      setResult(null)
-      setShowVaultLock(true)
-    } else {
-      setActiveTool(t.id)
-      setInputVals(seeded)
-      setResult(null)
-    }
-  }
-
-  const handleVaultUnlock = () => {
-    setShowVaultLock(false)
-    setVaultUnlockedForTool(true)
-    if (pendingLockedToolId) {
-      setActiveTool(pendingLockedToolId)
-      setPendingLockedToolId(null)
-    }
+    setActiveTool(t.id)
+    setInputVals(seeded)
     setResult(null)
   }
 
-  const handleBack = () => {
+  const handleBack = useCallback(() => {
     setActiveTool(null)
     setResult(null)
     setInputVals({})
     setCopied(null)
-  }
+  }, [])
 
-  const copyToClipboard = (text, key) => {
-    navigator.clipboard?.writeText(text)
+  useEffect(() => {
+    if (activeTool) return registerOpenPicker(handleBack)
+  }, [activeTool, handleBack])
+
+  const copyToClipboard = async (text, key) => {
+    try { await navigator.clipboard.writeText(text) } catch { return }
     setCopied(key)
     setTimeout(() => setCopied(null), 1500)
   }
 
-  const setInput = (key, val) => setInputVals(prev => ({ ...prev, [key]: val }))
+  const setInput = (key, val) => {
+    setInputVals(prev => ({ ...prev, [key]: val }))
+    setResult(null)
+  }
 
   // ─── Tool Panel ──────────────────────────────────────────
   if (tool) {
@@ -104,8 +90,8 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
 
         <div className="flex-1 overflow-y-auto pt-12 px-margin pb-28 scroll-container select-none">
           <div className="max-w-xl mx-auto">
-            {activeTool === 'unlock_iris' && vaultUnlockedForTool ? (
-              <CommandReference glassBg={glassBg} onClose={() => { setActiveTool(null); setVaultUnlockedForTool(false) }} />
+            {tool.custom === 'command_reference' ? (
+              <CommandReference glassBg={glassBg} onClose={handleBack} />
             ) : (
               <>
                 <button onClick={handleBack} className="flex items-center gap-1 text-on-surface-variant/50 hover:text-on-surface-variant text-xs font-mono-data mb-4 transition-colors">
@@ -169,7 +155,7 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
                 )}
 
                 {tool.custom === 'threat_dashboard' && (
-                  <ThreatDashboard glassBg={glassBg} />
+                  <ThreatDashboard glassBg={glassBg} onTriggerVault={onTriggerVault} />
                 )}
 
                 {tool.custom === 'permission_auditor' && (
@@ -225,7 +211,6 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
             )}
           </div>
         </div>
-        {showVaultLock && <ChronoPinLock onUnlockSuccess={handleVaultUnlock} onClose={() => setShowVaultLock(false)} source="command_ref" />}
       </div>
     )
   }
@@ -250,7 +235,7 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
             <button
               key={t.id}
               onClick={() => handleToolClick(t)}
-              className={`group flex flex-col items-start gap-2 p-4 rounded-xl border transition-all duration-200 active:scale-95 hover:border-outline-variant/30 text-left select-none ${t.locked && !vaultUnlockedForTool ? 'border-cyan-500/20' : ''}`}
+              className="group flex flex-col items-start gap-2 p-4 rounded-xl border transition-all duration-200 active:scale-95 hover:border-outline-variant/30 text-left select-none"
               style={{ backgroundColor: glassBg, borderColor: t.borderColor }}
             >
               <div className="relative">
@@ -260,9 +245,6 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
                 >
                   <span className="material-symbols-outlined text-lg text-on-surface-variant/80 group-hover:text-white">{t.icon}</span>
                 </div>
-                {t.locked && !vaultUnlockedForTool && (
-                  <span className="material-symbols-outlined absolute -top-1 -right-1 text-[10px] text-cyan-400/70">lock</span>
-                )}
               </div>
               <div className="flex flex-col gap-0.5">
                 <span className="font-label-caps text-[10px] font-bold text-on-surface-variant/80 tracking-wider uppercase group-hover:text-white">{t.name}</span>

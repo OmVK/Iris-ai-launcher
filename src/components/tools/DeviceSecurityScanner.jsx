@@ -28,6 +28,7 @@ export default function DeviceSecurityScanner({ glassBg }) {
     if (!data.isStorageEncrypted) score -= 25
     if (data.isRootDetected) score -= 35
     if (data.isAdbEnabled) score -= 10
+    if (data.isWirelessAdbEnabled) score -= 10
     if (data.isDevOptionsEnabled) score -= 5
   }
   score = Math.max(10, Math.min(100, score))
@@ -95,7 +96,7 @@ export default function DeviceSecurityScanner({ glassBg }) {
           <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
             !data?.isRootDetected ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-red-500/10 text-red-400 border-red-500/30'
           }`}>
-            {data?.isRootDetected ? 'ROOT DETECTED' : 'CLEAN / LOCKED'}
+            {data?.isRootDetected ? 'ROOT DETECTED' : 'NOT FOUND'}
           </span>
         </div>
 
@@ -108,7 +109,19 @@ export default function DeviceSecurityScanner({ glassBg }) {
           <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
             !data?.isAdbEnabled ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
           }`}>
-            {data?.isAdbEnabled ? 'PORT OPEN' : 'DISABLED'}
+            {data?.isAdbEnabled ? 'ENABLED' : 'DISABLED'}
+          </span>
+        </div>
+
+        <div className="p-3 rounded-lg border border-white/5 flex items-center justify-between" style={{ backgroundColor: glassBg }}>
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-sm text-white/50">wifi_tethering</span>
+            <span className="text-[10px] text-white/80">Wireless Debugging</span>
+          </div>
+          <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+            !data?.isWirelessAdbEnabled ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+          }`}>
+            {data?.isWirelessAdbEnabled ? 'ENABLED' : 'DISABLED'}
           </span>
         </div>
 

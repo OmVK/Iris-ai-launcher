@@ -8,65 +8,66 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
   const [prompt, setPrompt] = useState('Explain what is visible in this image in detail.')
   const [analyzing, setAnalyzing] = useState(false)
   const [analysisResult, setAnalysisResult] = useState('')
-  const [_cameraActive, setCameraActive] = useState(false)
-  const [_cameraError, setCameraError] = useState(null)
+  const [cameraError, setCameraError] = useState(null)
 
   const videoRef = useRef(null)
-  const canvasRef = useRef(null)
   const streamRef = useRef(null)
   const geminiModel = useAIStore(s => s.geminiModel) || 'gemini-2.5-flash'
-
-  // Initialize camera stream
-  const startCamera = useCallback(async () => {
-    try {
-      setCameraError(null)
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(t => t.stop())
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
-      })
-      streamRef.current = stream
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        videoRef.current.play()
-      }
-      setCameraActive(true)
-    } catch (err) {
-      console.warn("Camera access failed:", err)
-      setCameraError("Camera unavailable. Upload an image instead.")
-      setMode('UPLOAD')
-    }
-  }, [])
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(t => t.stop())
       streamRef.current = null
     }
-    setCameraActive(false)
   }, [])
 
+  const cameraNeeded = mode === 'CAMERA' && !imagePreview
+
   useEffect(() => {
-    if (mode === 'CAMERA') {
-      startCamera()
-    } else {
+    if (!cameraNeeded) return
+    let cancelled = false
+    const startCamera = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+        })
+        if (cancelled) {
+          stream.getTracks().forEach(t => t.stop())
+          return
+        }
+        streamRef.current = stream
+        setCameraError(null)
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream
+          videoRef.current.play().catch(() => {})
+        }
+      } catch (err) {
+        if (cancelled) return
+        console.warn("Camera access failed:", err)
+        setCameraError("Camera unavailable. Allow camera access, or upload an image instead.")
+        setMode('UPLOAD')
+      }
+    }
+    startCamera()
+    return () => {
+      cancelled = true
       stopCamera()
     }
-    return () => stopCamera()
-  }, [mode, startCamera, stopCamera])
+  }, [cameraNeeded, stopCamera])
 
-  // Capture frame from live video
   const captureCameraFrame = () => {
     const video = videoRef.current
-    if (!video) return
-    const canvas = canvasRef.current || document.createElement('canvas')
-    canvas.width = video.videoWidth || 640
-    canvas.height = video.videoHeight || 480
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-    const base64 = canvas.toDataURL('image/jpeg', 0.85)
-    setImagePreview(base64)
+    if (!video?.videoWidth) return null
+    const canvas = document.createElement('canvas')
+    canvas.width = video.videoWidth
+    canvas.height = video.videoHeight
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/jpeg', 0.85)
+  }
+
+  const resetImage = () => {
+    setImagePreview(null)
+    setAnalysisResult('')
   }
 
   // File upload handler
@@ -82,11 +83,12 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
 
   // Vision Analysis API Call
   const runVisionAnalysis = async () => {
-    const targetImage = imagePreview || (() => { captureCameraFrame(); return imagePreview })()
+    const targetImage = imagePreview || (mode === 'CAMERA' ? captureCameraFrame() : null)
     if (!targetImage) {
-      setAnalysisResult("Error: Please capture or upload an image first.")
+      setAnalysisResult(mode === 'CAMERA' ? "The camera is still starting. Try again in a moment." : "Upload an image first.")
       return
     }
+    setImagePreview(targetImage)
 
     setAnalyzing(true)
     setAnalysisResult('')
@@ -94,7 +96,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
     try {
       const apiKey = await SecureStorage.getItem('gemini_api_key')
       if (!apiKey) {
-        setAnalysisResult("Add your Gemini API key in Settings > API Keys first.")
+        setAnalysisResult("Add your Gemini API key in Settings > IRIS Home & AI Assistant > API Keys first.")
         setAnalyzing(false)
         return
       }
@@ -171,7 +173,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
       {/* Mode Switcher */}
       <div className="flex gap-2">
         <button
-          onClick={() => { setMode('CAMERA'); setImagePreview(null) }}
+          onClick={() => { setMode('CAMERA'); resetImage() }}
           className={`flex-1 py-2 rounded-lg border font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${mode === 'CAMERA' ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-black/30 border-white/10 text-on-surface-variant/50'
             }`}
         >
@@ -180,7 +182,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
         </button>
 
         <button
-          onClick={() => { setMode('UPLOAD'); setImagePreview(null) }}
+          onClick={() => { setMode('UPLOAD'); setCameraError(null); resetImage() }}
           className={`flex-1 py-2 rounded-lg border font-bold text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${mode === 'UPLOAD' ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300' : 'bg-black/30 border-white/10 text-on-surface-variant/50'
             }`}
         >
@@ -194,7 +196,6 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
         {mode === 'CAMERA' && !imagePreview && (
           <>
             <video ref={videoRef} playsInline muted className="w-full h-full object-cover" />
-            <canvas ref={canvasRef} className="hidden" />
 
             {/* Sci-Fi Target Bounding Box Overlay */}
             <div className="absolute inset-4 border border-cyan-400/30 rounded pointer-events-none flex flex-col justify-between p-2">
@@ -218,6 +219,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
         {mode === 'UPLOAD' && !imagePreview && (
           <label className="flex flex-col items-center justify-center gap-2 cursor-pointer w-full h-full p-4 hover:bg-white/5 transition-all">
             <span className="material-symbols-outlined text-3xl text-cyan-400/60">add_a_photo</span>
+            {cameraError && <span className="text-[10px] text-amber-300 text-center">{cameraError}</span>}
             <span className="text-[10px] text-on-surface-variant/60 uppercase">Click or Drag Screenshot Here</span>
             <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
           </label>
@@ -227,7 +229,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
           <div className="relative w-full h-full">
             <img src={imagePreview} alt="Optics Frame" className="w-full h-full object-contain" />
             <button
-              onClick={() => setImagePreview(null)}
+              onClick={resetImage}
               className="absolute top-2 right-2 px-2 py-1 bg-black/80 border border-red-500/40 text-red-400 text-[8px] font-bold rounded uppercase tracking-wider"
             >
               Retake / Reset
@@ -266,10 +268,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
         />
 
         <button
-          onClick={() => {
-            if (mode === 'CAMERA' && !imagePreview) captureCameraFrame()
-            runVisionAnalysis()
-          }}
+          onClick={runVisionAnalysis}
           disabled={analyzing}
           className="px-4 py-2 rounded-lg border border-cyan-500/40 bg-cyan-500/20 text-cyan-300 font-bold text-[10px] uppercase tracking-wider hover:bg-cyan-500/30 active:scale-95 disabled:opacity-40 transition-all flex items-center gap-1.5 shrink-0"
         >

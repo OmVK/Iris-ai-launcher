@@ -6,7 +6,7 @@ import '@fontsource-variable/jetbrains-mono/index.css'
 import './index.css'
 import { Preferences } from '@capacitor/preferences'
 import { useAIStore } from './stores/aiStore'
-import { isProtectedKey } from './utils/secureStorage'
+import { isProtectedKey, SecureStorage, VAULT_FILES_KEY } from './utils/secureStorage'
 import { encryptExistingMedia } from './utils/vaultMedia'
 import { TASKS_CHANGED_EVENT } from './utils/taskReminders'
 
@@ -45,6 +45,21 @@ function setupStorageBridge() {
   }
 }
 
+async function vaultFilesAreEncrypted() {
+  if (SecureStorage.hasStored(VAULT_FILES_KEY)) return true
+  const { value } = await Preferences.get({ key: VAULT_FILES_KEY })
+  if (!value) return true
+  localStorage.setItem(VAULT_FILES_KEY, value)
+  return SecureStorage.whenSaved(VAULT_FILES_KEY)
+}
+
+async function removePlainCopy(key) {
+  try {
+    if (key === VAULT_FILES_KEY && !(await vaultFilesAreEncrypted())) return
+    await Preferences.remove({ key })
+  } catch {}
+}
+
 async function hydrateAsyncState() {
   try {
     const [{ keys }] = await Promise.all([
@@ -64,7 +79,7 @@ async function hydrateAsyncState() {
     }
 
     await Promise.all([
-      ...toRemove.map(key => Preferences.remove({ key }).catch(() => {})),
+      ...toRemove.map(removePlainCopy),
       ...toFetch.map(async (key) => {
         const { value } = await Preferences.get({ key })
         if (value !== null && value !== localStorage.getItem(key)) {

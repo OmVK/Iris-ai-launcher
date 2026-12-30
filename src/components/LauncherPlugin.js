@@ -1663,6 +1663,15 @@ export async function getAppsPermissionsAudit(packages = []) {
   }
 }
 
+export async function pingHost(host) {
+  if (!isNative) return null
+  try {
+    return await NativeLauncher.pingHost({ host })
+  } catch {
+    return null
+  }
+}
+
 export async function getWifiDiagnostics() {
   if (!isNative || !NativeLauncher?.getWifiDiagnostics) return { supported: false }
   try {

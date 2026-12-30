@@ -1,52 +1,66 @@
 import React, { useState } from 'react'
+import { pingHost } from '../LauncherPlugin'
+import { averageMs, cleanHost, dnsEmptyMessage, dnsStatusLabel } from '../../utils/networkTools'
 
 export default function DnsProber({ glassBg }) {
   const [domain, setDomain] = useState('google.com')
   const [recordType, setRecordType] = useState('A')
   const [loading, setLoading] = useState(false)
   const [dnsResults, setDnsResults] = useState(null)
-  const [pingLatency, setPingLatency] = useState(null)
   const [pinging, setPinging] = useState(false)
-  const [pingHistory, setPingHistory] = useState([])
+  const [ping, setPing] = useState(null)
 
   const resolveDns = async () => {
-    if (!domain) return
+    const host = cleanHost(domain)
+    if (!host) return
+    const type = recordType
     setLoading(true)
     setDnsResults(null)
     try {
-      const cleanDomain = domain.trim().replace(/^https?:\/\//i, '').split('/')[0]
-      const url = `https://dns.google/resolve?name=${encodeURIComponent(cleanDomain)}&type=${recordType}`
+      const url = `https://dns.google/resolve?name=${encodeURIComponent(host)}&type=${type}`
       const res = await fetch(url)
-      const data = await res.json()
-      setDnsResults(data)
+      setDnsResults({ host, type, data: await res.json() })
     } catch (e) {
-      setDnsResults({ error: 'DNS resolution failed: ' + e.message })
+      setDnsResults({ host, type, error: 'DNS resolution failed: ' + e.message })
     } finally {
       setLoading(false)
     }
   }
 
-  const runPing = async () => {
-    if (!domain) return
-    setPinging(true)
-    const cleanDomain = domain.trim().replace(/^https?:\/\//i, '').split('/')[0]
-    const pings = []
+  const timeWebsite = async (host) => {
+    const target = host.includes(':') ? `[${host}]` : host
+    const start = performance.now()
+    try {
+      await fetch(`https://${target}/favicon.ico?_r=${Date.now()}`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(5000) })
+      return Math.round(performance.now() - start)
+    } catch {
+      return null
+    }
+  }
 
+  const runPing = async () => {
+    const host = cleanHost(domain)
+    if (!host) return
+    setPinging(true)
+    setPing(null)
+    const real = await pingHost(host)
+    if (real?.samples?.some(ms => ms !== null)) {
+      setPing({ host, method: 'PING', samples: real.samples, done: true })
+      setPinging(false)
+      return
+    }
+    const samples = []
+    const connected = await timeWebsite(host)
+    if (connected === null) {
+      setPing({ host, method: 'NONE', samples, done: true })
+      setPinging(false)
+      return
+    }
     for (let i = 0; i < 4; i++) {
-      const start = performance.now()
-      try {
-        await fetch(`https://${cleanDomain}/favicon.ico?_r=${Date.now()}_${i}`, { mode: 'no-cors', cache: 'no-store' })
-        const duration = Math.round(performance.now() - start)
-        pings.push(duration)
-      } catch (_) {
-        pings.push(null)
-      }
-      setPingHistory([...pings])
+      samples.push(await timeWebsite(host))
+      setPing({ host, method: 'WEBSITE', samples: [...samples], done: i === 3 })
       await new Promise(r => setTimeout(r, 200))
     }
-
-    const replies = pings.filter(p => p !== null)
-    setPingLatency(replies.length ? Math.round(replies.reduce((a, b) => a + b, 0) / replies.length) : null)
     setPinging(false)
   }
 
@@ -101,18 +115,22 @@ export default function DnsProber({ glassBg }) {
       </div>
 
       {/* Ping Results Banner */}
-      {pingHistory.length > 0 && (
-        <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+      {ping && (
+        <div className="p-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <span className="material-symbols-outlined text-emerald-400 text-base">speed</span>
-            <div>
-              <span className="text-[10px] text-emerald-300 font-bold uppercase tracking-wider">Round-Trip Latency:</span>
-              <p className="text-[9px] text-white/60">Packets: {pingHistory.map(p => p === null ? 'FAILED' : `${p}ms`).join(', ')}</p>
+            <div className="min-w-0">
+              <span className="text-[10px] text-emerald-300 font-bold uppercase tracking-wider">
+                {ping.method === 'PING' ? 'Ping time' : ping.method === 'WEBSITE' ? 'Website reply time' : 'No reply'}
+              </span>
+              <p className="text-[9px] text-white/60 break-words">
+                {ping.host}{ping.samples.length > 0 ? `: ${ping.samples.map(ms => ms === null ? 'lost' : `${ms}ms`).join(', ')}` : ' did not answer. It may be offline or ignore ping requests.'}
+              </p>
             </div>
           </div>
-          {pingLatency !== null && (
-            <div className="text-right">
-              <span className="text-lg font-bold font-mono text-emerald-400">{pingLatency}ms</span>
+          {ping.done && averageMs(ping.samples) !== null && (
+            <div className="text-right shrink-0">
+              <span className="text-lg font-bold font-mono text-emerald-400">{averageMs(ping.samples)}ms</span>
               <span className="block text-[8px] text-white/40 uppercase">Average</span>
             </div>
           )}
@@ -123,17 +141,17 @@ export default function DnsProber({ glassBg }) {
       {dnsResults && (
         <div className="p-4 rounded-xl border border-white/10 bg-black/40 space-y-2">
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
-            <span className="text-[10px] text-cyan-400 font-bold tracking-widest uppercase">DNS ANSWERS ({recordType})</span>
-            <span className="text-[9px] text-white/40">Status: {dnsResults.Status === 0 ? 'NOERROR (0)' : `CODE ${dnsResults.Status}`}</span>
+            <span className="text-[10px] text-cyan-400 font-bold tracking-widest uppercase">DNS ANSWERS ({dnsResults.type}) {dnsResults.host}</span>
+            <span className="text-[9px] text-white/40">{dnsResults.data ? dnsStatusLabel(dnsResults.data.Status) : 'FAILED'}</span>
           </div>
 
           {dnsResults.error ? (
             <p className="text-red-400 text-xs py-2">{dnsResults.error}</p>
-          ) : !dnsResults.Answer || dnsResults.Answer.length === 0 ? (
-            <p className="text-white/40 text-xs py-2">No {recordType} records found for {domain}.</p>
+          ) : !dnsResults.data.Answer?.length ? (
+            <p className="text-white/40 text-xs py-2">{dnsEmptyMessage(dnsResults)}</p>
           ) : (
             <div className="space-y-1.5 pt-1">
-              {dnsResults.Answer.map((ans, idx) => (
+              {dnsResults.data.Answer.map((ans, idx) => (
                 <div key={idx} className="p-2 rounded bg-white/5 border border-white/5 flex items-center justify-between text-xs">
                   <span className="font-mono text-white/90 truncate max-w-[240px]">{ans.data}</span>
                   <span className="text-[9px] font-mono text-white/40">TTL {ans.TTL}s</span>

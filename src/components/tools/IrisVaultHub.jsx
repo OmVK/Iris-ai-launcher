@@ -1,8 +1,10 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useAppStore } from '../../stores/appStore'
+import VaultPinForm from '../../pages/settings/VaultPinForm'
 
 export default function IrisVaultHub({ glassBg, onNavigate, onTriggerChronoLock, onTriggerVault }) {
   const { isVaultUnlocked, lockedApps } = useAppStore()
+  const [showPinForm, setShowPinForm] = useState(false)
 
   const vaultTiles = [
     {
@@ -36,13 +38,14 @@ export default function IrisVaultHub({ glassBg, onNavigate, onTriggerChronoLock,
     {
       id: 'chrono_key',
       name: 'Vault PIN',
-      desc: 'Unlock with your PIN or fingerprint',
+      desc: 'Unlock, then choose a new PIN',
       icon: 'password',
       color: '#a855f7',
       badge: 'PIN / BIOMETRIC',
       locked: false,
       action: () => {
-        if (onTriggerChronoLock) onTriggerChronoLock('chrono_key')
+        setShowPinForm(prev => !(prev && isVaultUnlocked))
+        if (!isVaultUnlocked && onTriggerChronoLock) onTriggerChronoLock('chrono_key')
       }
     }
   ]
@@ -54,7 +57,7 @@ export default function IrisVaultHub({ glassBg, onNavigate, onTriggerChronoLock,
           <span className="material-symbols-outlined text-yellow-400 text-lg">admin_panel_settings</span>
           <div>
             <span className="text-[10px] text-yellow-300 font-bold uppercase tracking-wider">IRIS SECURITY REPOSITORY</span>
-            <p className="text-[8px] text-white/50">{lockedApps?.length || 0} Apps Isolated • AES-256 Storage Active</p>
+            <p className="text-[8px] text-white/50">{lockedApps?.length || 0} Apps Isolated • Files and photos encrypted</p>
           </div>
         </div>
         <span className={`text-[8px] font-bold px-2 py-0.5 rounded border ${isVaultUnlocked ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-red-500/20 text-red-300 border-red-500/40'}`}>
@@ -103,6 +106,12 @@ export default function IrisVaultHub({ glassBg, onNavigate, onTriggerChronoLock,
           </button>
         ))}
       </div>
+
+      {showPinForm && isVaultUnlocked && (
+        <div className="px-4 pb-4 pt-1 rounded-xl border border-white/10" style={{ backgroundColor: glassBg }}>
+          <VaultPinForm />
+        </div>
+      )}
     </div>
   )
 }

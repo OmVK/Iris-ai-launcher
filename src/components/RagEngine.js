@@ -32,22 +32,6 @@ function safeJsonParse(key, fallback) {
 function collectUnifiedDocuments() {
   const docs = []
 
-  const fs = safeJsonParse('iris_virtual_fs', {})
-  if (fs && typeof fs === 'object') {
-    for (const path of Object.keys(fs)) {
-      const node = fs[path]
-      if (node && node.type === 'file' && typeof node.content === 'string') {
-        docs.push({
-          path,
-          name: path.split('/').pop() || path,
-          source: 'FILE',
-          content: `${path.split('/').pop() || ''} ${node.content}`,
-          rawContent: node.content,
-        })
-      }
-    }
-  }
-
   const notes = safeJsonParse('iris_voice_notes', [])
   if (Array.isArray(notes)) {
     notes.forEach((n, idx) => {

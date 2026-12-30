@@ -323,7 +323,7 @@ export default function App() {
       setActivePage('private')
     } else if (chronoTarget && typeof chronoTarget === 'object' && chronoTarget.packageId) {
       handleLaunchApp(chronoTarget)
-    } else {
+    } else if (chronoTarget !== 'chrono_key') {
       setShowVaultExplorer(true)
     }
     setChronoTarget(null)

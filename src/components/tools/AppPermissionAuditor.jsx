@@ -1,17 +1,36 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import { useAppsStore } from '../../stores/appsStore'
 import { openAppSettings, getAppsPermissionsAudit, isNative } from '../LauncherPlugin'
-import HudFallbackIcon from '../HudFallbackIcon'
+import { SENSITIVE_PERMISSIONS, rateAppPermissions } from '../../utils/securityAudit'
 
-const SENSITIVE_PERMISSIONS = [
-  { key: 'camera', label: 'CAM', icon: 'photo_camera', risk: 25 },
-  { key: 'microphone', label: 'MIC', icon: 'mic', risk: 25 },
-  { key: 'location', label: 'GPS', icon: 'location_on', risk: 20 },
-  { key: 'contacts', label: 'CONTACTS', icon: 'contacts', risk: 15 },
-  { key: 'sms', label: 'SMS', icon: 'sms', risk: 20 },
-  { key: 'phone', label: 'PHONE', icon: 'call', risk: 15 },
-  { key: 'storage', label: 'STORAGE', icon: 'folder', risk: 10 },
+const LEVEL_STYLES = {
+  CRITICAL: 'bg-red-500/20 border border-red-500/40 text-red-400',
+  HIGH: 'bg-amber-500/20 border border-amber-500/40 text-amber-300',
+  MEDIUM: 'bg-yellow-500/10 border border-yellow-500/30 text-yellow-300',
+  LOW: 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400',
+  UNKNOWN: 'bg-white/5 border border-white/20 text-on-surface-variant/60',
+}
+
+const STAT_COLUMNS = [
+  ['Total', 'total', 'text-sky-400'],
+  ['Critical', 'CRITICAL', 'text-red-400'],
+  ['High', 'HIGH', 'text-amber-400'],
+  ['Medium', 'MEDIUM', 'text-yellow-300'],
+  ['Low', 'LOW', 'text-emerald-400'],
+  ['Unknown', 'UNKNOWN', 'text-on-surface-variant/60'],
 ]
+
+function AuditIcon({ src, name }) {
+  const [failed, setFailed] = useState(false)
+  if (typeof src === 'string' && /^(data:|https?:|blob:|capacitor:|\/)/.test(src) && !failed) {
+    return <img src={src} alt="" onError={() => setFailed(true)} className="w-8 h-8 rounded-lg object-cover shrink-0" />
+  }
+  return (
+    <span className="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center border border-sky-500/30 bg-sky-500/10 text-sky-300 text-xs font-bold uppercase">
+      {name.charAt(0)}
+    </span>
+  )
+}
 
 const EMPTY_APPS = []
 
@@ -63,35 +82,14 @@ export default function AppPermissionAuditor({ glassBg }) {
   const auditedApps = useMemo(() => {
     const map = auditMap || {}
     return installedApps.map(app => {
-      const grantedPerms = Array.isArray(map[app.packageId]) ? map[app.packageId] : []
-      const riskScore = Math.min(
-        100,
-        grantedPerms.reduce((acc, permKey) => {
-          const item = SENSITIVE_PERMISSIONS.find(p => p.key === permKey)
-          return acc + (item ? item.risk : 0)
-        }, 0)
-      )
-
-      let riskLevel = 'LOW'
-      if (riskScore >= 60) riskLevel = 'CRITICAL'
-      else if (riskScore >= 40) riskLevel = 'HIGH'
-      else if (riskScore >= 20) riskLevel = 'MEDIUM'
-
-      return {
-        ...app,
-        permissions: grantedPerms,
-        riskScore,
-        riskLevel
-      }
+      return { ...app, ...rateAppPermissions(map[app.packageId]) }
     }).sort((a, b) => b.riskScore - a.riskScore)
   }, [installedApps, auditMap])
 
   const stats = useMemo(() => {
-    const critical = auditedApps.filter(a => a.riskLevel === 'CRITICAL').length
-    const high = auditedApps.filter(a => a.riskLevel === 'HIGH').length
-    const medium = auditedApps.filter(a => a.riskLevel === 'MEDIUM').length
-    const low = auditedApps.filter(a => a.riskLevel === 'LOW').length
-    return { total: auditedApps.length, critical, high, medium, low }
+    const counts = { total: auditedApps.length, CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0, UNKNOWN: 0 }
+    for (const app of auditedApps) counts[app.riskLevel] += 1
+    return counts
   }, [auditedApps])
 
   const filteredApps = useMemo(() => {
@@ -120,27 +118,17 @@ export default function AppPermissionAuditor({ glassBg }) {
     <div className="flex flex-col gap-4 font-mono-data">
       {!supported && !loading && (
         <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-200">
-          Real permission auditing requires Android. Install the IRIS APK on a device to read actual PackageManager grants.
+          App permissions could not be read. This check needs the IRIS app on an Android phone.
         </div>
       )}
 
-      <div className="grid grid-cols-4 gap-2 text-center p-3 rounded-xl border border-sky-500/20" style={{ backgroundColor: glassBg }}>
-        <div>
-          <span className="text-[9px] text-on-surface-variant/60 uppercase block">Total</span>
-          <span className="text-sm font-bold text-sky-400">{stats.total}</span>
-        </div>
-        <div>
-          <span className="text-[9px] text-red-400/80 uppercase block">Critical</span>
-          <span className="text-sm font-bold text-red-400">{stats.critical}</span>
-        </div>
-        <div>
-          <span className="text-[9px] text-amber-400/80 uppercase block">High</span>
-          <span className="text-sm font-bold text-amber-400">{stats.high}</span>
-        </div>
-        <div>
-          <span className="text-[9px] text-emerald-400/80 uppercase block">Low</span>
-          <span className="text-sm font-bold text-emerald-400">{stats.low}</span>
-        </div>
+      <div className="grid grid-cols-3 gap-2 text-center p-3 rounded-xl border border-sky-500/20" style={{ backgroundColor: glassBg }}>
+        {STAT_COLUMNS.map(([label, key, color]) => (
+          <div key={key}>
+            <span className={`text-[9px] uppercase block opacity-80 ${color}`}>{label}</span>
+            <span className={`text-sm font-bold ${color}`}>{stats[key]}</span>
+          </div>
+        ))}
       </div>
 
       <div className="flex flex-col gap-2">
@@ -190,29 +178,22 @@ export default function AppPermissionAuditor({ glassBg }) {
                 className="flex items-center justify-between p-3 rounded-xl border border-white/5 hover:border-sky-500/30 transition-colors group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  {app.icon ? (
-                    <img src={app.icon} alt={displayName} className="w-8 h-8 rounded-lg object-cover" />
-                  ) : (
-                    <HudFallbackIcon name={displayName} className="w-8 h-8 rounded-lg text-sky-400" />
-                  )}
+                  <AuditIcon src={app.icon} name={displayName} />
 
                   <div className="flex flex-col min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-white truncate max-w-[140px]">{displayName}</span>
-                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-widest uppercase ${
-                        app.riskLevel === 'CRITICAL' ? 'bg-red-500/20 border border-red-500/40 text-red-400' :
-                        app.riskLevel === 'HIGH' ? 'bg-amber-500/20 border border-amber-500/40 text-amber-300' :
-                        app.riskLevel === 'MEDIUM' ? 'bg-yellow-500/10 border border-yellow-500/30 text-yellow-300' :
-                        'bg-emerald-500/10 border border-emerald-500/30 text-emerald-400'
-                      }`}>
-                        {app.riskLevel}
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-widest uppercase ${LEVEL_STYLES[app.riskLevel]}`}>
+                        {app.riskLevel === 'UNKNOWN' ? 'NOT CHECKED' : app.riskLevel}
                       </span>
                     </div>
 
                     <span className="text-[9px] text-on-surface-variant/50 truncate max-w-[180px]">{app.packageId}</span>
 
                     <div className="flex flex-wrap gap-1 mt-1">
-                      {app.permissions.length === 0 ? (
+                      {app.riskLevel === 'UNKNOWN' ? (
+                        <span className="text-[9px] text-on-surface-variant/60 uppercase">Could not be read. Use Inspect to check it.</span>
+                      ) : app.permissions.length === 0 ? (
                         <span className="text-[9px] text-emerald-400/70 uppercase">NO SENSITIVE GRANTS</span>
                       ) : (
                         app.permissions.map(permKey => {

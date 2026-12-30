@@ -1,3 +1,5 @@
+import { lookupIp } from '../utils/ipLookup'
+
 export const TOOLS = [
   // 1. IRIS VAULT CENTER HUB
   { 
@@ -60,7 +62,7 @@ export const TOOLS = [
     id: 'threat_dashboard', 
     name: 'Security Check', 
     icon: 'shield', 
-    desc: 'Intruder photo alerts & failed unlock attempts', 
+    desc: 'Failed unlocks, intruder photos & vault protection', 
     color: 'rgba(249,115,22,0.15)', 
     borderColor: 'rgba(249,115,22,0.3)', 
     accent: '#f97316',
@@ -124,8 +126,8 @@ export const TOOLS = [
       { key: 'length', label: 'LENGTH', placeholder: '24', type: 'number', defaultVal: '24' },
     ],
     execute: async (vals) => {
-      const rawLen = parseInt(vals.length) || 24
-      if (rawLen < 4 || rawLen > 128) return { error: 'Length must be between 4 and 128' }
+      const rawLen = vals.length ? parseInt(vals.length, 10) : 24
+      if (!(rawLen >= 4) || rawLen > 128) return { error: 'Length must be between 4 and 128' }
       const len = Math.min(Math.max(rawLen, 4), 128)
       const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
       const lower = 'abcdefghijklmnopqrstuvwxyz'
@@ -145,8 +147,7 @@ export const TOOLS = [
       pw[3] = symbols[secureIndex(symbols.length)]
       for (let i = 4; i < len; i++) pw[i] = all[secureIndex(all.length)]
       for (let i = pw.length - 1; i > 0; i--) {
-        const buf = new Uint8Array(1); crypto.getRandomValues(buf)
-        const j = buf[0] % (i + 1);
+        const j = secureIndex(i + 1);
         [pw[i], pw[j]] = [pw[j], pw[i]]
       }
       return { password: pw.join('') }
@@ -212,50 +213,20 @@ export const TOOLS = [
     inputs: [
       { key: 'ip', label: 'IP ADDRESS (leave blank for yours)', placeholder: 'e.g. 8.8.8.8', type: 'text' },
     ],
-    execute: async (vals) => {
-      const target = vals.ip?.trim() || ''
-      try {
-        const url = target ? `https://ipinfo.io/${target}/json` : 'https://ipinfo.io/json'
-        const res = await fetch(url)
-        const text = await res.text()
-        let data
-        try { data = JSON.parse(text) } catch { return { error: 'Invalid response from API' } }
-        if (data.error) return { error: data.error.reason || 'Lookup failed' }
-        return { info: {
-          ip: data.ip, city: data.city, region: data.region,
-          country_name: data.country, country_code: data.country,
-          org: data.org, latitude: data.loc?.split(',')[0] || '—', longitude: data.loc?.split(',')[1] || '—',
-          timezone: data.timezone, postal: data.postal,
-        }}
-      } catch (_) {
-        try {
-          const url2 = target ? `https://ip-api.com/json/${target}` : 'https://ip-api.com/json/'
-          const res2 = await fetch(url2)
-          const data2 = await res2.json()
-          if (data2.status === 'fail') return { error: data2.message || 'Lookup failed' }
-          return { info: {
-            ip: data2.query, city: data2.city, region: data2.regionName,
-            country_name: data2.country, country_code: data2.countryCode,
-            org: `${data2.isp} (${data2.as})`, latitude: data2.lat, longitude: data2.lon,
-            timezone: data2.timezone, postal: data2.zip,
-          }}
-        } catch { return { error: 'All IP lookup services failed. Check your connection.' } }
-      }
-    }
+    execute: (vals) => lookupIp(vals.ip)
   },
 
   // 13. COMMAND REFERENCE SHEET
   { 
     id: 'unlock_iris', 
     name: 'Command Reference', 
-    icon: 'lock_open', 
-    desc: 'Voice command and stealth trigger reference manual', 
+    icon: 'mic', 
+    desc: 'Everything you can say or type to IRIS', 
     color: 'rgba(0,229,255,0.15)', 
     borderColor: 'rgba(0,229,255,0.3)', 
     accent: '#00e5ff',
     inputs: [],
     custom: 'command_reference',
-    locked: true,
     execute: async () => ({ custom: 'command_reference' })
   },
 ]

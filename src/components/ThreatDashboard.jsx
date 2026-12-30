@@ -1,5 +1,10 @@
 import { useState, useCallback } from 'react'
+import { Filesystem, Directory } from '@capacitor/filesystem'
 import { useAppStore } from '../stores/appStore'
+import { getDeviceSecurityPosture } from './LauncherPlugin'
+import { hasVaultPin } from '../utils/vaultPin'
+import { THREAT_DIR } from '../utils/vaultMedia'
+import { assessVault, getFailedUnlocks } from '../utils/securityAudit'
 
 const STORAGE_KEY = 'iris_security_log'
 
@@ -16,74 +21,42 @@ function saveSecurityLog(log) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(log))
 }
 
-function calculateScore(threats) {
-  let score = 100
-  for (const t of threats) {
-    if (t.severity === 'critical') score -= 25
-    else if (t.severity === 'high') score -= 15
-    else if (t.severity === 'medium') score -= 8
-    else if (t.severity === 'low') score -= 3
+async function countIntruderPhotos() {
+  try {
+    const { files } = await Filesystem.readdir({ path: THREAT_DIR, directory: Directory.Data })
+    return files.filter(f => /^(Private_)?Threat_.*\.(txt|enc)$/.test(f.name)).length
+  } catch {
+    return 0
   }
-  return Math.max(0, score)
 }
 
-export default function ThreatDashboard({ glassBg }) {
+export default function ThreatDashboard({ glassBg, onTriggerVault }) {
   const [scanning, setScanning] = useState(false)
   const [scanResults, setScanResults] = useState(null)
   const [securityLog, setSecurityLog] = useState(getSecurityLog)
-  const { lockedApps } = useAppStore()
+  const { lockedApps, setVaultTab } = useAppStore()
 
   const runSecurityScan = useCallback(async () => {
     setScanning(true)
-    const threats = []
-    const info = {}
 
     try {
-      // Check vault lock status
-      if (lockedApps.length === 0) {
-        threats.push({ id: 'no_locks', title: 'No Apps Locked', desc: 'No apps are currently protected by the vault.', severity: 'medium', icon: 'lock_open' })
+      const [photoCount, posture] = await Promise.all([countIntruderPhotos(), getDeviceSecurityPosture()])
+      const failedUnlocks = getFailedUnlocks()
+      const hasPin = hasVaultPin()
+      const { threats, score } = assessVault({
+        failedUnlocks, photoCount, hasPin, posture,
+        lockedCount: lockedApps.length,
+        storageNames: Object.keys(localStorage),
+      })
+      const info = {
+        failedUnlocks: failedUnlocks.length,
+        intruderPhotos: photoCount,
+        lastFailed: failedUnlocks.length ? new Date(failedUnlocks[failedUnlocks.length - 1]).toLocaleDateString() : 'None',
+        personalPin: hasPin ? 'YES' : 'NO',
+        lockedApps: lockedApps.length,
+        screenLock: posture ? (posture.isScreenLockSecure ? 'YES' : 'NO') : 'Not checked',
       }
-
-      // Check API key exposure in localStorage
-      const lsKeys = Object.keys(localStorage)
-      const exposedKeys = lsKeys.filter(k => k.includes('key') && !k.startsWith('ks_') && !k.startsWith('iris_has_'))
-      if (exposedKeys.length > 0) {
-        threats.push({ id: 'exposed_keys', title: 'Plaintext API Keys', desc: `${exposedKeys.length} API key(s) stored in plaintext localStorage.`, severity: 'high', icon: 'key' })
-      }
-
-      // Check if backup is enabled
-      const manifestBackup = document.querySelector('meta[name="allowBackup"]')
-      if (manifestBackup?.content === 'true') {
-        threats.push({ id: 'backup_enabled', title: 'Backup Enabled', desc: 'App data may be extractable via adb backup.', severity: 'medium', icon: 'backup' })
-      }
-
-      // Check device info
-      info.device = `${navigator.userAgent.includes('Android') ? 'Android' : 'Web'} | ${navigator.platform}`
-      info.secureContext = window.isSecureContext ? 'YES' : 'NO'
-      info.cookiesEnabled = navigator.cookieEnabled ? 'YES' : 'NO'
-
-      // Check for mixed content
-      if (window.location.protocol === 'https:') {
-        info.https = 'YES'
-      } else {
-        threats.push({ id: 'no_https', title: 'Not Over HTTPS', desc: 'Traffic is not encrypted.', severity: 'critical', icon: 'gpp_bad' })
-      }
-
-      // Check storage encryption
-      const ksKeys = lsKeys.filter(k => k.startsWith('ks_'))
-      info.encryptedKeys = ksKeys.length
-      info.totalKeys = lsKeys.length
-
-      // Check network connections
-      info.connection = navigator.connection?.effectiveType || 'unknown'
-
-      // Check Do Not Track
-      info.doNotTrack = navigator.doNotTrack || 'unset'
-
-      // Score calculation
-      const score = calculateScore(threats)
-
-      const results = { threats, info, score, timestamp: new Date().toISOString() }
+      const results = { threats, info, score, photoCount, timestamp: new Date().toISOString() }
       setScanResults(results)
 
       const log = getSecurityLog()
@@ -138,7 +111,7 @@ export default function ThreatDashboard({ glassBg }) {
         <>
           {/* Device Info */}
           <div className="p-3 rounded-xl border border-white/10" style={{ backgroundColor: glassBg }}>
-            <p className="font-mono-data text-[9px] text-white/40 uppercase tracking-widest mb-2">Device Posture</p>
+            <p className="font-mono-data text-[9px] text-white/40 uppercase tracking-widest mb-2">Vault Status</p>
             <div className="grid grid-cols-2 gap-2">
               {Object.entries(scanResults.info).map(([key, val]) => (
                 <div key={key} className="flex justify-between text-[9px] font-mono-data">
@@ -148,6 +121,13 @@ export default function ThreatDashboard({ glassBg }) {
               ))}
             </div>
           </div>
+
+          {scanResults.photoCount > 0 && onTriggerVault && (
+            <button onClick={() => { setVaultTab('THREATS'); onTriggerVault() }}
+              className="w-full py-2 rounded-lg border border-[#00f2ff]/30 text-[#00f2ff] font-mono-data text-[9px] uppercase tracking-wider active:scale-95 transition-all">
+              View photos in vault
+            </button>
+          )}
 
           {/* Threats */}
           {scanResults.threats.length > 0 && (
@@ -171,7 +151,7 @@ export default function ThreatDashboard({ glassBg }) {
           {scanResults.threats.length === 0 && (
             <div className="p-4 rounded-xl border border-[#39ff14]/20 text-center" style={{ backgroundColor: glassBg }}>
               <span className="material-symbols-outlined text-[#39ff14] text-2xl">verified_user</span>
-              <p className="font-mono-data text-[10px] text-[#39ff14] mt-2 uppercase tracking-widest">All Clear — No Threats Detected</p>
+              <p className="font-mono-data text-[10px] text-[#39ff14] mt-2 uppercase tracking-widest">No Issues Found In These Checks</p>
             </div>
           )}
         </>

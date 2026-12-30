@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import { buildWifiQrContent, createQrPath } from '../../utils/qrCode'
+import { encodeBase64 } from '../../utils/secureStorage'
 
 export default function QrSecretStudio({ glassBg }) {
   const [activeTab, setActiveTab] = useState('QR_GEN') // 'QR_GEN' | 'ENCRYPT' | 'DECRYPT'
@@ -52,7 +53,7 @@ export default function QrSecretStudio({ glassBg }) {
       combined.set(iv, salt.length)
       combined.set(new Uint8Array(encrypted), salt.length + iv.length)
 
-      const b64 = btoa(String.fromCharCode(...combined))
+      const b64 = encodeBase64(combined)
       setCipherText(`IRIS_ENC::${b64}`)
     } catch (e) {
       setErrorMsg('Encryption failed: ' + e.message)

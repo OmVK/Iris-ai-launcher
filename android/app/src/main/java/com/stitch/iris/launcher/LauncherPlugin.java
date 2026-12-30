@@ -2233,6 +2233,7 @@ public class LauncherPlugin extends Plugin {
             DevicePolicyManager dpm = (DevicePolicyManager) ctx.getSystemService(Context.DEVICE_POLICY_SERVICE);
             int encStatus = dpm != null ? dpm.getStorageEncryptionStatus() : DevicePolicyManager.ENCRYPTION_STATUS_UNSUPPORTED;
             boolean isEncrypted = (encStatus == DevicePolicyManager.ENCRYPTION_STATUS_ACTIVE || 
+                                   encStatus == DevicePolicyManager.ENCRYPTION_STATUS_ACTIVE_DEFAULT_KEY ||
                                    encStatus == DevicePolicyManager.ENCRYPTION_STATUS_ACTIVE_PER_USER);
             ret.put("isStorageEncrypted", isEncrypted);
 
@@ -6019,8 +6020,11 @@ public class LauncherPlugin extends Plugin {
                 }
 
                 JSObject results = new JSObject();
+                SpecialAccessReader specialAccess = new SpecialAccessReader(ctx);
                 for (String pkgKey : targets) {
-                    String basePkg = parseTargetApp(ctx, pkgKey).rawPackageName;
+                    AppProfileKey.Parsed target = parseTargetApp(ctx, pkgKey);
+                    if (target.isClone) continue;
+                    String basePkg = target.rawPackageName;
                     try {
                         android.content.pm.PackageInfo pi = pm.getPackageInfo(basePkg, PackageManager.GET_PERMISSIONS);
                         JSArray granted = new JSArray();
@@ -6041,7 +6045,8 @@ public class LauncherPlugin extends Plugin {
                                         || android.Manifest.permission.WRITE_CONTACTS.equals(perm)) cat = "contacts";
                                 else if (android.Manifest.permission.READ_EXTERNAL_STORAGE.equals(perm)
                                         || android.Manifest.permission.READ_MEDIA_IMAGES.equals(perm)
-                                        || android.Manifest.permission.READ_MEDIA_VIDEO.equals(perm)) cat = "storage";
+                                        || android.Manifest.permission.READ_MEDIA_VIDEO.equals(perm)
+                                        || android.Manifest.permission.READ_MEDIA_AUDIO.equals(perm)) cat = "storage";
                                 else if (android.Manifest.permission.READ_SMS.equals(perm)
                                         || android.Manifest.permission.SEND_SMS.equals(perm)
                                         || android.Manifest.permission.RECEIVE_SMS.equals(perm)) cat = "sms";
@@ -6052,10 +6057,9 @@ public class LauncherPlugin extends Plugin {
                                 }
                             }
                         }
+                        for (String access : specialAccess.read(pi)) granted.put(access);
                         results.put(pkgKey, granted);
-                    } catch (Exception ignored) {
-                        results.put(pkgKey, new JSArray());
-                    }
+                    } catch (Exception ignored) {}
                 }
                 JSObject ret = new JSObject();
                 ret.put("permissions", results);
@@ -6063,6 +6067,22 @@ public class LauncherPlugin extends Plugin {
                 call.resolve(ret);
             } catch (Exception e) {
                 call.reject("Permission audit failed: " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void pingHost(PluginCall call) {
+        String host = call.getString("host", "");
+        if (!PingOutputParser.isValidHost(host)) {
+            call.reject("Invalid host");
+            return;
+        }
+        networkExecutor.execute(() -> {
+            try {
+                call.resolve(NetworkDiagnosticsHelper.ping(host));
+            } catch (Exception e) {
+                call.reject("Ping failed: " + e.getMessage());
             }
         });
     }

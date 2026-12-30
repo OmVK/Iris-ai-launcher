@@ -127,7 +127,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs text-white/70 font-mono-data">EXPORT CONFIG</p>
-              <p className="text-[10px] text-white/30 font-mono-data">Save all settings, positions, and preferences</p>
+              <p className="text-[10px] text-white/30 font-mono-data">Save all settings, positions, and preferences. Secure Files are included only in password backups.</p>
             </div>
             <button type="button" onClick={handleExport} className="px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[10px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)]">
               {encryptExport ? 'ENCRYPT & EXPORT' : 'EXPORT'}

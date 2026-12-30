@@ -115,16 +115,16 @@ IRIS needs **Android 8.0 or newer**.
 
 ## Privacy
 
-IRIS has no account and no server of its own. Your tasks, notes and vault stay on your phone, and Android cloud backup is turned off. Some features contact other services when you use them:
+IRIS has no account and no server of its own. Your vault stays on your phone, Secure Files are encrypted and never used by the AI, and Android cloud backup is turned off. Some features contact other services when you use them:
 
 | Feature | Sent to |
 | --- | --- |
-| AI chat, vision and Copilot | The AI provider you choose. Nothing leaves your network if you use your own local Ollama server |
+| AI chat, vision and Copilot | The AI provider you choose. If a question matches your tasks, voice notes, saved memories or recent notifications, short matching parts are sent with it; Incognito chat leaves them out. Nothing leaves your network if you use your own local Ollama server |
 | Weather and city lookup | Open-Meteo; BigDataCloud if you use GPS during setup |
 | Stocks and crypto | Yahoo Finance, Binance |
 | Web answers, news and daily quote | DuckDuckGo, Wikipedia, Hacker News, dummyjson.com, stoic-quotes.com |
 | Cartesia voice, if selected | Cartesia |
-| IP lookup | ipinfo.io, ip-api.com |
+| IP lookup | ipinfo.io, ipwho.is |
 | Update check | GitHub |
 
 <details>

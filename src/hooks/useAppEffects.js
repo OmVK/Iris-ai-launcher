@@ -32,10 +32,13 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
       import('@capacitor/app').then(({ App: CapacitorApp }) => {
         if (!isMounted) return
         backHandle = CapacitorApp.addListener('backButton', () => {
-          if (closeOpenPicker()) return
+          const { showChronoLock, showVaultExplorer, activePage: cur } = useAppStore.getState()
+          const overlayOpen = showChronoLock || showVaultExplorer
+          if (!overlayOpen && closeOpenPicker()) return
           setShowChronoLock(false); setShowVaultExplorer(false); setIsVaultUnlocked(false); setShowLiveConfigModal(false)
-          const cur = useAppStore.getState().activePage
-          if (cur !== 'home') setActivePage('home')
+          if (cur === 'iris_tools' && overlayOpen) return
+          if (cur === 'private') setActivePage('iris_tools')
+          else if (cur !== 'home') setActivePage('home')
         })
         stateHandle = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
           setIsAppActive(isActive)

@@ -1,16 +1,16 @@
-let closeCurrent = null
+const openPickers = []
 
 export function registerOpenPicker(close) {
-  closeCurrent = close
+  openPickers.push(close)
   return () => {
-    if (closeCurrent === close) closeCurrent = null
+    const index = openPickers.lastIndexOf(close)
+    if (index !== -1) openPickers.splice(index, 1)
   }
 }
 
 export function closeOpenPicker() {
-  if (!closeCurrent) return false
-  const close = closeCurrent
-  closeCurrent = null
+  const close = openPickers.pop()
+  if (!close) return false
   close()
   return true
 }

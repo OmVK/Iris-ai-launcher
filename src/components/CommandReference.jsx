@@ -144,11 +144,11 @@ export default function CommandReference({ glassBg, onClose }) {
       <div className="flex items-center gap-3 mb-3">
         <div className="w-10 h-10 rounded-lg flex items-center justify-center border border-cyan-500/40"
           style={{ backgroundColor: glassBg }}>
-          <span className="material-symbols-outlined text-lg text-cyan-400">lock_open</span>
+          <span className="material-symbols-outlined text-lg text-cyan-400">mic</span>
         </div>
         <div>
-          <h2 className="font-mono-data text-sm text-on-surface-variant tracking-wider uppercase">Unlock IRIS</h2>
-          <p className="font-mono-data text-[9px] text-on-surface-variant/40">VOICE COMMAND REFERENCE — {CATEGORIES.reduce((a, c) => a + c.commands.length, 0)} COMMANDS</p>
+          <h2 className="font-mono-data text-sm text-on-surface-variant tracking-wider uppercase">Command Reference</h2>
+          <p className="font-mono-data text-[9px] text-on-surface-variant/40">WHAT YOU CAN SAY — {CATEGORIES.reduce((a, c) => a + c.commands.length, 0)} COMMANDS</p>
         </div>
       </div>
 

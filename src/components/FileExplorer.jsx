@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import FileCreator from './FileCreator'
+import { secureDataReady, SecureStorage, VAULT_FILES_KEY } from '../utils/secureStorage'
 
 const INITIAL_FS = {
   "/": { type: 'dir', children: ['documents', 'downloads', 'vault_private'] },
@@ -13,10 +14,9 @@ const INITIAL_FS = {
 }
 
 export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock }) {
-  const [fs, setFs] = useState(() => {
-    const saved = localStorage.getItem('iris_virtual_fs')
-    return saved ? JSON.parse(saved) : INITIAL_FS
-  })
+  const [fs, setFs] = useState(INITIAL_FS)
+  const [ready, setReady] = useState(false)
+  const savedJsonRef = useRef(null)
   const [currentPath, setCurrentPath] = useState('/documents')
   const [selectedFile, setSelectedFile] = useState(null)
   const [showCreator, setShowCreator] = useState(false)
@@ -24,8 +24,34 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
   const [isDragOver, setIsDragOver] = useState(false)
 
   useEffect(() => {
-    localStorage.setItem('iris_virtual_fs', JSON.stringify(fs))
-  }, [fs])
+    let cancelled = false
+    secureDataReady.then(() => {
+      if (cancelled) return
+      try {
+        const saved = localStorage.getItem(VAULT_FILES_KEY)
+        if (!saved && SecureStorage.hasStored(VAULT_FILES_KEY)) throw new Error('Secure Files could not be decrypted')
+        const loaded = saved ? JSON.parse(saved) : INITIAL_FS
+        savedJsonRef.current = JSON.stringify(loaded)
+        setFs(loaded)
+        setReady(true)
+      } catch (e) {
+        console.warn('Secure Files could not be opened:', e)
+        setAlertMsg('Your files could not be unlocked. Restart IRIS and try again.')
+      }
+    })
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    if (!ready) return
+    const json = JSON.stringify(fs)
+    if (json === savedJsonRef.current) return
+    savedJsonRef.current = json
+    localStorage.setItem(VAULT_FILES_KEY, json)
+    SecureStorage.whenSaved(VAULT_FILES_KEY).then((saved) => {
+      if (saved === false) setAlertMsg('This change could not be saved. Free some storage and try again.')
+    })
+  }, [fs, ready])
 
   const getDirectoryContents = (path) => {
     const dir = fs[path]
@@ -80,7 +106,7 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
 
     setFs(newFs)
     setSelectedFile(null)
-    setAlertMsg(`Deleted ${name} & flushed RAG index.`)
+    setAlertMsg(`Deleted ${name}`)
   }
 
   // Drag and Drop implementation
@@ -96,6 +122,7 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
   const handleDrop = (e) => {
     e.preventDefault()
     setIsDragOver(false)
+    if (!ready) return
     const files = e.dataTransfer.files
     if (files.length === 0) return
 
@@ -149,6 +176,7 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
           </button>
           <button 
             onClick={() => setShowCreator(prev => !prev)}
+            disabled={!ready}
             className="px-2 py-0.5 rounded bg-primary-fixed-dim/20 text-primary-fixed-dim border border-primary-fixed-dim/30 hover:bg-primary-fixed-dim/30"
           >
             + NEW FILE
@@ -174,7 +202,7 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
             </div>
           )}
 
-          {!isDragOver && contents.map((item) => {
+          {ready && !isDragOver && contents.map((item) => {
             const isDir = item.type === 'dir'
             const isLocked = item.locked && !isVaultUnlocked
 

@@ -1,11 +1,13 @@
 import { Capacitor } from '@capacitor/core'
-import { KeystoreStorage } from '../components/KeystorePlugin'
+import { KeystoreStorage } from '../components/KeystorePlugin.js'
 
 const OLD_PREFIX = 'iris_enc_'
 const KS_PREFIX = 'ks_'
 const DB_NAME = 'IrisSecureDB'
 const STORE_NAME = 'keys'
 const KEY_NAME = 'aes-gcm-key'
+
+export const VAULT_FILES_KEY = 'iris_virtual_fs'
 
 async function getOrCreateKey() {
   const db = await new Promise((resolve, reject) => {
@@ -93,6 +95,7 @@ const PROTECTED_DATA_KEYS = new Set([
   'iris_long_term_memory_v1',
   'iris_rolling_conversation_v1',
   'iris_split_app_pairs',
+  VAULT_FILES_KEY,
 ])
 
 export function isProtectedKey(key) {
@@ -104,6 +107,13 @@ export const secureDataReady = new Promise((resolve) => {
 })
 
 const memoryVault = new Map()
+const pendingWrites = new Map()
+
+function queueWrite(key, task) {
+  const next = (pendingWrites.get(key) || Promise.resolve()).then(task, task)
+  pendingWrites.set(key, next)
+  return next
+}
 const rawGetItem = Storage.prototype.getItem.bind(localStorage)
 const rawSetItem = Storage.prototype.setItem.bind(localStorage)
 const rawRemoveItem = Storage.prototype.removeItem.bind(localStorage)
@@ -137,8 +147,12 @@ function installEncryptedStorageShield() {
     if (this === localStorage && PROTECTED_DATA_KEYS.has(key)) {
       const strVal = String(value ?? '')
       memoryVault.set(key, strVal)
+      if (key === VAULT_FILES_KEY) {
+        queueWrite(key, () => storeVerified(key, strVal))
+        return
+      }
       rawRemoveItem(key)
-      setItem(key, strVal).catch(() => {})
+      queueWrite(key, () => setItem(key, strVal)).catch(() => {})
       return
     }
     return rawSetItem(key, value)
@@ -147,8 +161,8 @@ function installEncryptedStorageShield() {
   Storage.prototype.removeItem = function (key) {
     if (this === localStorage && PROTECTED_DATA_KEYS.has(key)) {
       memoryVault.delete(key)
-      rawRemoveItem(key)
       removeItem(key)
+      queueWrite(key, () => removeItem(key))
       return
     }
     return rawRemoveItem(key)
@@ -208,6 +222,27 @@ async function getItem(key) {
     console.warn('SecureStorage.getItem failed:', e)
   }
   return null
+}
+
+async function storeVerified(key, value) {
+  try {
+    await setItem(key, value)
+    const stored = rawGetItem(KS_PREFIX + key)
+    const saved = value ? Boolean(stored) && await decryptText(stored) === value : !stored
+    if (saved) rawRemoveItem(key)
+    return saved
+  } catch (e) {
+    console.warn('Encrypted copy could not be verified, original kept:', key, e)
+    return false
+  }
+}
+
+function hasStored(key) {
+  return rawGetItem(KS_PREFIX + key) !== null
+}
+
+function whenSaved(key) {
+  return pendingWrites.get(key) || Promise.resolve(true)
 }
 
 function removeItem(key) {
@@ -283,12 +318,11 @@ async function migrateAll() {
     try {
       const rawPlain = rawGetItem(dataKey)
       if (rawPlain) {
-        memoryVault.set(dataKey, rawPlain)
-        await setItem(dataKey, rawPlain)
-        rawRemoveItem(dataKey)
-      } else {
+        if (!memoryVault.has(dataKey)) memoryVault.set(dataKey, rawPlain)
+        await queueWrite(dataKey, () => storeVerified(dataKey, memoryVault.get(dataKey) ?? ''))
+      } else if (!memoryVault.has(dataKey)) {
         const decrypted = await getItem(dataKey)
-        if (decrypted) {
+        if (decrypted && !memoryVault.has(dataKey)) {
           memoryVault.set(dataKey, decrypted)
         }
       }
@@ -300,4 +334,4 @@ async function migrateAll() {
   } catch {}
 }
 
-export const SecureStorage = { setItem, getItem, removeItem, migrateAll }
+export const SecureStorage = { setItem, getItem, removeItem, migrateAll, hasStored, whenSaved }

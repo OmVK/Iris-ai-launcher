@@ -5,7 +5,7 @@ import { saveLongTermMemoryFact } from './memoryVault'
 export const IRIS_TOOL_SCHEMAS = [
   {
     name: 'search_phone_data',
-    description: 'Search the user\'s phone across saved files, voice notes, tasks, long-term memory vault, and recent notifications (e.g. find an OTP, note, reminder, or past message).',
+    description: 'Search the user\'s phone across voice notes, tasks, long-term memory vault, and recent notifications (e.g. find an OTP, note, reminder, or past message).',
     parameters: {
       type: 'object',
       properties: {
