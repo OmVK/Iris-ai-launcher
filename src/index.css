@@ -208,17 +208,65 @@ body.dark-glass-theme .iris-card,
 
 .arc-scrim {
   background: rgba(2, 4, 12, 0.55);
+  will-change: opacity;
 }
 
-html:not(.iris-moving) .arc-scrim {
-  transition: backdrop-filter 160ms ease-out;
+.arc-frost {
+  display: none;
 }
 
-html.iris-moving .arc-scrim,
-html.iris-moving .dock-glass,
+.arc-scrim[data-frosted] {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.arc-scrim[data-frosted] .arc-frost {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.arc-frost::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(2, 4, 12, 0.55);
+}
+
+.frost-soft {
+  position: absolute;
+  inset: 0;
+  filter: blur(12px);
+}
+
+.frost-edge {
+  inset: -36px;
+}
+
+.arc-frost * {
+  transform: none !important;
+  will-change: auto !important;
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.dock-glass.island-morph {
+  transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease, backdrop-filter 240ms ease;
+}
+
+html:not(.iris-moving) .glass-surface {
+  transition: background 0.2s ease, border-color 0.3s ease, backdrop-filter 240ms ease-out;
+}
+
 html.iris-moving .glass-surface,
 html.iris-moving .backdrop-blur-sm,
-html.iris-moving .backdrop-blur-md,
+html.iris-moving .backdrop-blur-md:not(.arc-scrim),
 html.iris-moving .backdrop-blur-xl,
 html.iris-moving .backdrop-blur-2xl,
 html.iris-moving .backdrop-blur-3xl {

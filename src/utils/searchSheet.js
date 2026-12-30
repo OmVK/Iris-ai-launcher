@@ -1,4 +1,5 @@
 import { clearSurface, measureSurface, placeSurface, springSurface } from './surfaceMotion'
+import { buildFrost, clearFrost } from './frostLayer'
 import { setMoving, springPath, timeToReach } from './compositorSpring'
 import { CENTER, exitFor } from './motionMath'
 import { readGestureOrigin, readOrigin } from './motionOrigin'
@@ -89,6 +90,7 @@ export function openSearchSheet(next) {
   view = next
   halt()
   if (fresh) {
+    buildFrost(view.scrim)
     origin = drag?.origin || readOrigin() || origin || CENTER
     measured = measureSurface(view.card, origin)
     if (!drag && !release) progress = 0
@@ -106,6 +108,7 @@ export function closeSearchSheet(onDone) {
     place(1)
   }
   settle(false, () => {
+    clearFrost(view?.scrim)
     view = null
     progress = 0
     onDone?.()
@@ -115,6 +118,7 @@ export function closeSearchSheet(onDone) {
 export function dropSearchSheet() {
   halt()
   setMoving('search-drag', false)
+  clearFrost(view?.scrim)
   view = null
   drag = null
   progress = 0

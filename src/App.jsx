@@ -487,7 +487,7 @@ export default function App() {
       className={`relative flex flex-col overflow-hidden transition-colors duration-300 interactive-glass h-full w-full text-on-surface font-mono selection:bg-primary-fixed-dim/30 ${PowerSaveManager.isEnabled() ? 'power-save-mode' : ''} ${darkGlassTheme ? 'dark-glass-theme' : ''}`}
       onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchCancel}
     >
-      <div style={wallpaperOverlayStyle} />
+      <div data-wallpaper={activeLiveWallpaper && activeLiveWallpaper !== 'NONE' ? 'live' : 'still'} style={wallpaperOverlayStyle} />
       {!PowerSaveManager.shouldDisable('useWallpaper') && (
         <InteractiveWallpaper mode={activeLiveWallpaper} activePage={activePage} isAppActive={isAppActive} />
       )}
@@ -503,6 +503,7 @@ export default function App() {
       <main ref={mainRef} className="flex-1 flex flex-col overflow-hidden min-h-0 relative z-10" style={{ willChange: 'transform', backfaceVisibility: 'hidden', transform: 'translate3d(0, 0, 0)' }}>
         <div
           data-page="home"
+          data-showing={activePage === 'home' && !leavingPage}
           className="absolute inset-0 flex flex-col min-h-0 overflow-hidden"
           style={isHomeOrDrawer || leavingPage === 'home' ? undefined : { contentVisibility: 'hidden', pointerEvents: 'none' }}
         >

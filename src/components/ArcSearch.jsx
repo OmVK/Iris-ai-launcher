@@ -371,7 +371,9 @@ function ArcSearch({ isOpen, onClose, installedApps, launchApp, activePage: _act
       onTouchEnd={e => e.stopPropagation()}
       className={`fixed inset-0 z-50 flex flex-col items-center justify-start pt-14 sm:pt-20 px-4 pb-4 select-none ${animIn ? '' : 'pointer-events-none'}`}
     >
-      <div ref={scrimRef} className={`arc-scrim backdrop-blur-md absolute inset-0 ${matching ? '' : `transition-opacity duration-150 ${animIn ? 'opacity-100' : 'opacity-0'}`}`} onClick={safeClose} />
+      <div ref={scrimRef} className={`arc-scrim backdrop-blur-md absolute inset-0 ${matching ? '' : `transition-opacity duration-150 ${animIn ? 'opacity-100' : 'opacity-0'}`}`} onClick={safeClose}>
+        <div data-frost aria-hidden="true" className="arc-frost" />
+      </div>
 
       <div 
         ref={cardRef}

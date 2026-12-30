@@ -6,6 +6,7 @@ import { useAppStore } from '../stores/appStore'
 import { useNotificationStore } from '../stores/notificationStore'
 import HapticFeedback from '../utils/HapticFeedback'
 import { pickDockTabs } from '../utils/dockTabs'
+import { pickUpDock, playDock, stopDock } from '../utils/dockSpring'
 import { setGestureOrigin } from '../utils/motionOrigin'
 
 function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
@@ -94,129 +95,17 @@ function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
     prevCollapsed: collapsed,
     prevAiActive: isAiActive,
     prevActivePage: activePage,
-    rafId: null,
-    lastTime: 0,
+    run: null,
+    previous: null,
   })
 
-  const runSpringLoop = useCallback(() => {
-    const s = springStateRef.current
-    const stepSpring = (now) => {
-      const el = navRef.current
-      if (!el) {
-        s.rafId = null
-        return
-      }
-      const dt = s.lastTime ? Math.min(0.032, Math.max(0.001, (now - s.lastTime) / 1000)) : 1 / 120
-      s.lastTime = now
-
-      const STEP = 1 / 240
-      let rem = dt
-      const kDim = 215
-      const cDim = 13.2
-      const kScale = 240
-      const cScale = 13.8
-
-      while (rem > 0) {
-        const hStep = Math.min(STEP, rem)
-        rem -= hStep
-
-        const aw = -kDim * (s.w - s.targetW) - cDim * s.vw
-        s.vw += aw * hStep
-        s.w += s.vw * hStep
-
-        const ah = -kDim * (s.h - s.targetH) - cDim * s.vh
-        s.vh += ah * hStep
-        s.h += s.vh * hStep
-
-        const ar = -kDim * (s.r - s.targetR) - cDim * s.vr
-        s.vr += ar * hStep
-        s.r += s.vr * hStep
-
-        const asx = -kScale * (s.sx - 1) - cScale * s.vsx
-        s.vsx += asx * hStep
-        s.sx += s.vsx * hStep
-
-        const asy = -kScale * (s.sy - 1) - cScale * s.vsy
-        s.vsy += asy * hStep
-        s.sy += s.vsy * hStep
-
-        const aty = -kScale * (s.ty - 0) - cScale * s.vty
-        s.vty += aty * hStep
-        s.ty += s.vty * hStep
-      }
-
-      const clampedW = Math.max(96, s.w)
-      const clampedH = Math.max(24, s.h)
-      const clampedR = Math.max(12, s.r)
-      const clampedSx = Math.max(0.82, Math.min(1.22, s.sx))
-      const clampedSy = Math.max(0.82, Math.min(1.25, s.sy))
-
-      const gpuScaleX = (clampedW / expWidth) * clampedSx
-      const gpuScaleY = (clampedH / expHeight) * clampedSy
-      if (pillBgRef.current) {
-        pillBgRef.current.style.transform = `translate3d(0, ${s.ty.toFixed(2)}px, 0) scale3d(${gpuScaleX.toFixed(4)}, ${gpuScaleY.toFixed(4)}, 1)`
-        pillBgRef.current.style.borderRadius = `${clampedR.toFixed(2)}px`
-      }
-
-      const spanH = Math.max(1, expHeight - colHeight)
-      const progress = Math.max(0, Math.min(1, (clampedH - colHeight) / spanH))
-      if (collapsedLayerRef.current) {
-        const colOp = Math.max(0, Math.min(1, 1 - progress * 1.45))
-        const colSc = 0.92 + (1 - progress) * 0.08
-        collapsedLayerRef.current.style.opacity = colOp.toFixed(3)
-        collapsedLayerRef.current.style.transform = `scale3d(${colSc.toFixed(3)}, ${colSc.toFixed(3)}, 1)`
-      }
-      if (expandedLayerRef.current) {
-        const expOp = Math.max(0, Math.min(1, (progress - 0.15) / 0.85))
-        const expSc = 0.92 + progress * 0.08
-        expandedLayerRef.current.style.opacity = expOp.toFixed(3)
-        expandedLayerRef.current.style.transform = `scale3d(${expSc.toFixed(3)}, ${expSc.toFixed(3)}, 1)`
-      }
-
-      const settled =
-        Math.abs(s.w - s.targetW) < 0.2 &&
-        Math.abs(s.h - s.targetH) < 0.2 &&
-        Math.abs(s.r - s.targetR) < 0.2 &&
-        Math.abs(s.sx - 1) < 0.002 &&
-        Math.abs(s.sy - 1) < 0.002 &&
-        Math.abs(s.ty) < 0.15 &&
-        Math.abs(s.vw) < 0.8 &&
-        Math.abs(s.vh) < 0.8 &&
-        Math.abs(s.vsx) < 0.01 &&
-        Math.abs(s.vsy) < 0.01 &&
-        Math.abs(s.vty) < 0.5
-
-      if (settled) {
-        s.w = s.targetW
-        s.h = s.targetH
-        s.r = s.targetR
-        s.sx = 1
-        s.sy = 1
-        s.ty = 0
-        s.vw = 0
-        s.vh = 0
-        s.vr = 0
-        s.vsx = 0
-        s.vsy = 0
-        s.vty = 0
-        if (pillBgRef.current) {
-          const finalSx = s.targetW / expWidth
-          const finalSy = s.targetH / expHeight
-          pillBgRef.current.style.transform = `translate3d(0, 0px, 0) scale3d(${finalSx.toFixed(4)}, ${finalSy.toFixed(4)}, 1)`
-          pillBgRef.current.style.borderRadius = `${s.targetR}px`
-        }
-        s.rafId = null
-        s.lastTime = 0
-      } else {
-        s.rafId = requestAnimationFrame(stepSpring)
-      }
-    }
-
-    if (!s.rafId) {
-      s.lastTime = 0
-      s.rafId = requestAnimationFrame(stepSpring)
-    }
-  }, [colHeight, expHeight])
+  const bounceDock = useCallback(() => {
+    playDock(
+      springStateRef.current,
+      { pill: pillBgRef.current, compact: collapsedLayerRef.current, expanded: expandedLayerRef.current },
+      { width: expWidth, height: expHeight, compact: colHeight },
+    )
+  }, [colHeight, expHeight, expWidth])
 
   useEffect(() => {
     const s = springStateRef.current
@@ -234,6 +123,7 @@ function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
       return
     }
 
+    pickUpDock(s)
     if (collapsed !== s.prevCollapsed) {
       if (!collapsed) {
         // Expanding from compact pill -> full dock: upward & outward liquid spring burst
@@ -272,13 +162,13 @@ function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
     s.targetH = activeHeight
     s.targetR = activeRadius
 
-    runSpringLoop()
-  }, [activeWidth, activeHeight, activeRadius, collapsed, isAiActive, activePage, runSpringLoop])
+    bounceDock()
+  }, [activeWidth, activeHeight, activeRadius, collapsed, isAiActive, activePage, bounceDock])
 
   useEffect(() => {
     const s = springStateRef.current
     return () => {
-      if (s.rafId) cancelAnimationFrame(s.rafId)
+      stopDock(s)
     }
   }, [])
 
@@ -294,14 +184,15 @@ function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
     HapticFeedback.light()
     const s = springStateRef.current
     if (s.initialized && id === activePage) {
+      pickUpDock(s)
       s.vsx += 0.92
       s.vsy -= 0.78
       s.vty -= 48
-      runSpringLoop()
+      bounceDock()
     }
     setActivePage(id)
     startCollapseTimer()
-  }, [activePage, setActivePage, startCollapseTimer, runSpringLoop])
+  }, [activePage, setActivePage, startCollapseTimer, bounceDock])
 
   const getDockBgStyle = () => {
     if (isAiActive) {
