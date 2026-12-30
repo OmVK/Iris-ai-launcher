@@ -1,8 +1,5 @@
 import ProviderBadge from '../../components/ProviderBadge'
 import ThemedSelect from '../../components/ThemedSelect'
-import { formatSize } from '../../utils/ollamaModels'
-
-const MANAGE = '__manage__'
 
 const PERSONAS = [
   { id: 'CHAT', label: '💬 Chat', desc: 'Natural everyday chat' },
@@ -15,14 +12,9 @@ const PERSONAS = [
 export default function EngineModelBar({
   activeBackend,
   onSetBackend,
-  selectedOllamaModel,
-  onSetOllamaModel,
-  ollamaModels,
   activeGeminiModel,
   activeGroqModel,
   activeNvidiaModel,
-  onFetchOllamaModels,
-  onManageModels,
   onNewChat,
   assistantPersona = 'CHAT',
   onSetPersona,
@@ -35,9 +27,7 @@ export default function EngineModelBar({
       ? (activeGroqModel || 'llama-3.3-70b')
       : activeBackend === 'NVIDIA'
         ? (activeNvidiaModel || 'llama-3.1-70b')
-        : activeBackend === 'ONDEVICE'
-          ? 'gemini-nano'
-          : (selectedOllamaModel || 'local')
+        : 'gemini-nano'
 
   return (
     <div className="flex items-center gap-1.5 px-2 py-1 bg-black/30 backdrop-blur-xl border border-white/10 rounded-full shadow-lg max-w-full overflow-x-auto no-scrollbar">
@@ -46,44 +36,24 @@ export default function EngineModelBar({
         <ProviderBadge backend={activeBackend} showLabel={false} />
         <ThemedSelect
           value={activeBackend}
-          onChange={e => { onSetBackend(e.target.value); if (e.target.value === 'OLLAMA') onFetchOllamaModels() }}
+          onChange={e => onSetBackend(e.target.value)}
           className="appearance-none bg-transparent text-white/90 text-[11px] font-semibold px-1.5 py-0.5 focus:outline-none cursor-pointer"
         >
           <option value="GEMINI" className="bg-[#0f172a]">Gemini Auto</option>
           <option value="GROQ" className="bg-[#0f172a]">Groq LPU Auto</option>
-          <option value="OLLAMA" className="bg-[#0f172a]">Local Ollama</option>
           <option value="ONDEVICE" className="bg-[#0f172a]">Gemini Nano</option>
           <option value="NVIDIA" className="bg-[#0f172a]">NVIDIA NIM</option>
         </ThemedSelect>
         <span className="material-symbols-outlined text-[13px] text-white/50 pointer-events-none -ml-1">expand_more</span>
       </div>
 
-      {/* Ollama model selector only when Ollama is active; Cloud engines use Auto-Sync badge */}
-      {activeBackend === 'OLLAMA' ? (
-        <div className="relative flex items-center text-[11px] font-mono text-[var(--primary-color)] shrink-0">
-          <ThemedSelect
-            value={selectedOllamaModel}
-            onChange={e => { if (e.target.value === MANAGE) onManageModels(); else onSetOllamaModel(e.target.value) }}
-            className="appearance-none bg-transparent pr-4 focus:outline-none cursor-pointer"
-          >
-            {ollamaModels.length === 0 ? (
-              <option value="" className="bg-[#0f172a]">(No models)</option>
-            ) : (
-              ollamaModels.map(m => <option key={m.name} value={m.name} data-short={m.name} className="bg-[#0f172a]">{[m.name, formatSize(m.size)].filter(Boolean).join(' · ')}</option>)
-            )}
-            <option value={MANAGE} className="bg-[#0f172a]">Manage models...</option>
-          </ThemedSelect>
-          <span className="material-symbols-outlined absolute right-0 text-[13px] pointer-events-none">expand_more</span>
-        </div>
-      ) : (
-        <div
-          className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(var(--primary-rgb),0.1)] border border-[rgba(var(--primary-rgb),0.25)] text-[10.5px] font-mono text-[var(--primary-color)] shrink-0"
-          title={`Auto-Synced Model: ${activeModelBadge}`}
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="truncate max-w-[100px]">{activeModelBadge}</span>
-        </div>
-      )}
+      <div
+        className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(var(--primary-rgb),0.1)] border border-[rgba(var(--primary-rgb),0.25)] text-[10.5px] font-mono text-[var(--primary-color)] shrink-0"
+        title={`Auto-Synced Model: ${activeModelBadge}`}
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+        <span className="truncate max-w-[100px]">{activeModelBadge}</span>
+      </div>
 
       {/* Persona Selector (Defaults to 💬 Chat) */}
       <div className="relative flex items-center bg-white/5 rounded-full px-2 py-0.5 border border-white/5 shrink-0">

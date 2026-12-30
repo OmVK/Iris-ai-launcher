@@ -8,7 +8,6 @@ export default function SessionSidebar({
   onLoadSession,
   onDeleteSession,
   onClose,
-  children
 }) {
   return (
     <div className="absolute inset-0 z-50 flex">
@@ -39,7 +38,6 @@ export default function SessionSidebar({
           )}
         </div>
 
-        {children}
 
         <div className="p-3.5 border-b border-white/5 z-10 relative flex flex-col gap-2">
           <button

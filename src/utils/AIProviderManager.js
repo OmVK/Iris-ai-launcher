@@ -6,14 +6,13 @@ import { NANO_STATUS_TEXT } from './nanoClient'
 
 const CACHE_TTL = 5 * 60 * 1000
 
-const BACKENDS = ['ONDEVICE', 'GEMINI', 'GROQ', 'NVIDIA', 'OLLAMA']
+const BACKENDS = ['ONDEVICE', 'GEMINI', 'GROQ', 'NVIDIA']
 
 const statusCache = {
   ONDEVICE: { available: null, lastCheck: 0, error: null },
   GEMINI: { available: null, lastCheck: 0, error: null },
   GROQ: { available: null, lastCheck: 0, error: null },
   NVIDIA: { available: null, lastCheck: 0, error: null },
-  OLLAMA: { available: null, lastCheck: 0, error: null },
 }
 
 const checkOnDevice = async () => {
@@ -68,28 +67,6 @@ const checkCloud = async (backend) => {
   return { available: false, error: 'Unknown backend' }
 }
 
-export function getSanitizedOllamaEndpoint() {
-  const raw = localStorage.getItem('ollama_endpoint') || 'http://localhost:11434'
-  try {
-    const url = new URL(raw)
-    if (url.protocol === 'http:' || url.protocol === 'https:') {
-      return url.origin
-    }
-  } catch {}
-  return 'http://localhost:11434'
-}
-
-const checkOllama = async () => {
-  const endpoint = getSanitizedOllamaEndpoint()
-  try {
-    const res = await fetch(`${endpoint}/api/tags`, { signal: AbortSignal.timeout(5000) })
-    if (res.ok) return { available: true, error: null }
-    return { available: false, error: `HTTP ${res.status}` }
-  } catch (e) {
-    return { available: false, error: e.name === 'AbortError' ? 'Connection timeout' : e.message }
-  }
-}
-
 export const checkBackend = async (backend, force = false) => {
   const cached = statusCache[backend]
   const now = Date.now()
@@ -99,7 +76,6 @@ export const checkBackend = async (backend, force = false) => {
 
   let result
   if (backend === 'ONDEVICE') result = await checkOnDevice()
-  else if (backend === 'OLLAMA') result = await checkOllama()
   else result = await checkCloud(backend)
 
   statusCache[backend] = { available: result.available, lastCheck: now, error: result.error }

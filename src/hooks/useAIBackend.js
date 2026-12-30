@@ -5,8 +5,8 @@ import { useAIStore } from '../stores/aiStore'
 import { searchRAG } from '../components/RagEngine'
 import { SecureStorage } from '../utils/secureStorage'
 import { GenAI } from '../components/GenAIPlugin'
-import { getBackendPriorityChain, getSanitizedOllamaEndpoint } from '../utils/AIProviderManager'
-import { explainBackendError, isLocalOnly, isNanoOnly, pickPhotoBackend } from '../utils/backendChain'
+import { getBackendPriorityChain } from '../utils/AIProviderManager'
+import { isNanoOnly, pickPhotoBackend } from '../utils/backendChain'
 import { askNano, withNanoNotes } from '../utils/nanoClient'
 import { buildNanoSystem } from '../utils/nanoPrompt'
 import { executeDeviceAgentIntent, updateLastAgentReply } from '../utils/aiAgentTools'
@@ -434,31 +434,6 @@ export default function useAIBackend(speakTextFn) {
     return res
   }
 
-  const callOllama = async (prompt, systemInstruction, signal, chatLogRef, imageAttachment) => {
-    const endpoint = getSanitizedOllamaEndpoint()
-    const chosenModel = localStorage.getItem('ollama_model') || localStorage.getItem('ollama_active_model') || 'gemma2:2b'
-    const history = (chatLogRef || [])
-      .filter(msg => (msg.type === 'user' || msg.type === 'assistant' || msg.type === 'ai') && !msg.loading && msg.text)
-      .slice(-12)
-      .map(msg => ({ role: msg.type === 'user' || msg.sender === 'USER' ? 'user' : 'assistant', content: msg.text }))
-    const userMsg = { role: "user", content: prompt }
-    if (imageAttachment?.base64) {
-      userMsg.images = [imageAttachment.base64]
-    }
-    const res = await fetch(`${endpoint}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: chosenModel,
-        messages: [{ role: "system", content: systemInstruction }, ...history, userMsg],
-        stream: false
-      }),
-      signal
-    })
-    if (!res.ok) throw new Error(`Ollama HTTP Error: ${res.status}`)
-    return res
-  }
-
   const callOnDevice = async ({ prompt, context, persona, isIncognito, chatLog, image, signal }) => {
     const history = chatLog
       .filter(msg => (msg.type === 'user' || msg.type === 'assistant') && !msg.loading && msg.text)
@@ -549,12 +524,11 @@ export default function useAIBackend(speakTextFn) {
     const activePersona = storeState.assistantPersona || 'CHAT'
     const lowerPrompt = displayPrompt.toLowerCase()
     const nanoOnly = isNanoOnly(useAIStore.getState().llmBackend)
-    const localOnly = isLocalOnly(useAIStore.getState().llmBackend)
     const needsSearch = Boolean(
       options.forceSearch ||
       storeState.webSearchEnabled ||
       activePersona === 'RESEARCH' ||
-      (!localOnly && SEARCH_KEYWORDS.some(kw => lowerPrompt.includes(kw)))
+      (!nanoOnly && SEARCH_KEYWORDS.some(kw => lowerPrompt.includes(kw)))
     )
 
     let searchContext = ''
@@ -617,7 +591,6 @@ export default function useAIBackend(speakTextFn) {
           case 'GEMINI': return await callGemini(effectivePrompt, systemInstruction, signal, chatLogSnapshot, geminiApiKey, imageToUse)
           case 'GROQ': return await callGroq(effectivePrompt, systemInstruction, signal, chatLogSnapshot, groqApiKey, imageToUse)
           case 'NVIDIA': return await callNvidia(effectivePrompt, systemInstruction, signal, chatLogSnapshot, nvidiaKey)
-          case 'OLLAMA': return await callOllama(effectivePrompt, systemInstruction, signal, chatLogSnapshot, imageToUse)
           default: throw new Error(`Unknown backend: ${backend}`)
         }
       }
@@ -675,12 +648,7 @@ export default function useAIBackend(speakTextFn) {
             break
           }
           const res = await tryBackend(backend)
-          if (backend === 'OLLAMA') {
-            const data = await res.json()
-            responseText = data?.message?.content || "Ollama response compiled."
-          } else {
-            responseText = await streamSSE(res, loadingId)
-          }
+          responseText = await streamSSE(res, loadingId)
           break
         } catch (e) {
           if (e.name === 'AbortError' || isStale()) {
@@ -690,7 +658,7 @@ export default function useAIBackend(speakTextFn) {
             }
             return
           }
-          lastError = explainBackendError(backend, e)
+          lastError = e
           console.warn(`Backend ${backend} failed:`, e.message)
           continue
         }

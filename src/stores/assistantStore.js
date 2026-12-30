@@ -1,3 +1,4 @@
+import { currentBackend } from '../utils/backendChain'
 import { create } from 'zustand'
 import { formatClock } from '../utils/clockFormat.js'
 
@@ -59,7 +60,7 @@ export const useAssistantStore = create((set, get) => ({
   activeUserTranscript: '',
   activeAiResponse: '',
   showLiveConfigModal: false,
-  liveSetupEngine: (() => { try { return localStorage.getItem('system_llm_backend') || 'GEMINI' } catch { return 'GEMINI' } })(),
+  liveSetupEngine: (() => { try { return currentBackend(localStorage.getItem('system_llm_backend')) || 'GEMINI' } catch { return 'GEMINI' } })(),
   liveSetupKey: '',
   assistantPersona: (() => { try { return normalizePersona(localStorage.getItem('iris_assistant_persona')) } catch { return 'CHAT' } })(),
   attachedImage: null,

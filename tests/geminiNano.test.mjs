@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildNanoSystem, clipToTokens, estimateTokens, fitNanoPrompt, NANO_INPUT_TOKENS } from '../src/utils/nanoPrompt.js'
-import { buildBackendChain, explainBackendError, pickPhotoBackend } from '../src/utils/backendChain.js'
+import { buildBackendChain, currentBackend, pickPhotoBackend } from '../src/utils/backendChain.js'
 import { askNano, withNanoNotes } from '../src/utils/nanoClient.js'
 
 const ready = (generateText, extra = {}) => ({
@@ -18,7 +18,7 @@ test('choosing Gemini Nano never adds an online AI', () => {
 
 test('other engines only fall back to Gemini Nano when it is ready', () => {
   assert.ok(!buildBackendChain('GEMINI', {}).includes('ONDEVICE'))
-  assert.deepEqual(buildBackendChain('GROQ', { ONDEVICE: true, OLLAMA: false }), ['GROQ', 'GEMINI', 'NVIDIA', 'ONDEVICE'])
+  assert.deepEqual(buildBackendChain('GROQ', { ONDEVICE: true }), ['GROQ', 'GEMINI', 'NVIDIA', 'ONDEVICE'])
 })
 
 test('everything sent stays inside the limit', () => {
@@ -102,7 +102,6 @@ test('Stop and the time limit cancel the model', async () => {
 test('a photo stays on the phone with Gemini Nano, even when online keys are saved', () => {
   assert.equal(pickPhotoBackend('ONDEVICE', { GEMINI: true, GROQ: true }), 'ONDEVICE')
   assert.equal(pickPhotoBackend('GROQ', { GEMINI: true, GROQ: true }), 'GROQ')
-  assert.equal(pickPhotoBackend('OLLAMA', { GEMINI: true, GROQ: true }), 'OLLAMA')
   assert.equal(pickPhotoBackend('GEMINI', { GROQ: true }), 'GROQ')
   assert.equal(pickPhotoBackend('NVIDIA', {}), 'NVIDIA')
 })
@@ -117,9 +116,8 @@ test('a photo is handed to Gemini Nano with less room for text', async () => {
   assert.ok(estimateTokens(sent[0].prompt) < estimateTokens(sent[1].prompt) - 400)
 })
 
-test('Ollama never falls back to an online AI', () => {
-  assert.deepEqual(buildBackendChain('OLLAMA', { GEMINI: true, GROQ: true, NVIDIA: true, OLLAMA: false }), ['OLLAMA'])
-  assert.match(explainBackendError('OLLAMA', new Error('Failed to fetch')).message, /Nothing was sent to an online AI/)
-  const other = new Error('Gemini HTTP 500')
-  assert.equal(explainBackendError('GEMINI', other), other)
+test('a saved Ollama choice becomes Gemini Nano, never an online AI', () => {
+  assert.equal(currentBackend('OLLAMA'), 'ONDEVICE')
+  assert.deepEqual(buildBackendChain(currentBackend('OLLAMA'), { GEMINI: true, GROQ: true, ONDEVICE: false }), ['ONDEVICE'])
+  assert.equal(currentBackend('GROQ'), 'GROQ')
 })

@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { SecureStorage } from '../utils/secureStorage'
 import { useAIStore } from '../stores/aiStore'
 import { isNanoOnly } from '../utils/backendChain'
-import { askOllamaPhoto } from '../utils/ollamaClient'
 import { askNano, withNanoNotes } from '../utils/nanoClient'
 import { buildNanoSystem } from '../utils/nanoPrompt'
 import { GenAI } from './GenAIPlugin'
@@ -101,13 +100,6 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
     try {
       if (isNanoOnly(useAIStore.getState().llmBackend)) {
         const answer = withNanoNotes(await askNano(GenAI, { system: buildNanoSystem(), prompt, image: targetImage.split(',')[1] }))
-        setAnalysisResult(answer)
-        speakTextFn?.(answer)
-        return
-      }
-
-      if (useAIStore.getState().llmBackend === 'OLLAMA') {
-        const answer = await askOllamaPhoto(prompt, targetImage.split(',')[1])
         setAnalysisResult(answer)
         speakTextFn?.(answer)
         return

@@ -20,7 +20,7 @@ description: "IRIS launcher architecture reference: stores, hooks, utils, compon
 - `powerStore.js`: power-save mode delegating to `PowerSaveManager`.
 
 ## Hooks (`src/hooks/`)
-- `useAIBackend.js`: Gemini/Groq/NVIDIA/HuggingFace/Ollama inference, SSE streaming, web search context.
+- `useAIBackend.js`: Gemini/Groq/NVIDIA/HuggingFace inference, SSE streaming, web search context.
 - `useVoiceEngine.js`: speech recognition, TTS pipeline (Cartesia native/web, Piper, Android/browser TTS), live voice.
 - `useOfflineAssistantCommand.js`, `useOfflineDispatch.js`, `useOfflineTTS.js`: offline voice assistant state machine, 8 dispatch actions, Piper worker.
 - `useAppEffects.js`: lifecycle, fullscreen/back handling, keep-alive, alarms, vault auto-lock, notification interception, copilot task sync.

@@ -29,7 +29,6 @@ export default function LiveConfigModal({ liveSetupEngine, setLiveSetupEngine, l
           <ThemedSelect value={liveSetupEngine} onChange={e => handleEngineChange(e.target.value)} className="w-full bg-black/50 border border-outline-variant/35 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#00f2ff]">
             <option value="GEMINI">Google Gemini Pro (Online)</option>
             <option value="GROQ">Groq Cloud Llama-3 (Online)</option>
-            <option value="OLLAMA">Local Ollama API (Port 11434)</option>
             <option value="ONDEVICE">Gemini Nano (On-Device, No Key)</option>
           </ThemedSelect>
         </div>
@@ -38,9 +37,6 @@ export default function LiveConfigModal({ liveSetupEngine, setLiveSetupEngine, l
             <label className="text-[10.5px] text-[#00f2ff] uppercase">{liveSetupEngine} API KEY</label>
             <input type="password" placeholder={`Enter your ${liveSetupEngine} API key...`} value={liveSetupKey} onChange={e => setLiveSetupKey(e.target.value)} className="w-full bg-black/50 border border-outline-variant/35 rounded px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#00f2ff]" />
           </div>
-        )}
-        {liveSetupEngine === 'OLLAMA' && (
-          <div className="p-2.5 bg-[#00f2ff]/5 border border-[#00f2ff]/30 rounded text-[10.5px] text-[#00f2ff] uppercase leading-relaxed">Make sure Ollama is running at http://localhost:11434 and has a model downloaded.</div>
         )}
         {liveSetupEngine === 'ONDEVICE' && (
           <NanoStatusCard nano={nano} onDownload={download} onRefresh={refresh} />

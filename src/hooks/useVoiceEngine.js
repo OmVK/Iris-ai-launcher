@@ -612,7 +612,7 @@ export default function useVoiceEngine() {
 
   const isLiveConfigured = useCallback(() => {
     const { llmBackend, geminiKey, groqKey } = useAIStore.getState()
-    if (llmBackend === 'OLLAMA' || llmBackend === 'ONDEVICE') return true
+    if (llmBackend === 'ONDEVICE') return true
     if (llmBackend === 'GEMINI') return !!geminiKey
     if (llmBackend === 'GROQ') return !!groqKey
     if (llmBackend === 'NVIDIA') return localStorage.getItem('iris_has_nvidia_key') === 'true'

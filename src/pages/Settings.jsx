@@ -97,7 +97,7 @@ export default function Settings({
         )}
       </div>
 
-      {matchesFilter('iris home ai assistant wake roles voice tts api keys gemini groq nvidia ollama model wrist shake hey iris dock hold speech pitch rate speed spoken replies haptic vibration drawer search memory web search incognito default launcher') && (
+      {matchesFilter('iris home ai assistant wake roles voice tts api keys gemini groq nvidia model wrist shake hey iris dock hold speech pitch rate speed spoken replies haptic vibration drawer search memory web search incognito default launcher') && (
         <IrisAssistantHubSection
           expandedSections={effectiveExpanded}
           toggleSection={toggleSection}

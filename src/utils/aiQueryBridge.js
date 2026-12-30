@@ -3,7 +3,7 @@ import { useAIStore } from '../stores/aiStore'
 import { useAssistantStore } from '../stores/assistantStore'
 import { SecureStorage } from './secureStorage'
 import { GenAI } from '../components/GenAIPlugin'
-import { getBackendPriorityChain, getSanitizedOllamaEndpoint } from './AIProviderManager'
+import { getBackendPriorityChain } from './AIProviderManager'
 import {
   resolveWorkingGroqModel,
   sanitizeGeminiModelId,
@@ -13,7 +13,7 @@ import {
   isModelDiscontinuedError,
   markGeminiModelDiscontinued,
 } from './modelResolver'
-import { explainBackendError, isLocalOnly, isNanoOnly } from './backendChain'
+import { isNanoOnly } from './backendChain'
 import { askNano, withNanoNotes } from './nanoClient'
 import { buildNanoSystem } from './nanoPrompt'
 import { getAIConfig } from '../components/LauncherPlugin'
@@ -203,7 +203,7 @@ export async function queryIrisAI(prompt, onChunk, history = []) {
   }
 
   let searchContext = ''
-  if (webSearchEnabled || (!isLocalOnly(llmBackend) && SEARCH_TRIGGER_PATTERNS.some(p => p.test(prompt)))) {
+  if (webSearchEnabled || SEARCH_TRIGGER_PATTERNS.some(p => p.test(prompt))) {
     searchContext = await fetchWebSearch(prompt)
   }
 
@@ -472,45 +472,9 @@ ${searchContext ? `\n${searchContext}` : ''}`
         }
       }
 
-      if (backend === 'OLLAMA') {
-        const endpoint = getSanitizedOllamaEndpoint()
-        const ollamaModel = localStorage.getItem('ollama_model') || localStorage.getItem('ollama_active_model') || 'llama3'
-        const messages = [{ role: 'system', content: voiceSystemPrompt }]
-        if (Array.isArray(effectiveHistory) && effectiveHistory.length > 0) {
-          for (const turn of effectiveHistory.slice(-10)) {
-            if (turn.role === 'user' || turn.role === 'assistant') {
-              messages.push({ role: turn.role, content: turn.text || turn.content || '' })
-            }
-          }
-        }
-        messages.push({ role: 'user', content: prompt })
-        const res = await fetch(`${endpoint}/api/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(12000),
-          body: JSON.stringify({
-            model: ollamaModel,
-            messages,
-            stream: false
-          })
-        })
-        if (!res.ok) {
-          lastError = new Error(`Ollama failed (HTTP ${res.status})`)
-          continue
-        }
-        const data = await res.json()
-        const rawOllama = data?.message?.content || data?.response || ''
-        const text = sanitizeVoiceOutput(rawOllama, true)
-        if (text) {
-          if (onChunk) onChunk(text)
-          syncVoiceTurnToAssistantStore(prompt, text, 'OLLAMA', rawOllama)
-          return text
-        }
-      }
-
       if (backend === 'ONDEVICE') return await queryNanoVoice(prompt, onChunk, history)
     } catch (e) {
-      lastError = explainBackendError(backend, e)
+      lastError = e
     }
   }
 
@@ -556,7 +520,7 @@ export async function queryStandaloneSummary(prompt, onChunk) {
     if (b === 'GEMINI') return !!geminiKey
     if (b === 'GROQ') return !!groqKey
     if (b === 'NVIDIA') return !!nvidiaKey
-    return b === 'OLLAMA'
+    return false
   }
   let chain = getBackendPriorityChain(preferred).filter(hasKey)
   if (preferred && hasKey(preferred)) {
@@ -630,29 +594,8 @@ export async function queryStandaloneSummary(prompt, onChunk) {
           return text
         }
       }
-      if (backend === 'OLLAMA') {
-        const endpoint = getSanitizedOllamaEndpoint()
-        const ollamaModel = localStorage.getItem('ollama_model') || 'llama3'
-        const res = await fetch(`${endpoint}/api/chat`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(10000),
-          body: JSON.stringify({
-            model: ollamaModel,
-            messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: prompt }],
-            stream: false
-          })
-        })
-        if (!res.ok) continue
-        const data = await res.json()
-        const text = (data?.message?.content || data?.response || '').trim()
-        if (text) {
-          if (onChunk) onChunk(text)
-          return text
-        }
-      }
     } catch (e) {
-      lastErr = explainBackendError(backend, e)
+      lastErr = e
     }
   }
   throw lastErr || new Error('Configure an AI API key in Settings to generate digests.')

@@ -6,11 +6,9 @@ import { useAssistantStore } from '../stores/assistantStore'
 import { useAppStore } from '../stores/appStore'
 import { useNotificationStore } from '../stores/notificationStore'
 import { SecureStorage } from '../utils/secureStorage'
-import { checkAllBackends, getBackendStatus, getSanitizedOllamaEndpoint } from '../utils/AIProviderManager'
+import { checkAllBackends, getBackendStatus } from '../utils/AIProviderManager'
 import SessionSidebar from './assistant/SessionSidebar'
 import EngineModelBar from './assistant/EngineModelBar'
-import OllamaManager from './assistant/OllamaManager'
-import { useOllamaPull } from '../utils/ollamaPull'
 import DiagnosticsTerminal from './assistant/DiagnosticsTerminal'
 import ChatMessage from './assistant/ChatMessage'
 import ChronoPinLock from '../components/ChronoPinLock'
@@ -124,11 +122,6 @@ export default function Assistant({
   const docInputRef = useRef(null)
   const inputBoxRef = useRef(null)
 
-  const [ollamaStatus, setOllamaStatus] = useState('offline')
-  const [ollamaModels, setOllamaModels] = useState([])
-  const [selectedOllamaModel, setSelectedOllamaModel] = useState(() => localStorage.getItem('ollama_model') || '')
-  const [showOllamaManager, setShowOllamaManager] = useState(false)
-
   const storeGroqModel = useAIStore(s => s.groqModel)
   const keysLoaded = useAIStore(s => s._keysLoaded)
   const activeGeminiModel = geminiModel || localStorage.getItem('gemini_model') || 'gemini-2.5-flash'
@@ -144,7 +137,6 @@ export default function Assistant({
     GEMINI: getBackendStatus('GEMINI'),
     GROQ: getBackendStatus('GROQ'),
     NVIDIA: getBackendStatus('NVIDIA'),
-    OLLAMA: getBackendStatus('OLLAMA'),
   }))
 
   const toastTimerRef = useRef(null)
@@ -180,29 +172,6 @@ export default function Assistant({
     }, 5 * 60 * 1000)
     return () => { mounted = false; clearInterval(interval) }
   }, [_effectiveAppActive])
-
-  const fetchOllamaModels = useCallback(async () => {
-    try {
-      setOllamaStatus('fetching')
-      const endpoint = getSanitizedOllamaEndpoint()
-      const res = await fetch(`${endpoint}/api/tags`)
-      if (!res.ok) throw new Error("Offline")
-      const data = await res.json()
-      if (data?.models) {
-        setOllamaModels(data.models); setOllamaStatus('online')
-        if (data.models.length > 0) {
-          const current = localStorage.getItem('ollama_model') || ''
-          if (!data.models.some(m => m.name === current)) { setSelectedOllamaModel(data.models[0].name); localStorage.setItem('ollama_model', data.models[0].name) }
-          else { setSelectedOllamaModel(current) }
-        } else { setSelectedOllamaModel(''); localStorage.removeItem('ollama_model') }
-      }
-    } catch { setOllamaStatus('offline') }
-  }, [])
-
-  const finishedPulls = useOllamaPull(s => s.finished)
-  useEffect(() => { if (llmBackend === 'OLLAMA' && _effectiveAppActive) fetchOllamaModels() }, [llmBackend, _effectiveAppActive, finishedPulls, fetchOllamaModels])
-
-  const closeOllamaManager = useCallback(() => setShowOllamaManager(false), [])
 
   const saveApiKey = useCallback(async () => {
     const clean = tempKeyVal.trim()
@@ -492,20 +461,7 @@ export default function Assistant({
             onLoadSession={(id) => { loadSession(id) }}
             onDeleteSession={deleteSession}
             onClose={() => setShowSidebarDrawer(false)}
-          >
-            {llmBackend === 'OLLAMA' && (
-              <div className="p-3 border-b border-white/5 flex flex-col gap-2">
-                <div className="flex justify-between items-center text-[11px]">
-                  <span className="text-white/50 font-mono uppercase">Ollama Server</span>
-                  <span className={`text-[10.5px] font-bold px-1.5 py-0.5 rounded uppercase ${ollamaStatus === 'online' ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>{ollamaStatus}</span>
-                </div>
-                <div className="flex gap-1.5 text-[11px]">
-                  <button type="button" onClick={fetchOllamaModels} className="flex-1 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/70">Rescan</button>
-                  <button type="button" onClick={() => { setShowOllamaManager(true); setShowSidebarDrawer(false) }} className="flex-1 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] font-bold">Models</button>
-                </div>
-              </div>
-            )}
-          </SessionSidebar>
+          />
         )}
 
         {/* Toast Feedback Banner */}
@@ -515,9 +471,6 @@ export default function Assistant({
           </div>
         )}
 
-        {llmBackend === 'OLLAMA' && (ollamaModels.length === 0 || showOllamaManager) ? (
-          <OllamaManager ollamaModels={ollamaModels} ollamaStatus={ollamaStatus} onRefresh={fetchOllamaModels} selectedOllamaModel={selectedOllamaModel} onSelectModel={(v) => { setSelectedOllamaModel(v); localStorage.setItem('ollama_model', v) }} onClose={closeOllamaManager} />
-        ) : (
           <>
             {/* Top Bar */}
             <div className={`relative z-30 flex items-center justify-between px-3 py-2.5 border-b gap-2 ${
@@ -544,15 +497,10 @@ export default function Assistant({
 
               <EngineModelBar
                 activeBackend={llmBackend}
-                onSetBackend={(v) => { setLlmBackend(v); if (v === 'OLLAMA') fetchOllamaModels() }}
-                selectedOllamaModel={selectedOllamaModel}
-                onSetOllamaModel={(v) => { setSelectedOllamaModel(v); localStorage.setItem('ollama_model', v) }}
-                ollamaModels={ollamaModels}
+                onSetBackend={setLlmBackend}
                 activeGeminiModel={activeGeminiModel}
                 activeGroqModel={activeGroqModel}
                 activeNvidiaModel={activeNvidiaModel}
-                onFetchOllamaModels={fetchOllamaModels}
-                onManageModels={() => setShowOllamaManager(true)}
                 onNewChat={() => {
                   createNewSession()
                   showToast(isPrivateSession ? '🕵️ Incognito Chat Cleared' : '✦ New Chat Started')
@@ -1133,7 +1081,6 @@ export default function Assistant({
               </div>
             </div>
           </>
-        )}
       </section>
     </div>
   )

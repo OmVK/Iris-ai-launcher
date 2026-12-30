@@ -65,7 +65,7 @@ The AI chat uses your own API key or a model you run yourself. Everyday voice co
 - Nine home screen gestures you can assign, icon packs, themed icons in your IRIS color (Android 13 or newer) and work or cloned app profiles
 
 ### Assistant
-- Chat with **Gemini**, **Groq**, **NVIDIA** or **Ollama** running on the phone, or with **Gemini Nano**, which runs on the phone itself ([supported phones](https://developers.google.com/ml-kit/genai#prompt-device))
+- Chat with **Gemini**, **Groq** or **NVIDIA**, or with **Gemini Nano**, which runs on the phone itself ([supported phones](https://developers.google.com/ml-kit/genai#prompt-device))
 - Voice control with an optional "Hey Iris" wake word
 - Can act on your phone: open apps, call contacts, set reminders, switch the flashlight
 - Understands photos and screenshots with Gemini or Groq, or on the phone with Gemini Nano
@@ -124,7 +124,7 @@ IRIS has no account and no server of its own. Your vault stays on your phone, Se
 
 | Feature | Sent to |
 | --- | --- |
-| AI chat and vision | The AI provider you choose. If a question matches your tasks, voice notes, saved memories or recent notifications, short matching parts are sent with it; Incognito chat leaves them out. With Gemini Nano, these chats and photos stay on your phone; IRIS searches the web only if you turn on Web Search or choose Research. With your own Ollama server they stay on your network while it answers, but if it fails, IRIS tries an online provider whose key you saved |
+| AI chat and vision | The AI provider you choose. If a question matches your tasks, voice notes, saved memories or recent notifications, short matching parts are sent with it; Incognito chat leaves them out. With Gemini Nano, these chats and photos stay on your phone; IRIS searches the web only if you turn on Web Search or choose Research. |
 | Copilot | Gemini or Groq, whichever key you saved. It gets the screen text, screenshots and messages needed for what you ask, and your saved memories can be sent with them |
 | Weather and city lookup | Open-Meteo; BigDataCloud if you use GPS during setup |
 | Stocks and crypto | Yahoo Finance, Binance |
@@ -138,7 +138,7 @@ IRIS has no account and no server of its own. Your vault stays on your phone, Se
 - When a message you can reply to arrives, its text and the sender's name are sent.
 - With the keyboard bar style, recent lines of the open chat are sent when the bar appears.
 
-Copilot does not support Gemini Nano or Ollama. If you choose one of them but keep a Gemini or Groq key saved, Copilot still uses that key when you use it. To stop Copilot completely, turn it off in IRIS settings or remove the saved keys.
+Copilot does not support Gemini Nano. If you choose it but keep a Gemini or Groq key saved, Copilot still uses that key when you use it. To stop Copilot completely, turn it off in IRIS settings or remove the saved keys.
 
 <details>
 <summary><b>Why IRIS asks for sensitive permissions</b></summary>

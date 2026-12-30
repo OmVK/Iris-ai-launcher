@@ -49,7 +49,7 @@ const IRIS_INTERNAL_NODES = [
   { id: 'iris_zero', label: 'Daily Briefing', icon: 'radar', page: 'zero_screen', sublabel: 'News, tasks and unread messages' },
   { id: 'iris_backup', label: 'Backup & Restore (Encrypted)', icon: 'backup', page: 'settings', target: 'backup', sublabel: 'Export & Import AES-256-GCM Config' },
   { id: 'iris_copilot_cfg', label: 'Floating Copilot Settings', icon: 'picture_in_picture', page: 'settings', target: 'copilot', sublabel: 'Keyboard Bar, Tone & Replies' },
-  { id: 'iris_apikeys', label: 'AI API Keys & Models', icon: 'key', page: 'settings', target: 'api keys', sublabel: 'Gemini, Groq, NVIDIA & Ollama' },
+  { id: 'iris_apikeys', label: 'AI API Keys & Models', icon: 'key', page: 'settings', target: 'api keys', sublabel: 'Gemini, Groq & NVIDIA' },
   { id: 'iris_memory', label: 'AI Memory Vault Manager', icon: 'bookmark', page: 'settings', sublabel: 'View, Add & Clear Saved Facts' },
   { id: 'iris_crashlogs', label: 'Crash & Debug Logs', icon: 'bug_report', page: 'settings', sublabel: 'Export or Clear Error Logs' },
   { id: 'iris_powersave', label: 'Power Save & Performance', icon: 'battery_saver', page: 'settings', target: 'power save', sublabel: 'HIGH, MEDIUM, LOW & AUTO Tiers' },

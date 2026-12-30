@@ -4,10 +4,10 @@ import { SecureStorage } from '../../utils/secureStorage'
 import { GenAI } from '../../components/GenAIPlugin'
 import { executeShellCommand } from '../../components/LauncherPlugin'
 import { checkAllBackends, getBackendStatus } from '../../utils/AIProviderManager'
-import { isLocalOnly } from '../../utils/backendChain'
+import { isNanoOnly } from '../../utils/backendChain'
 import { askNano } from '../../utils/nanoClient'
 
-const BACKEND_NAMES = { ONDEVICE: 'Gemini Nano', GEMINI: 'Google Gemini', GROQ: 'Groq LPU', NVIDIA: 'NVIDIA NIM', OLLAMA: 'Ollama Local' }
+const BACKEND_NAMES = { ONDEVICE: 'Gemini Nano', GEMINI: 'Google Gemini', GROQ: 'Groq LPU', NVIDIA: 'NVIDIA NIM' }
 const QUICK_SHELL_CMDS = [
   { label: 'CPU TOP', cmd: 'top -n 1 | head -n 18' },
   { label: 'BATTERY', cmd: 'dumpsys battery' },
@@ -54,8 +54,8 @@ export default function DiagnosticsTerminal({ onClose }) {
     const { llmBackend: backend } = useAIStore.getState()
     addLog(`\n[ACTIVE] Primary backend: ${backend}`)
     const status = getBackendStatus(backend)
-    if (status !== 'online' && !isLocalOnly(backend)) {
-      const chain = ['ONDEVICE', 'GEMINI', 'GROQ', 'NVIDIA', 'OLLAMA']
+    if (status !== 'online' && !isNanoOnly(backend)) {
+      const chain = ['ONDEVICE', 'GEMINI', 'GROQ', 'NVIDIA']
         .filter(b => getBackendStatus(b) === 'online')
       if (chain.length > 0) {
         addLog(`[FALLBACK] Recommended chain: ${chain.join(' → ')}`)
@@ -64,7 +64,7 @@ export default function DiagnosticsTerminal({ onClose }) {
 
     const keyMap = { GEMINI: 'gemini_api_key', GROQ: 'groq_api_key', NVIDIA: 'nvidia_api_key' }
     const apiKey = await SecureStorage.getItem(keyMap[backend] || '')
-    if (!apiKey && backend !== 'OLLAMA' && backend !== 'ONDEVICE') { addLog('[ERROR] No API key found for active backend: ' + backend); setDiagMetrics({ ttft: 0, speed: 0, status: 'FAILED' }); setDiagRunning(false); return }
+    if (!apiKey && backend !== 'ONDEVICE') { addLog('[ERROR] No API key found for active backend: ' + backend); setDiagMetrics({ ttft: 0, speed: 0, status: 'FAILED' }); setDiagRunning(false); return }
 
     addLog(`[SYSTEM_CHECK] Active backend: ${backend} | Key: ${apiKey ? 'FOUND' : 'MISSING'}`)
     await new Promise(r => setTimeout(r, 200))

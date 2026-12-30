@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { SecureStorage } from '../utils/secureStorage'
 import { getLS } from '../utils/storage'
 import { syncAIConfig, getAIConfig, syncActivationConfig, clearAIKeys } from '../components/LauncherPlugin'
+import { currentBackend } from '../utils/backendChain'
 import { useThemeStore } from './themeStore'
 import { setAssistantGestureSlot } from '../utils/gestureMap'
 import { fetchLiveGeminiModels, fetchLiveGroqModels, isDiscontinuedGeminiModel, sanitizeGeminiModelId } from '../utils/modelResolver'
@@ -29,7 +30,7 @@ function syncKeyChange(name, value, get) {
 }
 
 export const useAIStore = create((set, get) => ({
-  llmBackend: getLS('system_llm_backend', 'GEMINI'),
+  llmBackend: currentBackend(getLS('system_llm_backend', 'GEMINI')),
   geminiKey: '',
   groqKey: '',
   geminiModel: getInitialGeminiModel(),
@@ -95,7 +96,8 @@ export const useAIStore = create((set, get) => ({
     }
   },
 
-  setLlmBackend: (v) => {
+  setLlmBackend: (saved) => {
+    const v = currentBackend(saved)
     localStorage.setItem('system_llm_backend', v)
     set({ llmBackend: v })
     syncToNative(v, get().geminiKey, get().groqKey, get().geminiModel, get().groqModel)

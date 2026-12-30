@@ -3,11 +3,10 @@
 All notable changes to IRIS AI Launcher are documented here.
 
 ## [1.2.0] - 2026-12-30
-- **Patch, build 292, Ollama models**: Tap the model name in the chat and choose Manage models to see your models with their size, switch, delete or download. The list updates by itself, only phone-sized models are suggested, and a failed download is no longer reported as finished.
+- **Patch, build 293, Ollama removed**: IRIS now has the online AIs and Gemini Nano, which runs on the phone without Termux. If you used Ollama, IRIS switches you to Gemini Nano, never to an online AI. Models you downloaded stay in Termux until you delete them there.
 - **Automatic backup**: Choose daily, weekly or monthly and a folder. IRIS keeps one automatic backup and deletes the old one only after the new one is saved and checked. Set a password to include tasks, notes, chats, memories and Secure Files. Backups you export yourself are never deleted.
 - **Daily update check**: IRIS looks for a new version or patch once a day and shows a small dot on Settings, never on Home. You can turn it off in About.
 - **App icons stay current**: When an app changes its icon, IRIS shows the new one.
-- **Ollama stays local**: With Ollama chosen, questions and photos are never sent to an online AI, even if Ollama fails. Web search only runs if you turn it on.
 - **Permission Auditor**: The list uses the whole page, updates when you come back from Inspect, and explains why work profile apps cannot be checked.
 
 ## [1.1.2] - 2026-12-30
