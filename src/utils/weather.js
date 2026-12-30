@@ -27,7 +27,7 @@ const CITY_COORDS = {
 }
 
 function getSavedCity() {
-  const city = localStorage.getItem('iris_weather_city')
+  const city = localStorage.getItem('iris_weather_city')?.trim()
   return city === 'Neo Tokyo' ? DEFAULT_CITY : city
 }
 
@@ -37,19 +37,79 @@ function getSavedCoords() {
   return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null
 }
 
-function getCoords() {
-  return getSavedCoords() || CITY_COORDS[getSavedCity()] || CITY_COORDS[DEFAULT_CITY]
+export function isWeatherCityChosen() {
+  return localStorage.getItem('iris_weather_source') === 'city'
+}
+
+export function saveWeatherLocation(city, source) {
+  localStorage.setItem('iris_weather_city', city.trim() || DEFAULT_CITY)
+  if (source) localStorage.setItem('iris_weather_source', source)
+  else localStorage.removeItem('iris_weather_source')
+  if (source === 'city') {
+    localStorage.removeItem('iris_weather_lat')
+    localStorage.removeItem('iris_weather_lon')
+  }
+}
+
+function findPreset(city) {
+  const key = Object.keys(CITY_COORDS).find((name) => name.toLowerCase() === city.toLowerCase())
+  return key ? CITY_COORDS[key] : null
+}
+
+function readCachedCity(city) {
+  try {
+    const cached = JSON.parse(localStorage.getItem('iris_weather_city_coords'))
+    return cached?.city === city.toLowerCase() ? { lat: cached.lat, lon: cached.lon } : null
+  } catch {
+    return null
+  }
+}
+
+export async function lookupCity(input) {
+  const city = input.trim()
+  const known = findPreset(city) || readCachedCity(city)
+  if (known) return known
+  const [name, ...regionParts] = city.split(',').map((part) => part.trim())
+  if (!name) return null
+  const region = regionParts.join(' ').trim().toLowerCase()
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 8000)
+  try {
+    const res = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=${region ? 20 : 1}&language=en&format=json`,
+      { signal: controller.signal }
+    )
+    if (!res.ok) throw new Error(`City lookup failed: ${res.status}`)
+    const results = (await res.json()).results || []
+    const match = region
+      ? results.find((r) => [r.country, r.country_code, r.admin1].some((v) => v?.toLowerCase() === region))
+      : results[0]
+    if (!match) return null
+    const coords = { lat: match.latitude, lon: match.longitude }
+    localStorage.setItem('iris_weather_city_coords', JSON.stringify({ city: city.toLowerCase(), ...coords }))
+    return coords
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function getCoords() {
+  const saved = isWeatherCityChosen() ? null : getSavedCoords()
+  return saved || lookupCity(getSavedCity() || DEFAULT_CITY)
 }
 
 export function getWeatherLocationName() {
   const city = getSavedCity()
-  if (getSavedCoords()) return city && city !== DEFAULT_CITY ? city : 'My location'
-  return city in CITY_COORDS ? city : DEFAULT_CITY
+  if (isWeatherCityChosen() || !getSavedCoords()) return city || DEFAULT_CITY
+  if (localStorage.getItem('iris_weather_source') === 'gps') return city || 'My location'
+  return city && city !== DEFAULT_CITY ? city : 'My location'
 }
 
 export async function fetchCurrentWeather() {
   try {
-    const { lat, lon } = getCoords()
+    const coords = await getCoords()
+    if (!coords) return null
+    const { lat, lon } = coords
     const res = await fetch(
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`
     )
@@ -66,7 +126,9 @@ export async function fetchCurrentWeather() {
 
 export async function fetchDetailedWeather() {
   try {
-    const { lat, lon } = getCoords()
+    const coords = await getCoords()
+    if (!coords) return null
+    const { lat, lon } = coords
     const res = await fetch(
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,uv_index,weather_code&daily=temperature_2m_max,weather_code&timezone=auto`
     )

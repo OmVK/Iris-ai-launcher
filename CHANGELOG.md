@@ -7,6 +7,7 @@ All notable changes to IRIS AI Launcher are documented here.
 - **Wording**: Setup, settings, widgets and the vault use plain words instead of sci-fi terms.
 - **Colors**: Dropdown menus and text selection follow your IRIS theme color instead of the default Android look.
 - **Offline**: Fonts and icons are part of the app, so icons show correctly without internet.
+- **Weather**: Cities typed during setup now show their own weather. Setup tells you if it cannot find a city, and GPS no longer replaces the city you chose.
 - **Honest screens**: Removed status lines that did not check anything, sample tasks on new installs, and placeholder news shown when offline.
 
 ## [1.0.1] - 2026-12-30

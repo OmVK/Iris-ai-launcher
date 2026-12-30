@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Geolocation } from '@capacitor/geolocation'
-import { fetchDetailedWeather, getWeatherLocationName } from '../utils/weather'
+import { fetchDetailedWeather, getWeatherLocationName, isWeatherCityChosen } from '../utils/weather'
 import PowerSaveManager from '../utils/PowerSaveManager'
 
 export default function useWidgetWeather({ isAppActive, activePage, powerSaveMode }) {
@@ -31,13 +31,15 @@ export default function useWidgetWeather({ isAppActive, activePage, powerSaveMod
 
   const fetchWeather = useCallback(async () => {
     setIsWeatherLoading(true)
-    try {
-      const pos = await Geolocation.getCurrentPosition({ timeout: 6000, enableHighAccuracy: false })
-      if (pos?.coords) {
-        localStorage.setItem('iris_weather_lat', pos.coords.latitude)
-        localStorage.setItem('iris_weather_lon', pos.coords.longitude)
-      }
-    } catch {}
+    if (!isWeatherCityChosen()) {
+      try {
+        const pos = await Geolocation.getCurrentPosition({ timeout: 6000, enableHighAccuracy: false })
+        if (pos?.coords) {
+          localStorage.setItem('iris_weather_lat', pos.coords.latitude)
+          localStorage.setItem('iris_weather_lon', pos.coords.longitude)
+        }
+      } catch {}
+    }
 
     try {
       const data = await fetchDetailedWeather()

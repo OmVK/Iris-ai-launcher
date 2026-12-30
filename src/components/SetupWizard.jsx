@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { OEM_INSTRUCTIONS } from '../data/oemData'
 import PermissionsStep from './PermissionsStep'
 import SetupWelcomeStep from './setup/SetupWelcomeStep'
@@ -17,10 +17,13 @@ import {
   requestIgnoreBatteryOptimizations,
   openOemBatterySettings
 } from './LauncherPlugin'
+import { saveWeatherLocation } from '../utils/weather'
 
 export default function SetupWizard({ onComplete }) {
   const [step, setStep] = useState(0)
   const [city, setCity] = useState('Tokyo')
+  const [citySource, setCitySource] = useState(null)
+  const citySourceRef = useRef(null)
   const [oemInfo, setOemInfo] = useState({ manufacturer: 'unknown', model: 'unknown', sdkVersion: 0 })
   const [oemBatteryDone, setOemBatteryDone] = useState(false)
   const [detectingLocation, setDetectingLocation] = useState(false)
@@ -74,13 +77,21 @@ export default function SetupWizard({ onComplete }) {
     })
   }, [needsOemStep])
 
-  const handleDetectLocation = useCallback(async () => {
+  const updateCity = useCallback((name, source) => {
+    citySourceRef.current = source
+    setCity(name)
+    setCitySource(source)
+  }, [])
+
+  const handleDetectLocation = useCallback(async ({ replaceTyped = true } = {}) => {
     setDetectingLocation(true)
     try {
       const { Geolocation } = await import('@capacitor/geolocation')
       const pos = await Geolocation.getCurrentPosition({ timeout: 8000, enableHighAccuracy: false })
       const lat = pos.coords.latitude
       const lon = pos.coords.longitude
+      if (!replaceTyped && citySourceRef.current === 'city') return
+      updateCity('My location', 'gps')
       localStorage.setItem('iris_weather_lat', lat)
       localStorage.setItem('iris_weather_lon', lon)
 
@@ -89,14 +100,14 @@ export default function SetupWizard({ onComplete }) {
       )
       const data = await res.json()
       const detected = data.city || data.locality || data.principalSubdivision
-      if (detected) setCity(detected)
+      if (detected && citySourceRef.current === 'gps') updateCity(detected, 'gps')
       setPermissionsGranted((p) => ({ ...p, location: true }))
     } catch (e) {
       console.warn('Manual GPS detect error:', e)
     } finally {
       setDetectingLocation(false)
     }
-  }, [])
+  }, [updateCity])
 
   const requestPermission = useCallback(
     async (type) => {
@@ -146,7 +157,7 @@ export default function SetupWizard({ onComplete }) {
           const isGranted = perm?.location === 'granted' || perm?.coarseLocation === 'granted'
           if (isGranted) {
             setPermissionsGranted((p) => ({ ...p, location: true }))
-            handleDetectLocation()
+            handleDetectLocation({ replaceTyped: false })
           } else {
             setPermissionsGranted((p) => ({ ...p, location: false }))
           }
@@ -200,12 +211,12 @@ export default function SetupWizard({ onComplete }) {
 
   const finalizeSetup = useCallback(
     (options = {}) => {
-      localStorage.setItem('iris_weather_city', city)
+      saveWeatherLocation(city, citySource)
       localStorage.setItem('iris_setup_complete', 'true')
       localStorage.setItem('iris_oem_battery_prompted', 'true')
       onComplete(options)
     },
-    [city, onComplete]
+    [city, citySource, onComplete]
   )
 
   const permissionRows = [
@@ -282,9 +293,9 @@ export default function SetupWizard({ onComplete }) {
         {step === 3 && (
           <SetupNodeStep
             city={city}
-            setCity={setCity}
-            locationGranted={permissionsGranted.location}
-            onDetectLocation={handleDetectLocation}
+            citySource={citySource}
+            onChangeCity={updateCity}
+            onDetectLocation={() => handleDetectLocation()}
             detectingLocation={detectingLocation}
             onNext={handleNext}
           />
