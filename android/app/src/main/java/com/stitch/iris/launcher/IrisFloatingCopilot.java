@@ -4227,7 +4227,7 @@ public class IrisFloatingCopilot {
                                 if (auroraStatusBadge != null) auroraStatusBadge.setText("READY");
                                 if (auroraAiResponseView != null) {
                                     auroraAiResponseView.setVisibility(View.VISIBLE);
-                                    auroraAiResponseView.setText("Vision error: " + e.getMessage());
+                                    auroraAiResponseView.setText(CopilotModels.explain(e.getMessage()));
                                 }
                                 morphTopIslandToState(true, false);
                             });
@@ -4342,7 +4342,7 @@ public class IrisFloatingCopilot {
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> {
-                    if (auroraAiResponseView != null) auroraAiResponseView.setText("Could not summarize notifications: " + e.getMessage());
+                    if (auroraAiResponseView != null) auroraAiResponseView.setText("Could not summarize notifications. " + CopilotModels.explain(e.getMessage()));
                     morphTopIslandToState(true, false);
                 });
             }
@@ -5187,7 +5187,7 @@ public class IrisFloatingCopilot {
                     }
                     if (auroraAiResponseView != null) {
                         auroraAiResponseView.setVisibility(View.VISIBLE);
-                        auroraAiResponseView.setText("Error: " + e.getMessage());
+                        auroraAiResponseView.setText(CopilotModels.explain(e.getMessage()));
                     }
                     morphTopIslandToState(true, false);
                 });
@@ -6150,7 +6150,7 @@ public class IrisFloatingCopilot {
                         } catch (Exception e) {
                             mainHandler.post(() -> {
                                 setSkeletonVisible(false);
-                                displayError("Vision Scan failed: " + e.getMessage());
+                                displayError(CopilotModels.explain(e.getMessage()));
                             });
                         }
                     }
@@ -6183,26 +6183,14 @@ public class IrisFloatingCopilot {
                 }
             }
         } catch (Exception ignored) {}
-        return id.equals("gemini-pro") || id.equals("gemini-pro-vision") || id.equals("gemini-ultra")
-                || id.startsWith("gemini-1.0") || id.startsWith("gemini-1.5") || id.startsWith("gemini-2.0")
-                || id.contains("1.0") || id.contains("1.5-") || id.contains("2.0-")
-                || id.contains("embedding") || id.contains("imagen") || id.contains("veo")
-                || id.contains("tts") || id.contains("audio") || id.contains("vision")
-                || id.contains("aqa") || id.contains("learnlm") || id.contains("bisect")
-                || id.contains("thinking-exp") || id.contains("computer-use") || id.contains("robotics")
-                || id.endsWith("-001") || id.endsWith("-002");
+        return false;
     }
 
     private void markNativeModelDiscontinued(String modelId, String errMsg) {
         if (modelId == null || errMsg == null) return;
         String id = modelId.trim().toLowerCase().replace("models/", "");
         if (id.isEmpty() || id.equals("gemini-flash-latest") || id.equals("gemini-flash-lite-latest")) return;
-        String lowerErr = errMsg.toLowerCase();
-        boolean isDead = lowerErr.contains("http 404") || lowerErr.contains("discontinued")
-                || lowerErr.contains("deprecated") || lowerErr.contains("no longer available")
-                || lowerErr.contains("not found") || lowerErr.contains("decommissioned")
-                || lowerErr.contains("retired") || lowerErr.contains("shut down");
-        if (!isDead) return;
+        if (!CopilotModels.isModelGone(errMsg)) return;
         try {
             SharedPreferences prefs = service.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             String deadCsv = prefs.getString("copilot_dead_gemini_models_v1", "");
@@ -6218,20 +6206,16 @@ public class IrisFloatingCopilot {
     }
 
     private String sanitizeNativeGeminiModel(String modelId) {
-        if (modelId == null) return "gemini-2.5-flash";
+        if (modelId == null) return CopilotModels.GEMINI_LATEST;
         String cleaned = modelId.trim().replace("models/", "").replaceAll("\\s+", "-");
         if (cleaned.isEmpty() || isDiscontinuedNativeGeminiModel(cleaned)) {
-            return isDiscontinuedNativeGeminiModel("gemini-2.5-flash") ? "gemini-flash-latest" : "gemini-2.5-flash";
+            return CopilotModels.GEMINI_LATEST;
         }
         return cleaned;
     }
 
     private static boolean isNonRetryableAuthOrQuotaError(String msg) {
-        if (msg == null) return false;
-        String lower = msg.toLowerCase();
-        return lower.contains("http 401") || lower.contains("http 403")
-                || lower.contains("api key not valid") || lower.contains("invalid api key")
-                || lower.contains("http 429") || lower.contains("quota");
+        return CopilotModels.isKeyProblem(msg) || CopilotModels.isLimit(msg) || (msg != null && msg.contains("HTTP 403"));
     }
 
     private static String extractAllGeminiPartsText(JSONArray resParts) {
@@ -6259,14 +6243,14 @@ public class IrisFloatingCopilot {
         if (geminiKey.isEmpty()) {
             throw new Exception("Vision Scan requires a Gemini API key in IRIS Settings");
         }
-        String primaryModel = sanitizeNativeGeminiModel(prefs.getString(KEY_MODEL, "gemini-2.5-flash"));
+        String primaryModel = sanitizeNativeGeminiModel(prefs.getString(KEY_MODEL, CopilotModels.GEMINI_LATEST));
         if (primaryModel.toLowerCase().contains("gemma")) {
-            primaryModel = "gemini-2.5-flash";
+            primaryModel = CopilotModels.GEMINI_LATEST;
         }
 
         List<String> visionCandidates = new ArrayList<>();
         visionCandidates.add(primaryModel);
-        for (String fb : new String[]{"gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-flash-lite-latest"}) {
+        for (String fb : new String[]{CopilotModels.GEMINI_LATEST, CopilotModels.GEMINI_LITE_LATEST}) {
             if (!visionCandidates.contains(fb) && !isDiscontinuedNativeGeminiModel(fb)) {
                 visionCandidates.add(fb);
             }
@@ -6518,7 +6502,7 @@ public class IrisFloatingCopilot {
                 Log.e(TAG, "Error executing Copilot AI action", e);
                 mainHandler.post(() -> {
                     setSkeletonVisible(false);
-                    displayError(e.getMessage());
+                    displayError(CopilotModels.explain(e.getMessage()));
                 });
             }
         });
@@ -7033,7 +7017,7 @@ public class IrisFloatingCopilot {
         String apiKey = IrisKeystorePlugin.decryptNative(rawApiKey);
         String geminiKey = IrisKeystorePlugin.decryptNative(rawGeminiKey);
         String groqKey = IrisKeystorePlugin.decryptNative(rawGroqKey);
-        String model = prefs.getString(KEY_MODEL, "gemini-2.5-flash");
+        String model = prefs.getString(KEY_MODEL, CopilotModels.GEMINI_LATEST);
 
         // Never leak a Gemini key to Groq or a Groq key to Gemini — switch effectiveBackend if needed
         String effectiveBackend = backend;
@@ -7064,7 +7048,14 @@ public class IrisFloatingCopilot {
 
         String rawResult;
         if ("GROQ".equalsIgnoreCase(effectiveBackend)) {
-            String groqModel = prefs.getString(KEY_GROQ_MODEL, "llama-3.3-70b-versatile");
+            String groqModel = prefs.getString(KEY_GROQ_MODEL, "");
+            if (groqModel.isEmpty()) {
+                String found = discoverActiveGroqModel(effectiveKey.trim(), "");
+                if (found != null) {
+                    groqModel = found;
+                    prefs.edit().putString(KEY_GROQ_MODEL, found).apply();
+                }
+            }
             try {
                 rawResult = callGroqDirect(effectiveKey.trim(), groqModel, enrichedSystemPrompt, userPrompt, effectiveMaxTokens, includeHistory);
             } catch (Exception firstErr) {
@@ -7096,7 +7087,7 @@ public class IrisFloatingCopilot {
                 if (discovered != null && !discovered.equals(cleanModel)) {
                     fallbackCandidates.add(discovered);
                 }
-                for (String evergreen : new String[]{"gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"}) {
+                for (String evergreen : new String[]{CopilotModels.GEMINI_LATEST, CopilotModels.GEMINI_LITE_LATEST}) {
                     if (!evergreen.equals(cleanModel) && !isDiscontinuedNativeGeminiModel(evergreen) && !fallbackCandidates.contains(evergreen)) {
                         fallbackCandidates.add(evergreen);
                     }
@@ -7157,7 +7148,7 @@ public class IrisFloatingCopilot {
             }
             messages.put(new JSONObject().put("role", "user").put("content", userPrompt));
             body.put("messages", messages);
-            body.put("max_tokens", maxTokens);
+            body.put("max_tokens", Math.max(maxTokens, CopilotModels.MIN_OUTPUT_TOKENS));
 
             try (OutputStream os = conn.getOutputStream()) {
                 os.write(body.toString().getBytes("UTF-8"));
@@ -7167,7 +7158,7 @@ public class IrisFloatingCopilot {
             if (code == 200) {
                 String resp = readStream(conn.getInputStream());
                 JSONObject json = new JSONObject(resp);
-                return json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
+                return CopilotModels.withoutThinking(json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", ""));
             } else {
                 throw new Exception("Groq HTTP " + code + ": " + readStream(conn.getErrorStream()));
             }
@@ -7226,7 +7217,7 @@ public class IrisFloatingCopilot {
                 body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", systemPrompt))));
             }
 
-            body.put("generationConfig", new JSONObject().put("maxOutputTokens", maxTokens));
+            body.put("generationConfig", new JSONObject().put("maxOutputTokens", Math.max(maxTokens, CopilotModels.MIN_OUTPUT_TOKENS)));
 
             try (OutputStream os = conn.getOutputStream()) {
                 os.write(body.toString().getBytes("UTF-8"));
@@ -7254,29 +7245,6 @@ public class IrisFloatingCopilot {
         }
     }
 
-    private double scoreNativeGeminiModel(String id) {
-        if (id == null) return 0.0;
-        String lower = id.trim().toLowerCase().replace("models/", "");
-        if (lower.equals("gemini-flash-latest")) return 145.0;
-        if (lower.equals("gemini-flash-lite-latest")) return 143.0;
-        Matcher m = Pattern.compile("^gemini-(\\d+(?:\\.\\d+)?)-(flash-lite|flash|pro)(.*)$").matcher(lower);
-        if (m.find()) {
-            double ver = 2.5;
-            try { ver = Double.parseDouble(m.group(1)); } catch (Exception ignored) {}
-            String tier = m.group(2);
-            String suffix = m.group(3) != null ? m.group(3) : "";
-            boolean isPreviewOrExp = suffix.contains("preview") || suffix.contains("exp");
-            double base = 100.0 + ver * 20.0;
-            double tierBonus = "flash".equals(tier) ? 6.0 : "flash-lite".equals(tier) ? 4.0 : -14.0;
-            double stabilityOffset = isPreviewOrExp ? -18.0 : 0.0;
-            return base + tierBonus + stabilityOffset;
-        }
-        if (lower.startsWith("gemma-3-27b")) return 95.0;
-        if (lower.startsWith("gemma-3-")) return 90.0;
-        if (lower.contains("flash")) return 85.0;
-        return 50.0;
-    }
-
     private String discoverActiveGeminiModel(String apiKey, String failedModel) {
         try {
             URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models");
@@ -7290,7 +7258,7 @@ public class IrisFloatingCopilot {
                 JSONArray models = json.optJSONArray("models");
                 if (models != null) {
                     String bestModel = null;
-                    double bestScore = -1.0;
+                    double bestScore = 0;
                     for (int i = 0; i < models.length(); i++) {
                         JSONObject m = models.getJSONObject(i);
                         String rawName = m.optString("name", "").replace("models/", "");
@@ -7307,7 +7275,7 @@ public class IrisFloatingCopilot {
                         if (!supportsGen || rawName.equals(failedModel) || isDiscontinuedNativeGeminiModel(rawName)) {
                             continue;
                         }
-                        double score = scoreNativeGeminiModel(rawName);
+                        double score = CopilotModels.geminiScore(rawName);
                         if (score > bestScore) {
                             bestScore = score;
                             bestModel = rawName;
@@ -7332,22 +7300,19 @@ public class IrisFloatingCopilot {
                 JSONObject json = new JSONObject(readStream(conn.getInputStream()));
                 JSONArray data = json.optJSONArray("data");
                 if (data != null) {
-                    String bestVersatile = null;
-                    String bestAny = null;
+                    String best = null;
+                    double bestScore = Double.NEGATIVE_INFINITY;
                     for (int i = 0; i < data.length(); i++) {
-                        String id = data.getJSONObject(i).optString("id", "");
-                        String lower = id.toLowerCase();
-                        if (id.isEmpty() || id.equals(failedModel) || lower.contains("whisper")
-                                || lower.contains("guard") || lower.contains("tts") || lower.contains("playai")) {
-                            continue;
+                        JSONObject entry = data.getJSONObject(i);
+                        String id = entry.optString("id", "");
+                        if (id.equals(failedModel) || !entry.optBoolean("active", true)) continue;
+                        double score = CopilotModels.groqScore(id, entry.optLong("created", 0));
+                        if (score > bestScore) {
+                            bestScore = score;
+                            best = id;
                         }
-                        if (id.equals("llama-3.3-70b-versatile")) return id;
-                        if ((lower.contains("versatile") || lower.contains("70b")) && bestVersatile == null) {
-                            bestVersatile = id;
-                        }
-                        if (bestAny == null) bestAny = id;
                     }
-                    return bestVersatile != null ? bestVersatile : bestAny;
+                    return best;
                 }
             }
         } catch (Exception ignored) {}

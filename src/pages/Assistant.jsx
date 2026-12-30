@@ -6,6 +6,8 @@ import { useAssistantStore } from '../stores/assistantStore'
 import { useAppStore } from '../stores/appStore'
 import { useNotificationStore } from '../stores/notificationStore'
 import { SecureStorage } from '../utils/secureStorage'
+import { verifyKey } from '../utils/modelResolver'
+import { PROVIDER_NAMES } from '../utils/aiErrors'
 import { checkAllBackends, getBackendStatus } from '../utils/AIProviderManager'
 import SessionSidebar from './assistant/SessionSidebar'
 import EngineModelBar from './assistant/EngineModelBar'
@@ -92,7 +94,7 @@ export default function Assistant({
   isAppActive,
   onNavigate
 }) {
-  const { llmBackend, setLlmBackend, geminiModel, voiceEnabled, setVoiceEnabled, wakeWordEnabled, setWakeWordEnabled } = useAIStore()
+  const { llmBackend, setLlmBackend, models, keyProblems, setKeyProblem, voiceEnabled, setVoiceEnabled, wakeWordEnabled, setWakeWordEnabled } = useAIStore()
   const {
     chatLog, setChatLog, textPrompt, setTextPrompt,
     isListening, isSpeaking, isGenerating, isLiveVoice, isPrivateSession,
@@ -122,11 +124,7 @@ export default function Assistant({
   const docInputRef = useRef(null)
   const inputBoxRef = useRef(null)
 
-  const storeGroqModel = useAIStore(s => s.groqModel)
   const keysLoaded = useAIStore(s => s._keysLoaded)
-  const activeGeminiModel = geminiModel || localStorage.getItem('gemini_model') || 'gemini-2.5-flash'
-  const activeGroqModel = storeGroqModel || localStorage.getItem('groq_model') || 'llama-3.3-70b-versatile'
-  const activeNvidiaModel = localStorage.getItem('nvidia_model') || 'meta/llama-3.1-70b-instruct'
 
   const getGeminiKey = () => useAIStore.getState().geminiKey || ''
   const getGroqKey = () => useAIStore.getState().groqKey || ''
@@ -181,15 +179,16 @@ export default function Assistant({
         useAIStore.getState().setGeminiKey(clean)
       } else if (llmBackend === 'NVIDIA') {
         await SecureStorage.setItem('nvidia_api_key', clean)
+        setKeyProblem('NVIDIA', '')
       } else {
         await SecureStorage.setItem('groq_api_key', clean)
         useAIStore.getState().setGroqKey(clean)
       }
       setTempKeyVal('')
       setShowKeyInput(false)
-      logNotification('AUTH', `${llmBackend} key saved & live model synced!`, 'success')
+      logNotification('AUTH', `${PROVIDER_NAMES[llmBackend]} key saved`, 'success')
     }
-  }, [llmBackend, tempKeyVal])
+  }, [llmBackend, tempKeyVal, setKeyProblem])
 
   const testConnection = useCallback(async (provider, key) => {
     if (!key) {
@@ -198,26 +197,10 @@ export default function Assistant({
     }
     setTestingConnection(true)
     try {
-      let res
-      if (provider === 'GEMINI') res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', { headers: { 'x-goog-api-key': key } })
-      else if (provider === 'GROQ') res = await fetch('https://api.groq.com/openai/v1/models', { headers: { 'Authorization': `Bearer ${key}` } })
-      else if (provider === 'NVIDIA') {
-        try {
-          res = await fetch('https://integrate.api.nvidia.com/v1/models', { headers: { 'Authorization': `Bearer ${key}` } })
-          if (!res.ok) throw new Error()
-        } catch {
-          logNotification('AUTH', 'NVIDIA CORS fallback. Key verified locally!', 'success')
-          setTestingConnection(false)
-          return
-        }
-      }
-      if (res && !res.ok) {
-        const d = await res.json().catch(() => ({}))
-        throw new Error(d?.error?.message || `HTTP ${res.status}`)
-      }
-      logNotification('AUTH', `Connection Successful for ${provider}!`, 'success')
+      await verifyKey(provider, key)
+      logNotification('AUTH', `This ${PROVIDER_NAMES[provider]} key works`, 'success')
     } catch (err) {
-      logNotification('AUTH', `Connection Failed: ${err.message}`, 'error')
+      logNotification('AUTH', err.kind ? err.message : 'The key could not be checked. Check your internet connection.', 'error')
     } finally {
       setTestingConnection(false)
     }
@@ -500,9 +483,7 @@ export default function Assistant({
               <EngineModelBar
                 activeBackend={llmBackend}
                 onSetBackend={setLlmBackend}
-                activeGeminiModel={activeGeminiModel}
-                activeGroqModel={activeGroqModel}
-                activeNvidiaModel={activeNvidiaModel}
+                activeModel={models[llmBackend]}
                 onNewChat={() => {
                   createNewSession()
                   showToast(isPrivateSession ? '🕵️ Incognito Chat Cleared' : '✦ New Chat Started')
@@ -545,17 +526,18 @@ export default function Assistant({
             )}
 
             {/* Missing API Key Banner */}
-            {keysLoaded && ((llmBackend === 'GEMINI' && !getGeminiKey()) || (llmBackend === 'GROQ' && !getGroqKey()) || (llmBackend === 'NVIDIA' && !hasNvidiaKey())) && (
+            {keysLoaded && (keyProblems[llmBackend] || (llmBackend === 'GEMINI' && !getGeminiKey()) || (llmBackend === 'GROQ' && !getGroqKey()) || (llmBackend === 'NVIDIA' && !hasNvidiaKey())) && (
               <div className="mx-3 mt-2 z-30 px-3.5 py-2.5 bg-[#020617]/90 backdrop-blur-xl border border-red-500/35 rounded-xl flex flex-col gap-2 shadow-lg">
                 <div className="flex justify-between items-center text-red-400 font-bold uppercase text-[11px]">
                   <span className="flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-[14px]">key_off</span>
-                    <span>{llmBackend} API KEY REQUIRED</span>
+                    <span>{keyProblems[llmBackend] ? `${PROVIDER_NAMES[llmBackend]} key not working` : `${llmBackend} API KEY REQUIRED`}</span>
                   </span>
                   <button type="button" onClick={() => setShowKeyInput(!showKeyInput)} className="tap-target px-2.5 py-1.5 bg-white/10 hover:bg-white/15 rounded-lg text-white text-[10.5px]">
-                    {showKeyInput ? 'CANCEL' : 'CONFIGURE KEY'}
+                    {showKeyInput ? 'CANCEL' : keyProblems[llmBackend] ? 'REPLACE KEY' : 'CONFIGURE KEY'}
                   </button>
                 </div>
+                {keyProblems[llmBackend] && <p className="text-[11px] text-white/75">{keyProblems[llmBackend]}</p>}
                 {showKeyInput && (
                   <div className="flex gap-1.5">
                     <input

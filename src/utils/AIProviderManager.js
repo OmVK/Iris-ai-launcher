@@ -1,6 +1,7 @@
 import { SecureStorage } from './secureStorage'
 import { GenAI } from '../components/GenAIPlugin'
 import { useAIStore } from '../stores/aiStore'
+import { checkKey } from './modelResolver'
 import { buildBackendChain } from './backendChain'
 import { NANO_STATUS_TEXT } from './nanoClient'
 
@@ -37,34 +38,11 @@ const checkCloud = async (backend) => {
   if (!key) return { available: false, error: 'No API key configured' }
 
   try {
-    let url, headers
-    if (backend === 'GEMINI') {
-      url = 'https://generativelanguage.googleapis.com/v1beta/models'
-      headers = { 'x-goog-api-key': key }
-      const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) })
-      if (res.ok) return { available: true, error: null }
-      const data = await res.json().catch(() => ({}))
-      return { available: false, error: data?.error?.message || `HTTP ${res.status}` }
-    } else if (backend === 'GROQ') {
-      url = 'https://api.groq.com/openai/v1/models'
-      headers = { 'Authorization': `Bearer ${key}` }
-      const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) })
-      if (res.ok) return { available: true, error: null }
-      const data = await res.json().catch(() => ({}))
-      return { available: false, error: data?.error?.message || `HTTP ${res.status}` }
-    } else if (backend === 'NVIDIA') {
-      url = 'https://integrate.api.nvidia.com/v1/models'
-      headers = { 'Authorization': `Bearer ${key}` }
-      const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) })
-      if (res.ok) return { available: true, error: null }
-      const data = await res.json().catch(() => ({}))
-      return { available: false, error: data?.error?.message || `HTTP ${res.status}` }
-    }
+    await checkKey(backend, key)
+    return { available: true, error: null }
   } catch (e) {
-    if (e.name === 'AbortError') return { available: false, error: 'Connection timeout' }
-    return { available: false, error: e.message }
+    return { available: false, error: e.name === 'AbortError' || e.name === 'TimeoutError' ? 'Connection timeout' : e.message }
   }
-  return { available: false, error: 'Unknown backend' }
 }
 
 export const checkBackend = async (backend, force = false) => {

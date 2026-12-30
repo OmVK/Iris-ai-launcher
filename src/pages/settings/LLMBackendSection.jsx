@@ -3,53 +3,39 @@ import SettingsSection from './SettingsSection'
 import NanoStatusCard from '../../components/NanoStatusCard'
 import useNanoStatus from '../../hooks/useNanoStatus'
 import { NANO_STATUS_TEXT } from '../../utils/nanoClient'
+import { SecureStorage } from '../../utils/secureStorage'
 import { useAIStore } from '../../stores/aiStore'
-import {
-  getCachedGeminiModels,
-  getCachedGroqModels,
-  fetchLiveGeminiModels,
-  fetchLiveGroqModels,
-} from '../../utils/modelResolver'
+import { chooseAutomaticModel, getCachedModels, refreshModels } from '../../utils/modelResolver'
 
-export default function LLMBackendSection({ expandedSections, toggleSection, llmBackend, setLlmBackend, geminiModel, setGeminiModel, embedded = false }) {
-  const { geminiKey, groqKey, groqModel, setGroqModel } = useAIStore()
+export default function LLMBackendSection({ expandedSections, toggleSection, llmBackend, setLlmBackend, embedded = false }) {
+  const geminiKey = useAIStore(s => s.geminiKey)
+  const groqKey = useAIStore(s => s.groqKey)
+  const model = useAIStore(s => s.models[llmBackend])
+  const pinned = useAIStore(s => Boolean(s.pinnedModels[llmBackend]))
+  const setModel = useAIStore(s => s.setModel)
   const { nano, refresh, download } = useNanoStatus()
-  const [geminiModels, setGeminiModels] = useState(() => getCachedGeminiModels())
-  const [groqModels, setGroqModels] = useState(() => getCachedGroqModels())
+  const [modelList, setModelList] = useState([])
   const [syncing, setSyncing] = useState(false)
-  const [syncMsg, setSyncMsg] = useState('')
 
-  const syncLiveModels = useCallback(async (showFeedback = false) => {
+  const syncModels = useCallback(async (force) => {
+    if (llmBackend === 'ONDEVICE') return
+    setModelList(getCachedModels(llmBackend))
+    const key = llmBackend === 'GEMINI' ? geminiKey : llmBackend === 'GROQ' ? groqKey : await SecureStorage.getItem('nvidia_api_key')
+    if (!key) return
     setSyncing(true)
     try {
-      if (geminiKey) {
-        const list = await fetchLiveGeminiModels(geminiKey)
-        setGeminiModels(list)
-        if (list.length > 0 && !list.includes(geminiModel)) {
-          setGeminiModel(list[0])
-        }
-      }
-      if (groqKey) {
-        const list = await fetchLiveGroqModels(groqKey)
-        setGroqModels(list)
-        if (list.length > 0 && !list.includes(groqModel)) {
-          setGroqModel(list[0])
-        }
-      }
-      if (showFeedback) {
-        setSyncMsg('AUTO-SYNCED!')
-        setTimeout(() => setSyncMsg(''), 2500)
-      }
+      setModelList(await refreshModels(llmBackend, key, { force }))
     } finally {
       setSyncing(false)
     }
-  }, [geminiKey, groqKey, geminiModel, groqModel, setGeminiModel, setGroqModel])
+  }, [llmBackend, geminiKey, groqKey])
 
-  useEffect(() => {
-    if (geminiKey || groqKey) {
-      syncLiveModels(false)
-    }
-  }, [geminiKey, groqKey, syncLiveModels])
+  useEffect(() => { syncModels(false) }, [syncModels])
+
+  const choices = [
+    { id: '', label: 'Automatic', active: !pinned, note: pinned ? 'SELECT' : 'ACTIVE' },
+    ...modelList.slice(0, 12).map(id => ({ id, label: id, active: pinned && model === id, note: model === id ? (pinned ? 'ACTIVE' : 'IN USE') : 'SELECT' })),
+  ]
 
   const content = (
     <>
@@ -81,46 +67,41 @@ export default function LLMBackendSection({ expandedSections, toggleSection, llm
         </div>
       )}
 
-      {(llmBackend === 'GEMINI' || llmBackend === 'GROQ') && (
+      {llmBackend !== 'ONDEVICE' && (
         <div className="mt-3 space-y-2">
-          <div className="flex items-center justify-between">
-            <p className="text-[10px] text-on-surface-variant/50 uppercase font-mono-data">
-              {llmBackend === 'GEMINI' ? `ACTIVE GEMINI MODEL (${geminiModel})` : `ACTIVE GROQ MODEL (${groqModel})`}
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[10px] text-on-surface-variant/50 uppercase font-mono-data truncate">
+              AI MODEL ({model || 'AUTOMATIC'})
             </p>
             <button
               type="button"
-              onClick={() => syncLiveModels(true)}
+              onClick={() => syncModels(true)}
               disabled={syncing}
-              className="tap-target px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim font-mono-data text-[10px] font-bold active:scale-95"
+              className="tap-target shrink-0 px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim font-mono-data text-[10px] font-bold active:scale-95"
             >
-              {syncing ? 'SYNCING...' : syncMsg || '🔄 AUTO-SYNCED'}
+              {syncing ? 'CHECKING...' : 'REFRESH LIST'}
             </button>
           </div>
 
           <div className="grid grid-cols-1 gap-1.5 max-h-44 overflow-y-auto pr-1">
-            {(llmBackend === 'GEMINI' ? geminiModels : groqModels).slice(0, 10).map((mId) => {
-              const isSelected = llmBackend === 'GEMINI' ? geminiModel === mId : groqModel === mId
-              return (
-                <button
-                  key={mId}
-                  onClick={() => (llmBackend === 'GEMINI' ? setGeminiModel(mId) : setGroqModel(mId))}
-                  className={`min-h-[40px] px-3 py-2 rounded border text-left transition-all active:scale-95 flex justify-between items-center ${
-                    isSelected
-                      ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim/50 text-primary-fixed-dim'
-                      : 'hover:bg-surface-variant/40 border-outline-variant/20 text-on-surface-variant/70'
-                  }`}
-                >
-                  <span className="font-mono-data text-[10.5px] font-bold truncate">{mId}</span>
-                  <span className="text-[10px] text-on-surface-variant/40 uppercase shrink-0">
-                    {isSelected ? 'ACTIVE' : 'SELECT'}
-                  </span>
-                </button>
-              )
-            })}
+            {choices.map(({ id, label, active, note }) => (
+              <button
+                key={id || 'auto'}
+                onClick={() => (id ? setModel(llmBackend, id, true) : chooseAutomaticModel(llmBackend))}
+                className={`min-h-[40px] px-3 py-2 rounded border text-left transition-all active:scale-95 flex justify-between items-center gap-2 ${
+                  active
+                    ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim/50 text-primary-fixed-dim'
+                    : 'hover:bg-surface-variant/40 border-outline-variant/20 text-on-surface-variant/70'
+                }`}
+              >
+                <span className="font-mono-data text-[10.5px] font-bold truncate">{label}</span>
+                <span className="text-[10px] text-on-surface-variant/40 uppercase shrink-0">{note}</span>
+              </button>
+            ))}
           </div>
 
           <p className="text-[10px] text-on-surface-variant/40 font-mono-data">
-            100% Automatic: Discontinued models are automatically removed and replaced with the latest available model system-wide.
+            Automatic checks the live list every day and moves on when a model is shut down. A model you select is kept until then.
           </p>
         </div>
       )}

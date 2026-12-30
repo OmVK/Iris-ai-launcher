@@ -4,15 +4,9 @@ import { useAssistantStore } from '../stores/assistantStore'
 import { SecureStorage } from './secureStorage'
 import { GenAI } from '../components/GenAIPlugin'
 import { getBackendPriorityChain } from './AIProviderManager'
-import {
-  resolveWorkingGroqModel,
-  sanitizeGeminiModelId,
-  buildGeminiPayload,
-  extractGeminiPartsText,
-  getGeminiFallbackChain,
-  isModelDiscontinuedError,
-  markGeminiModelDiscontinued,
-} from './modelResolver'
+import { CHAT_URLS, activeModel, authHeaders, buildGeminiPayload, extractGeminiPartsText, refreshModels, requestAI } from './modelResolver'
+import { stripThinking } from './modelCatalog'
+import { pickFailure } from './aiErrors'
 import { isNanoOnly } from './backendChain'
 import { askNano, withNanoNotes } from './nanoClient'
 import { buildNanoSystem } from './nanoPrompt'
@@ -172,6 +166,21 @@ async function queryNanoVoice(prompt, onChunk, history) {
   return text
 }
 
+async function askOpenAIStyle(provider, key, messages, timeout) {
+  const { res } = await requestAI({
+    provider,
+    key,
+    send: (model) => fetch(CHAT_URLS[provider], {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders(provider, key) },
+      signal: AbortSignal.timeout(timeout),
+      body: JSON.stringify({ model, messages, max_tokens: 2048 })
+    })
+  })
+  const data = await res.json()
+  return stripThinking(data?.choices?.[0]?.message?.content)
+}
+
 export async function queryIrisAI(prompt, onChunk, history = []) {
   let { geminiKey, groqKey, llmBackend } = useAIStore.getState()
   if (isNanoOnly(llmBackend)) return queryNanoVoice(prompt, onChunk, history)
@@ -250,19 +259,19 @@ ${searchContext ? `\n${searchContext}` : ''}`
       const topBackend = chain[0]
       let agentReply = null
       if (topBackend === 'GEMINI' && geminiKey) {
-        const gModel = sanitizeGeminiModelId(useAIStore.getState().geminiModel || localStorage.getItem('gemini_model') || 'gemini-2.5-flash')
+        await refreshModels('GEMINI', geminiKey)
         agentReply = await runGeminiToolAgent({
           apiKey: geminiKey.trim(),
-          model: gModel,
+          model: activeModel('GEMINI'),
           systemPrompt: voiceSystemPrompt,
           userPrompt: prompt,
           executeDeviceIntentFn: executeDeviceAgentIntent,
         })
       } else if (topBackend === 'GROQ' && groqKey) {
-        const qModel = await resolveWorkingGroqModel(groqKey.trim())
+        await refreshModels('GROQ', groqKey)
         agentReply = await runGroqToolAgent({
           apiKey: groqKey.trim(),
-          model: qModel,
+          model: activeModel('GROQ'),
           systemPrompt: voiceSystemPrompt,
           userPrompt: prompt,
           executeDeviceIntentFn: executeDeviceAgentIntent,
@@ -279,13 +288,12 @@ ${searchContext ? `\n${searchContext}` : ''}`
     }
   }
 
-  let lastError = null
+  const failures = []
+  const openAIKeys = { GROQ: groqKey, NVIDIA: nvidiaKey }
 
   for (const backend of chain) {
     try {
       if (backend === 'GEMINI' && geminiKey) {
-        const cleanKey = geminiKey.trim()
-        let model = sanitizeGeminiModelId(useAIStore.getState().geminiModel || localStorage.getItem('gemini_model') || 'gemini-2.5-flash')
         const contents = []
         if (Array.isArray(effectiveHistory) && effectiveHistory.length > 0) {
           for (const turn of effectiveHistory.slice(-14)) {
@@ -298,46 +306,16 @@ ${searchContext ? `\n${searchContext}` : ''}`
         }
         contents.push({ role: 'user', parts: [{ text: prompt }] })
 
-        const doGeminiFetch = (mId) =>
-          fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mId}:streamGenerateContent?alt=sse`, {
+        const { res } = await requestAI({
+          provider: 'GEMINI',
+          key: geminiKey,
+          send: (model) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
+            headers: { 'Content-Type': 'application/json', ...authHeaders('GEMINI', geminiKey) },
             signal: AbortSignal.timeout(25000),
-            body: JSON.stringify(buildGeminiPayload(mId, contents, voiceSystemPrompt))
+            body: JSON.stringify(buildGeminiPayload(model, contents, voiceSystemPrompt))
           })
-
-        let res = await doGeminiFetch(model)
-        let primaryErrMsg = ''
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}))
-          primaryErrMsg = errData?.error?.message || `Gemini failed (HTTP ${res.status})`
-          if (isModelDiscontinuedError(res.status, primaryErrMsg)) {
-            markGeminiModelDiscontinued(model)
-          }
-          if ([400, 403, 404, 429, 503].includes(res.status)) {
-            const candidates = await getGeminiFallbackChain(cleanKey, model)
-            for (const candidate of candidates) {
-              if (candidate === model) continue
-              const retryRes = await doGeminiFetch(candidate)
-              if (retryRes.ok) {
-                model = candidate
-                res = retryRes
-                try { useAIStore.getState().setGeminiModel(candidate) } catch {}
-                break
-              } else {
-                const retryErr = await retryRes.json().catch(() => ({}))
-                if (isModelDiscontinuedError(retryRes.status, retryErr?.error?.message)) {
-                  markGeminiModelDiscontinued(candidate)
-                }
-              }
-            }
-          }
-        }
-        if (!res.ok) {
-          lastError = new Error(primaryErrMsg || `Gemini failed (HTTP ${res.status})`)
-          console.warn('[IRIS] Gemini failed:', lastError.message)
-          continue
-        }
+        })
 
         const reader = res.body.getReader()
         const decoder = new TextDecoder('utf-8')
@@ -385,7 +363,7 @@ ${searchContext ? `\n${searchContext}` : ''}`
         }
       }
 
-      if (backend === 'GROQ' && groqKey) {
+      if (openAIKeys[backend]) {
         const messages = [{ role: 'system', content: voiceSystemPrompt }]
         if (Array.isArray(effectiveHistory) && effectiveHistory.length > 0) {
           for (const turn of effectiveHistory.slice(-14)) {
@@ -395,90 +373,22 @@ ${searchContext ? `\n${searchContext}` : ''}`
           }
         }
         messages.push({ role: 'user', content: prompt })
-
-        let groqModel = (useAIStore.getState().groqModel || localStorage.getItem('groq_model') || 'llama-3.3-70b-versatile').trim().replace(/\s+/g, '-')
-        const doGroqFetch = (mId) =>
-          fetch('https://api.groq.com/openai/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${groqKey}`,
-              'Content-Type': 'application/json'
-            },
-            signal: AbortSignal.timeout(25000),
-            body: JSON.stringify({ model: mId, messages })
-          })
-
-        let res = await doGroqFetch(groqModel)
-        if (!res.ok && (res.status === 400 || res.status === 404)) {
-          const fallback = await resolveWorkingGroqModel(groqKey, groqModel)
-          if (fallback && fallback !== groqModel) {
-            groqModel = fallback
-            res = await doGroqFetch(groqModel)
-          }
-        }
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}))
-          lastError = new Error(errData?.error?.message || `Groq failed (HTTP ${res.status})`)
-          console.warn('[IRIS] Groq failed:', lastError.message)
-          continue
-        }
-        const data = await res.json()
-        const rawGroq = data?.choices?.[0]?.message?.content || ''
-        const text = sanitizeVoiceOutput(rawGroq, true)
+        const raw = await askOpenAIStyle(backend, openAIKeys[backend], messages, 25000)
+        const text = sanitizeVoiceOutput(raw, true)
         if (text) {
           if (onChunk) onChunk(text)
-          syncVoiceTurnToAssistantStore(prompt, text, 'GROQ', rawGroq)
-          return text
-        }
-      }
-
-      if (backend === 'NVIDIA' && nvidiaKey) {
-        const messages = [{ role: 'system', content: voiceSystemPrompt }]
-        if (Array.isArray(effectiveHistory) && effectiveHistory.length > 0) {
-          for (const turn of effectiveHistory.slice(-14)) {
-            if (turn.role === 'user' || turn.role === 'assistant') {
-              messages.push({ role: turn.role, content: turn.text || turn.content || '' })
-            }
-          }
-        }
-        messages.push({ role: 'user', content: prompt })
-        const nvidiaModel = (localStorage.getItem('nvidia_model') || 'meta/llama-3.1-70b-instruct').trim()
-        const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${nvidiaKey}`,
-            'Content-Type': 'application/json'
-          },
-          signal: AbortSignal.timeout(25000),
-          body: JSON.stringify({
-            model: nvidiaModel,
-            messages,
-            max_tokens: 320
-          })
-        })
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}))
-          lastError = new Error(errData?.error?.message || `NVIDIA failed (HTTP ${res.status})`)
-          console.warn('[IRIS] NVIDIA failed:', lastError.message)
-          continue
-        }
-        const data = await res.json()
-        const rawNvidia = data?.choices?.[0]?.message?.content || ''
-        const text = sanitizeVoiceOutput(rawNvidia, true)
-        if (text) {
-          if (onChunk) onChunk(text)
-          syncVoiceTurnToAssistantStore(prompt, text, 'NVIDIA', rawNvidia)
+          syncVoiceTurnToAssistantStore(prompt, text, backend, raw)
           return text
         }
       }
 
       if (backend === 'ONDEVICE') return await queryNanoVoice(prompt, onChunk, history)
     } catch (e) {
-      lastError = e
+      failures.push(e)
     }
   }
 
-  if (lastError) throw lastError
+  if (failures.length > 0) throw pickFailure(failures)
   throw new Error('Please configure your Gemini, Groq, or NVIDIA API key in Settings > IRIS Home & AI Assistant.')
 }
 
@@ -527,23 +437,21 @@ export async function queryStandaloneSummary(prompt, onChunk) {
     chain = [preferred, ...chain.filter(b => b !== preferred)]
   }
 
-  let lastErr = null
+  const failures = []
   for (const backend of chain) {
     try {
       if (backend === 'GEMINI' && geminiKey) {
-        const cleanKey = geminiKey.trim()
-        const model = sanitizeGeminiModelId(useAIStore.getState().geminiModel || localStorage.getItem('gemini_model') || 'gemini-2.5-flash')
         const contents = [{ role: 'user', parts: [{ text: prompt }] }]
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-          signal: AbortSignal.timeout(18000),
-          body: JSON.stringify(buildGeminiPayload(model, contents, sysPrompt))
+        const { res } = await requestAI({
+          provider: 'GEMINI',
+          key: geminiKey,
+          send: (model) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...authHeaders('GEMINI', geminiKey) },
+            signal: AbortSignal.timeout(18000),
+            body: JSON.stringify(buildGeminiPayload(model, contents, sysPrompt))
+          })
         })
-        if (!res.ok) {
-          lastErr = new Error(`Gemini HTTP ${res.status}`)
-          continue
-        }
         const data = await res.json()
         const text = (extractGeminiPartsText(data?.candidates?.[0]?.content?.parts) || '').trim()
         if (text) {
@@ -551,52 +459,18 @@ export async function queryStandaloneSummary(prompt, onChunk) {
           return text
         }
       }
-      if (backend === 'GROQ' && groqKey) {
-        const groqModel = await resolveWorkingGroqModel(groqKey.trim())
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${groqKey.trim()}`, 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(18000),
-          body: JSON.stringify({
-            model: groqModel,
-            messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: prompt }],
-            max_tokens: 280
-          })
-        })
-        if (!res.ok) {
-          lastErr = new Error(`Groq HTTP ${res.status}`)
-          continue
-        }
-        const data = await res.json()
-        const text = (data?.choices?.[0]?.message?.content || '').trim()
-        if (text) {
-          if (onChunk) onChunk(text)
-          return text
-        }
-      }
-      if (backend === 'NVIDIA' && nvidiaKey) {
-        const nvidiaModel = (localStorage.getItem('nvidia_model') || 'meta/llama-3.1-70b-instruct').trim()
-        const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${nvidiaKey.trim()}`, 'Content-Type': 'application/json' },
-          signal: AbortSignal.timeout(18000),
-          body: JSON.stringify({
-            model: nvidiaModel,
-            messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: prompt }],
-            max_tokens: 280
-          })
-        })
-        if (!res.ok) continue
-        const data = await res.json()
-        const text = (data?.choices?.[0]?.message?.content || '').trim()
+      const openAIKey = { GROQ: groqKey, NVIDIA: nvidiaKey }[backend]
+      if (openAIKey) {
+        const messages = [{ role: 'system', content: sysPrompt }, { role: 'user', content: prompt }]
+        const text = (await askOpenAIStyle(backend, openAIKey, messages, 18000)).trim()
         if (text) {
           if (onChunk) onChunk(text)
           return text
         }
       }
     } catch (e) {
-      lastErr = e
+      failures.push(e)
     }
   }
-  throw lastErr || new Error('Configure an AI API key in Settings to generate digests.')
+  throw pickFailure(failures) || new Error('Configure an AI API key in Settings to generate digests.')
 }

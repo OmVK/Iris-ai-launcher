@@ -1,3 +1,4 @@
+import { stripThinking } from './modelCatalog.js'
 import { searchRAG } from '../components/RagEngine'
 import { replyToNotification } from '../components/LauncherPlugin'
 import { saveLongTermMemoryFact } from './memoryVault'
@@ -167,7 +168,7 @@ export async function runGeminiToolAgent({ apiKey, model, systemPrompt, userProm
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
           tools,
-          generationConfig: { temperature: 0.4, maxOutputTokens: 320 },
+          generationConfig: { temperature: 0.4, maxOutputTokens: 1024 },
         }),
       }
     )
@@ -218,7 +219,7 @@ export async function runGroqToolAgent({ apiKey, model, systemPrompt, userPrompt
         tools,
         tool_choice: 'auto',
         temperature: 0.4,
-        max_tokens: 320,
+        max_tokens: 1024,
       }),
     })
     if (!res.ok) return null
@@ -228,7 +229,7 @@ export async function runGroqToolAgent({ apiKey, model, systemPrompt, userPrompt
 
     if (!Array.isArray(msg.tool_calls) || msg.tool_calls.length === 0) {
       if (steps.length > 0) setTimeout(() => emitSteps([]), 2500)
-      return (msg.content || '').trim() || null
+      return stripThinking(msg.content).trim() || null
     }
 
     messages.push(msg)

@@ -4,6 +4,7 @@ import { SecureStorage } from '../../utils/secureStorage'
 import { GenAI } from '../../components/GenAIPlugin'
 import { executeShellCommand } from '../../components/LauncherPlugin'
 import { checkAllBackends, getBackendStatus } from '../../utils/AIProviderManager'
+import { verifyKey } from '../../utils/modelResolver'
 import { isNanoOnly } from '../../utils/backendChain'
 import { askNano } from '../../utils/nanoClient'
 
@@ -70,24 +71,9 @@ export default function DiagnosticsTerminal({ onClose }) {
     await new Promise(r => setTimeout(r, 200))
 
     const startTime = Date.now()
-    addLog('[METRIC] Sending probe prompt...')
+    addLog('[METRIC] Checking the key and live models...')
     try {
-      let testRes
-      if (backend === 'GEMINI') {
-        testRes = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': (apiKey || '') }, body: JSON.stringify({ contents: [{ parts: [{ text: 'Say "pong"' }] }] })
-        })
-      } else if (backend === 'GROQ') {
-        testRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST', headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'llama-3.3-70b-versatile', messages: [{ role: 'user', content: 'Say "pong"' }], max_tokens: 10 })
-        })
-      } else if (backend === 'NVIDIA') {
-        testRes = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
-          method: 'POST', headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'meta/llama-3.1-70b-instruct', messages: [{ role: 'user', content: 'Say "pong"' }], max_tokens: 10 })
-        })
-      } else if (backend === 'ONDEVICE') {
+      if (backend === 'ONDEVICE') {
         addLog('[SYSTEM_CHECK] Testing on-device Gemini Nano inference...')
         try {
           const result = await askNano(GenAI, { prompt: 'Say "pong"', maxTokens: 10 })
@@ -96,12 +82,12 @@ export default function DiagnosticsTerminal({ onClose }) {
           else { addLog('[ERROR] On-device inference returned empty'); setDiagMetrics({ ttft, speed: 0, status: 'DEGRADED' }) }
         } catch (e) { addLog(`[ERROR] On-device inference failed: ${e.message}`); setDiagMetrics({ ttft: 0, speed: 0, status: 'OFFLINE' }) }
         setDiagRunning(false); return
-      } else { addLog(`[SYSTEM_CHECK] Backend ${backend} not testable via probe.`); setDiagMetrics({ ttft: 0, speed: 0, status: 'UNKNOWN' }); setDiagRunning(false); return }
-
+      }
+      const models = await verifyKey(backend, apiKey)
       const ttft = Date.now() - startTime
-      if (testRes.ok) { addLog(`[METRIC] TTFT: ${ttft}ms | Status: HEALTHY`); setDiagMetrics({ ttft, speed: Math.round(1000 / ttft * 100) / 100, status: 'HEALTHY' }) }
-      else { addLog(`[ERROR] Backend returned HTTP ${testRes.status}`); setDiagMetrics({ ttft, speed: 0, status: 'DEGRADED' }) }
-    } catch (e) { addLog(`[ERROR] Connectivity check failed: ${e.message}`); setDiagMetrics({ ttft: 0, speed: 0, status: 'OFFLINE' }) }
+      addLog(`[METRIC] Answered in ${ttft}ms | Key works | Live models: ${models.length} | Status: HEALTHY`)
+      setDiagMetrics({ ttft, speed: Math.round(1000 / ttft * 100) / 100, status: 'HEALTHY' })
+    } catch (e) { addLog(`[ERROR] ${e.message}`); setDiagMetrics({ ttft: 0, speed: 0, status: 'OFFLINE' }) }
 
     addLog('[SYSTEM_CHECK] Checking voice...')
     addLog(`[SYSTEM_CHECK] SpeechSynthesis: ${window.speechSynthesis ? 'AVAILABLE' : 'UNAVAILABLE'}`)

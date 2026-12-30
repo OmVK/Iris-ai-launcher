@@ -1424,11 +1424,11 @@ export function addScreenOffListener(callback) {
 }
 
 export async function getAIConfig() {
-  if (!isNative) return { backend: 'GEMINI', geminiKey: '', groqKey: '', apiKey: '', model: 'gemini-2.5-flash', groqModel: 'llama-3.3-70b-versatile' }
+  if (!isNative) return { backend: 'GEMINI', geminiKey: '', groqKey: '', apiKey: '', model: 'gemini-flash-latest', groqModel: '' }
   try {
     return await NativeLauncher.getAIConfig()
   } catch (e) {
-    return { backend: 'GEMINI', geminiKey: '', groqKey: '', apiKey: '', model: 'gemini-2.5-flash', groqModel: 'llama-3.3-70b-versatile' }
+    return { backend: 'GEMINI', geminiKey: '', groqKey: '', apiKey: '', model: 'gemini-flash-latest', groqModel: '' }
   }
 }
 

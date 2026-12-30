@@ -10,7 +10,7 @@ export const SETTING_KEYS = [
   'page_transition_effect', 'page_transition_easing', 'iris_page_transition_speed', 'global_icon_theme',
   'iris_gesture_map', 'iris_dock_hold_assistant', 'iris_assistant_activation_mode', 'iris_assistant_wake_target',
   'iris_shake_sensitivity', 'iris_shake_wake_enabled', 'iris_wake_word_enabled',
-  'iris_assistant_persona', 'iris_web_search_enabled', 'system_llm_backend', 'gemini_model', 'groq_model',
+  'iris_assistant_persona', 'iris_web_search_enabled', 'system_llm_backend', 'gemini_model', 'groq_model', 'nvidia_model', 'iris_model_choice',
   'iris_voice_enabled', 'assistant_tts_enabled', 'iris_voice_engine_provider', 'iris_voice_timbre',
   'iris_voice_pitch', 'iris_voice_rate',
   'iris_app_lock_timeout', 'vault_auto_lock', 'iris_power_save_mode', 'iris_power_save_overrides',

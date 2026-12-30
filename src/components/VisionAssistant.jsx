@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { SecureStorage } from '../utils/secureStorage'
 import { useAIStore } from '../stores/aiStore'
+import { authHeaders, extractGeminiPartsText, requestAI } from '../utils/modelResolver'
 import { isNanoOnly } from '../utils/backendChain'
 import { askNano, withNanoNotes } from '../utils/nanoClient'
 import { buildNanoSystem } from '../utils/nanoPrompt'
@@ -16,7 +17,6 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
 
   const videoRef = useRef(null)
   const streamRef = useRef(null)
-  const geminiModel = useAIStore(s => s.geminiModel) || 'gemini-2.5-flash'
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -116,8 +116,6 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
       const mimeType = targetImage.split(';')[0].split(':')[1] || 'image/jpeg'
       const base64Data = targetImage.split(',')[1]
 
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`
-
       const payload = {
         contents: [
           {
@@ -134,26 +132,20 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
         ]
       }
 
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey
-        },
-        body: JSON.stringify(payload)
+      const { res } = await requestAI({
+        provider: 'GEMINI',
+        key: apiKey,
+        photo: true,
+        send: (model) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders('GEMINI', apiKey) },
+          body: JSON.stringify(payload)
+        })
       })
-
       const data = await res.json()
-
-      if (data.error) {
-        setAnalysisResult(`API Error (${data.error.code}): ${data.error.message}`)
-      } else {
-        const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text || "No analysis output returned."
-        setAnalysisResult(textResponse)
-        if (speakTextFn) {
-          speakTextFn(textResponse)
-        }
-      }
+      const answer = extractGeminiPartsText(data.candidates?.[0]?.content?.parts)
+      setAnalysisResult(answer || 'No analysis output returned.')
+      if (answer) speakTextFn?.(answer)
     } catch (err) {
       console.error("Vision API Error:", err)
       setAnalysisResult(err.message || 'The picture could not be read.')

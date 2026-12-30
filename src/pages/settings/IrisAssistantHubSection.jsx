@@ -64,8 +64,6 @@ export default function IrisAssistantHubSection({
   openTab,
   llmBackend,
   setLlmBackend,
-  geminiModel,
-  setGeminiModel,
   geminiKey,
   setGeminiKey,
   groqKey,
@@ -315,7 +313,7 @@ export default function IrisAssistantHubSection({
             </div>
             <div className="pt-2 border-t border-white/10">
               <p className="text-[10px] text-primary-fixed-dim font-bold uppercase font-mono-data tracking-wider mb-2">AI SERVICE FOR HOME &amp; CHAT</p>
-              <LLMBackendSection embedded expandedSections={expandedSections} toggleSection={toggleSection} llmBackend={llmBackend} setLlmBackend={setLlmBackend} geminiModel={geminiModel} setGeminiModel={setGeminiModel} />
+              <LLMBackendSection embedded expandedSections={expandedSections} toggleSection={toggleSection} llmBackend={llmBackend} setLlmBackend={setLlmBackend} />
             </div>
           </div>
         )}

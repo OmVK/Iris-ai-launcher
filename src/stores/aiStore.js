@@ -5,27 +5,26 @@ import { syncAIConfig, getAIConfig, syncActivationConfig, clearAIKeys } from '..
 import { currentBackend } from '../utils/backendChain'
 import { useThemeStore } from './themeStore'
 import { setAssistantGestureSlot } from '../utils/gestureMap'
-import { fetchLiveGeminiModels, fetchLiveGroqModels, isDiscontinuedGeminiModel, sanitizeGeminiModelId } from '../utils/modelResolver'
+import { refreshModels } from '../utils/modelResolver'
 
-function getInitialGeminiModel() {
-  const saved = getLS('gemini_model', 'gemini-2.5-flash')
-  if (!saved || isDiscontinuedGeminiModel(saved)) {
-    try { localStorage.setItem('gemini_model', 'gemini-2.5-flash') } catch {}
-    return 'gemini-2.5-flash'
-  }
-  return sanitizeGeminiModelId(saved)
-}
+const MODEL_KEYS = { GEMINI: 'gemini_model', GROQ: 'groq_model', NVIDIA: 'nvidia_model' }
+
+const readPins = () => { try { return JSON.parse(localStorage.getItem('iris_model_choice')) || {} } catch { return {} } }
 
 function syncToNative(backend, geminiKey, groqKey, model, groqModel) {
   const key = backend === 'GROQ' ? groqKey : geminiKey
   syncAIConfig(backend, key, model, geminiKey, groqKey, groqModel).catch(() => {})
 }
 
+function syncStore(get) {
+  const { llmBackend, geminiKey, groqKey, models } = get()
+  syncToNative(llmBackend, geminiKey, groqKey, models.GEMINI, models.GROQ)
+}
+
 function syncKeyChange(name, value, get) {
   const cleared = value && value.trim() ? Promise.resolve() : clearAIKeys({ [name]: true })
   cleared.finally(() => {
-    const { llmBackend, geminiKey, groqKey, geminiModel, groqModel } = get()
-    syncToNative(llmBackend, geminiKey, groqKey, geminiModel, groqModel)
+    syncStore(get)
   })
 }
 
@@ -33,8 +32,13 @@ export const useAIStore = create((set, get) => ({
   llmBackend: currentBackend(getLS('system_llm_backend', 'GEMINI')),
   geminiKey: '',
   groqKey: '',
-  geminiModel: getInitialGeminiModel(),
-  groqModel: getLS('groq_model', 'llama-3.3-70b-versatile'),
+  models: {
+    GEMINI: getLS(MODEL_KEYS.GEMINI, 'gemini-flash-latest'),
+    GROQ: getLS(MODEL_KEYS.GROQ, ''),
+    NVIDIA: getLS(MODEL_KEYS.NVIDIA, ''),
+  },
+  pinnedModels: readPins(),
+  keyProblems: {},
   voiceEnabled: getLS('iris_voice_enabled', 'true') !== 'false',
   voicePitch: (() => { try { const v = parseFloat(getLS('iris_voice_pitch', '1.0')); return isNaN(v) ? 1.0 : v } catch { return 1.0 } })(),
   voiceRate: (() => { try { const v = parseFloat(getLS('iris_voice_rate', '0.96')); return isNaN(v) ? 0.96 : v } catch { return 0.96 } })(),
@@ -76,31 +80,18 @@ export const useAIStore = create((set, get) => ({
     }
 
     set({ geminiKey, groqKey, cartesiaKey, _keysLoaded: true })
-    syncToNative(get().llmBackend, geminiKey, groqKey, get().geminiModel, get().groqModel)
+    syncStore(get)
     syncActivationConfig(get().assistantActivationMode, get().shakeSensitivity).catch(() => {})
 
-    // Automatically sync live models & purge discontinued models in the background
-    if (geminiKey) {
-      fetchLiveGeminiModels(geminiKey).then((list) => {
-        if (Array.isArray(list) && list.length > 0 && !list.includes(get().geminiModel)) {
-          get().setGeminiModel(list[0])
-        }
-      }).catch(() => {})
-    }
-    if (groqKey) {
-      fetchLiveGroqModels(groqKey).then((list) => {
-        if (Array.isArray(list) && list.length > 0 && !list.includes(get().groqModel)) {
-          get().setGroqModel(list[0])
-        }
-      }).catch(() => {})
-    }
+    refreshModels('GEMINI', geminiKey)
+    refreshModels('GROQ', groqKey)
   },
 
   setLlmBackend: (saved) => {
     const v = currentBackend(saved)
     localStorage.setItem('system_llm_backend', v)
     set({ llmBackend: v })
-    syncToNative(v, get().geminiKey, get().groqKey, get().geminiModel, get().groqModel)
+    syncStore(get)
   },
   setGeminiKey: (v) => {
     const prev = get().geminiKey
@@ -109,13 +100,8 @@ export const useAIStore = create((set, get) => ({
       set({ geminiKey: prev })
     })
     syncKeyChange('gemini', v, get)
-    if (v && v.trim()) {
-      fetchLiveGeminiModels(v).then((list) => {
-        if (Array.isArray(list) && list.length > 0 && !list.includes(get().geminiModel)) {
-          get().setGeminiModel(list[0])
-        }
-      }).catch(() => {})
-    }
+    get().setKeyProblem('GEMINI', '')
+    refreshModels('GEMINI', v, { force: true })
   },
   setGroqKey: (v) => {
     const prev = get().groqKey
@@ -124,13 +110,8 @@ export const useAIStore = create((set, get) => ({
       set({ groqKey: prev })
     })
     syncKeyChange('groq', v, get)
-    if (v && v.trim()) {
-      fetchLiveGroqModels(v).then((list) => {
-        if (Array.isArray(list) && list.length > 0 && !list.includes(get().groqModel)) {
-          get().setGroqModel(list[0])
-        }
-      }).catch(() => {})
-    }
+    get().setKeyProblem('GROQ', '')
+    refreshModels('GROQ', v, { force: true })
   },
   setCartesiaKey: (v) => {
     const trimmed = (v || '').trim()
@@ -139,16 +120,18 @@ export const useAIStore = create((set, get) => ({
     localStorage.removeItem('cartesia_api_key')
   },
   setVoiceEngineProvider: (v) => { localStorage.setItem('iris_voice_engine_provider', v); set({ voiceEngineProvider: v }) },
-  setGeminiModel: (v) => {
-    const cleanModel = sanitizeGeminiModelId(v)
-    localStorage.setItem('gemini_model', cleanModel)
-    set({ geminiModel: cleanModel })
-    syncToNative(get().llmBackend, get().geminiKey, get().groqKey, cleanModel, get().groqModel)
+  setModel: (provider, model, pinned = false) => {
+    const pinnedModels = { ...get().pinnedModels, [provider]: pinned }
+    localStorage.setItem(MODEL_KEYS[provider], model)
+    localStorage.setItem('iris_model_choice', JSON.stringify(pinnedModels))
+    set({ models: { ...get().models, [provider]: model }, pinnedModels })
+    syncStore(get)
   },
-  setGroqModel: (v) => {
-    localStorage.setItem('groq_model', v)
-    set({ groqModel: v })
-    syncToNative(get().llmBackend, get().geminiKey, get().groqKey, get().geminiModel, v)
+  setKeyProblem: (provider, message, testedKey) => {
+    const savedKey = { GEMINI: get().geminiKey, GROQ: get().groqKey }[provider]
+    if (testedKey && savedKey && testedKey.trim() !== savedKey.trim()) return
+    if ((get().keyProblems[provider] || '') === message) return
+    set({ keyProblems: { ...get().keyProblems, [provider]: message } })
   },
   setVoiceEnabled: (v) => {
     localStorage.setItem('iris_voice_enabled', v)

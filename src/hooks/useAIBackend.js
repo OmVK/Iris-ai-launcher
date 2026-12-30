@@ -11,15 +11,9 @@ import { actionSummary } from '../utils/actionSummary'
 import { askNano, withNanoNotes } from '../utils/nanoClient'
 import { buildNanoSystem } from '../utils/nanoPrompt'
 import { executeDeviceAgentIntent, updateLastAgentReply } from '../utils/aiAgentTools'
-import {
-  resolveWorkingGroqModel,
-  sanitizeGeminiModelId,
-  buildGeminiPayload,
-  extractGeminiPartsText,
-  getGeminiFallbackChain,
-  isModelDiscontinuedError,
-  markGeminiModelDiscontinued,
-} from '../utils/modelResolver'
+import { CHAT_URLS, authHeaders, buildGeminiPayload, extractGeminiPartsText, requestAI } from '../utils/modelResolver'
+import { stripThinking } from '../utils/modelCatalog'
+import { pickFailure } from '../utils/aiErrors'
 import {
   buildMemoryPromptBlock,
   getLongTermMemories,
@@ -262,7 +256,7 @@ export default function useAIBackend(speakTextFn) {
               if (now - lastSetChatLogTimeRef.current >= 80) {
                 lastSetChatLogTimeRef.current = now
                 if (mountedRef.current) {
-                  setChatLog(prev => prev.map(item => item.id === loadingId ? { ...item, text: partialText } : item))
+                  setChatLog(prev => prev.map(item => item.id === loadingId ? { ...item, text: stripThinking(partialText) } : item))
                 }
               }
             }
@@ -279,15 +273,13 @@ export default function useAIBackend(speakTextFn) {
           } catch { }
         }
       }
-      return partialText
+      return stripThinking(partialText)
     } finally {
       if (sseReaderRef.current === reader) sseReaderRef.current = null
     }
   }, [setChatLog])
 
   const callGemini = async (prompt, systemInstruction, signal, chatLogRef, apiKey, imageAttachment) => {
-    const cleanKey = (apiKey || '').trim()
-    let chosenModel = sanitizeGeminiModelId(useAIStore.getState().geminiModel || localStorage.getItem('gemini_model') || 'gemini-2.5-flash')
     const history = chatLogRef
       .filter(msg => (msg.type === 'user' || msg.type === 'assistant' || msg.type === 'ai') && !msg.loading && msg.text)
       .slice(-16)
@@ -302,136 +294,51 @@ export default function useAIBackend(speakTextFn) {
         }
       })
     }
+    const contents = [...history, { role: 'user', parts: userParts }]
 
-    const baseContents = [...history, { role: 'user', parts: userParts }]
-
-    const doFetch = (modelId) =>
-      fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelId}:streamGenerateContent?alt=sse`, {
+    const { res } = await requestAI({
+      provider: 'GEMINI',
+      key: apiKey,
+      photo: Boolean(imageAttachment?.base64),
+      send: (model) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey },
-        body: JSON.stringify(buildGeminiPayload(modelId, baseContents, systemInstruction)),
+        headers: { 'Content-Type': 'application/json', ...authHeaders('GEMINI', apiKey) },
+        body: JSON.stringify(buildGeminiPayload(model, contents, systemInstruction)),
         signal
       })
-
-    let res = await doFetch(chosenModel)
-    let primaryErrMsg = ''
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}))
-      primaryErrMsg = errData?.error?.message || `HTTP ${res.status}`
-      if (isModelDiscontinuedError(res.status, primaryErrMsg)) {
-        markGeminiModelDiscontinued(chosenModel)
-      }
-      // On 400, 403, 404 (discontinued/not found), 429 (Free-Tier 0-quota on Pro models), or 503: try Free-Tier safe fallback chain
-      if ([400, 403, 404, 429, 503].includes(res.status)) {
-        const candidates = await getGeminiFallbackChain(cleanKey, chosenModel)
-        for (const candidate of candidates) {
-          if (candidate === chosenModel) continue
-          const retryRes = await doFetch(candidate)
-          if (retryRes.ok) {
-            chosenModel = candidate
-            res = retryRes
-            try { useAIStore.getState().setGeminiModel(candidate) } catch {}
-            break
-          } else {
-            const retryErr = await retryRes.json().catch(() => ({}))
-            if (isModelDiscontinuedError(retryRes.status, retryErr?.error?.message)) {
-              markGeminiModelDiscontinued(candidate)
-            }
-          }
-        }
-      }
-    }
-
-    if (!res.ok) {
-      throw new Error(`[${chosenModel}] ${primaryErrMsg || `HTTP ${res.status}`}`)
-    }
+    })
     return res
   }
 
-  const callGroq = async (prompt, systemInstruction, signal, chatLogRef, apiKey, imageAttachment) => {
-    let activeModel = (localStorage.getItem('groq_model') || 'llama-3.3-70b-versatile').trim().replace(/\s+/g, '-')
+  const callOpenAIStyle = async (provider, prompt, systemInstruction, signal, chatLogRef, apiKey, imageAttachment) => {
+    const photo = Boolean(imageAttachment?.base64)
     const history = chatLogRef
       .filter(msg => (msg.type === 'user' || msg.type === 'assistant' || msg.type === 'ai') && !msg.loading && msg.text)
-      .slice(-14)
+      .slice(photo ? -6 : -14)
       .map(msg => ({ role: msg.sender === 'USER' || msg.type === 'user' ? 'user' : 'assistant', content: msg.text }))
-
-    if (imageAttachment?.base64) {
-      const dataUrl = imageAttachment.dataUrl || `data:${imageAttachment.mimeType || 'image/jpeg'};base64,${imageAttachment.base64}`
-      const visionModels = [
-        'meta-llama/llama-4-scout-17b-16e-instruct',
-        'meta-llama/llama-4-maverick-17b-128e-instruct'
-      ]
-      const userContent = [
+    const content = photo
+      ? [
         { type: 'text', text: prompt },
-        { type: 'image_url', image_url: { url: dataUrl } }
+        { type: 'image_url', image_url: { url: imageAttachment.dataUrl || `data:${imageAttachment.mimeType || 'image/jpeg'};base64,${imageAttachment.base64}` } }
       ]
-      let lastVisionErr = ''
-      for (const vModel of visionModels) {
-        const vRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-          body: JSON.stringify({
-            model: vModel,
-            messages: [{ role: "system", content: systemInstruction }, ...history.slice(-6), { role: "user", content: userContent }],
-            stream: true
-          }),
-          signal
-        })
-        if (vRes.ok) return vRes
-        const vErr = await vRes.json().catch(() => ({}))
-        lastVisionErr = vErr?.error?.message || `Groq Vision HTTP ${vRes.status}`
-      }
-      throw new Error(lastVisionErr || 'Groq Vision models unavailable for this image.')
-    }
+      : prompt
 
-    const doFetch = (modelId) =>
-      fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const { res } = await requestAI({
+      provider,
+      key: apiKey,
+      photo,
+      send: (model) => fetch(CHAT_URLS[provider], {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(provider, apiKey) },
         body: JSON.stringify({
-          model: modelId,
-          messages: [{ role: "system", content: systemInstruction }, ...history, { role: "user", content: prompt }],
-          stream: true
+          model,
+          messages: [{ role: 'system', content: systemInstruction }, ...history, { role: 'user', content }],
+          stream: true,
+          ...(provider === 'NVIDIA' ? { max_tokens: 4096 } : {})
         }),
         signal
       })
-
-    let res = await doFetch(activeModel)
-    if (!res.ok && (res.status === 400 || res.status === 404)) {
-      const fallbackModel = await resolveWorkingGroqModel(apiKey, activeModel)
-      if (fallbackModel && fallbackModel !== activeModel) {
-        activeModel = fallbackModel
-        res = await doFetch(activeModel)
-      }
-    }
-
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}))
-      throw new Error(errData?.error?.message || `HTTP ${res.status}`)
-    }
-    return res
-  }
-
-  const callNvidia = async (prompt, systemInstruction, signal, chatLogRef, apiKey) => {
-    const activeModel = localStorage.getItem('nvidia_model') || 'meta/llama-3.1-70b-instruct'
-    const history = chatLogRef
-      .filter(msg => (msg.type === 'user' || msg.type === 'assistant' || msg.type === 'ai') && !msg.loading && msg.text)
-      .slice(-16)
-      .map(msg => ({ role: msg.type === 'user' || msg.sender === 'USER' ? 'user' : 'assistant', content: msg.text }))
-    const res = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: activeModel,
-        messages: [{ role: "system", content: systemInstruction }, ...history, { role: "user", content: prompt }],
-        stream: true, max_tokens: 2048
-      }),
-      signal
     })
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}))
-      throw new Error(errData?.error?.message || `HTTP ${res.status}`)
-    }
     return res
   }
 
@@ -590,8 +497,8 @@ export default function useAIBackend(speakTextFn) {
       const tryBackend = async (backend) => {
         switch (backend) {
           case 'GEMINI': return await callGemini(effectivePrompt, systemInstruction, signal, chatLogSnapshot, geminiApiKey, imageToUse)
-          case 'GROQ': return await callGroq(effectivePrompt, systemInstruction, signal, chatLogSnapshot, groqApiKey, imageToUse)
-          case 'NVIDIA': return await callNvidia(effectivePrompt, systemInstruction, signal, chatLogSnapshot, nvidiaKey)
+          case 'GROQ': return await callOpenAIStyle('GROQ', effectivePrompt, systemInstruction, signal, chatLogSnapshot, groqApiKey, imageToUse)
+          case 'NVIDIA': return await callOpenAIStyle('NVIDIA', effectivePrompt, systemInstruction, signal, chatLogSnapshot, nvidiaKey)
           default: throw new Error(`Unknown backend: ${backend}`)
         }
       }
@@ -632,7 +539,7 @@ export default function useAIBackend(speakTextFn) {
         }
         throw new Error(`Please configure your API key for ${preferredBackend || 'Gemini or Groq'} in Settings.`)
       }
-      let lastError = null
+      const failures = []
 
       for (const backend of chain) {
         try {
@@ -659,13 +566,13 @@ export default function useAIBackend(speakTextFn) {
             }
             return
           }
-          lastError = e
+          failures.push(e)
           console.warn(`Backend ${backend} failed:`, e.message)
           continue
         }
       }
 
-      if (!responseText) throw lastError || new Error("No backend available")
+      if (!responseText) throw pickFailure(failures) || new Error("No backend available")
     } catch (err) {
       if (err.name === 'AbortError' || isStale()) {
         if (abortControllerRef.current === myController) {
@@ -674,10 +581,10 @@ export default function useAIBackend(speakTextFn) {
         }
         return
       }
-      if (!nanoOnly && !isIncognito && topMatch && topMatch.score > 0.15) {
+      if (err.kind !== 'key' && !nanoOnly && !isIncognito && topMatch && topMatch.score > 0.15) {
         responseText = `Retrieved a local match in ${topMatch.name} (${(topMatch.score * 100).toFixed(0)}% match): "${topMatch.snippet}"`
       } else {
-        responseText = `⚠️ **Engine Alert**: ${err.message}`
+        responseText = `⚠️ ${err.message}`
       }
     }
 

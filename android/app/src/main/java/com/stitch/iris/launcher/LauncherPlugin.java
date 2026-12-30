@@ -3633,8 +3633,8 @@ public class LauncherPlugin extends Plugin {
         String apiKey = call.getString("apiKey", "");
         String geminiKey = call.getString("geminiKey", "");
         String groqKey = call.getString("groqKey", "");
-        String model = call.getString("model", "gemini-2.5-flash");
-        String groqModel = call.getString("groqModel", "llama-3.3-70b-versatile");
+        String model = call.getString("model", CopilotModels.GEMINI_LATEST);
+        String groqModel = call.getString("groqModel", "");
 
         IrisFloatingCopilot.syncConfig(getContext(), backend, apiKey, geminiKey, groqKey, model, groqModel);
         JSObject ret = new JSObject();
@@ -3681,8 +3681,8 @@ public class LauncherPlugin extends Plugin {
         ret.put("geminiKey", IrisKeystorePlugin.decryptNative(rawGemini));
         ret.put("groqKey", IrisKeystorePlugin.decryptNative(rawGroq));
         ret.put("apiKey", IrisKeystorePlugin.decryptNative(rawApi));
-        ret.put("model", prefs.getString("copilot_model", "gemini-2.5-flash"));
-        ret.put("groqModel", prefs.getString("copilot_groq_model", "llama-3.3-70b-versatile"));
+        ret.put("model", prefs.getString("copilot_model", CopilotModels.GEMINI_LATEST));
+        ret.put("groqModel", prefs.getString("copilot_groq_model", ""));
         call.resolve(ret);
     }
 

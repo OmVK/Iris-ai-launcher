@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import SettingsSection from './SettingsSection'
 import { SecureStorage } from '../../utils/secureStorage'
-import { fetchLiveGeminiModels, isDiscontinuedGeminiModel } from '../../utils/modelResolver'
+import { useAIStore } from '../../stores/aiStore'
+import { refreshModels, verifyKey } from '../../utils/modelResolver'
 
 export default function ApiKeysSection({ expandedSections, toggleSection, geminiKey, setGeminiKey, groqKey, setGroqKey, embedded = false }) {
   const [geminiDraft, setGeminiDraft] = useState(geminiKey || '')
@@ -10,6 +11,8 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
   const [savedNvidia, setSavedNvidia] = useState('')
   const [saveStatus, setSaveStatus] = useState('')
   const [testResult, setTestResult] = useState(null)
+  const keyProblems = useAIStore(s => s.keyProblems)
+  const setKeyProblem = useAIStore(s => s.setKeyProblem)
 
   useEffect(() => {
     (async () => {
@@ -33,6 +36,14 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
       SecureStorage.setItem('groq_api_key', cleanGroq),
       SecureStorage.setItem('nvidia_api_key', cleanNvidia),
     ])
+    if (cleanNvidia !== savedNvidia) {
+      setKeyProblem('NVIDIA', '')
+      if (cleanNvidia) {
+        verifyKey('NVIDIA', cleanNvidia)
+          .then(() => refreshModels('NVIDIA', cleanNvidia, { force: true }))
+          .catch(e => { if (e.kind === 'key') setKeyProblem('NVIDIA', e.message) })
+      }
+    }
     setSavedNvidia(cleanNvidia)
     const failures = results.filter(r => r.status === 'rejected')
     if (failures.length > 0) {
@@ -51,6 +62,7 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
     setNvidiaKey('')
     setSavedNvidia('')
     ;['gemini_api_key', 'groq_api_key', 'nvidia_api_key'].forEach(k => SecureStorage.removeItem(k))
+    setKeyProblem('NVIDIA', '')
     setSaveStatus('API CREDENTIALS ERASED')
     setTestResult(null)
     setTimeout(() => setSaveStatus(''), 3000)
@@ -64,62 +76,43 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
     }
     setTestResult({ loading: true, label: item.label, text: `Verifying ${item.label}...` })
     try {
-      const models = await item.test(val)
+      const models = await verifyKey(item.id, val)
+      if (val === (item.saved || '').trim()) setKeyProblem(item.id, '')
       setTestResult({
         ok: true,
         label: item.label,
-        text: `VERIFIED (${models.length} live models ready): ${models.slice(0, 4).join(', ')}`
+        text: `This key works. Live models: ${models.slice(0, 3).join(', ')}`
       })
     } catch (e) {
-      setTestResult({ ok: false, label: item.label, text: `Verification failed: ${e.message}` })
+      if (e.kind === 'key' && val === (item.saved || '').trim()) setKeyProblem(item.id, e.message)
+      setTestResult({ ok: false, label: item.label, text: e.kind ? e.message : 'The key could not be checked. Check your internet connection.' })
     }
   }
 
   const keyEntries = [
     {
+      id: 'GEMINI',
       label: 'GEMINI_API_KEY',
       value: geminiDraft,
       saved: geminiKey,
       onChange: setGeminiDraft,
-      placeholder: 'AIzaSy... (Google AI Studio Key)',
-      test: async (val) => {
-        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', { headers: { 'x-goog-api-key': val } })
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}))
-          throw new Error(`${res.status} - ${err?.error?.message || 'Unauthorized'}`)
-        }
-        const live = await fetchLiveGeminiModels(val)
-        return live.filter(m => !isDiscontinuedGeminiModel(m))
-      }
+      placeholder: 'Key from Google AI Studio',
     },
     {
+      id: 'GROQ',
       label: 'GROQ_API_KEY',
       value: groqDraft,
       saved: groqKey,
       onChange: setGroqDraft,
-      placeholder: 'gsk_... (Groq Cloud LPU Key)',
-      test: async (val) => {
-        const res = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: `Bearer ${val}` } })
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}))
-          throw new Error(`${res.status} - ${err?.error?.message || 'Unauthorized'}`)
-        }
-        const data = await res.json()
-        return (data.data || []).map(m => m.id)
-      }
+      placeholder: 'gsk_... (Groq key)',
     },
     {
+      id: 'NVIDIA',
       label: 'NVIDIA_NIM_API_KEY',
       value: nvidiaKey,
       saved: savedNvidia,
       onChange: setNvidiaKey,
-      placeholder: 'nvapi-... (NVIDIA NIM Key)',
-      test: async (val) => {
-        const res = await fetch('https://integrate.api.nvidia.com/v1/models', { headers: { Authorization: `Bearer ${val}` } })
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const data = await res.json()
-        return (data.data || []).map(m => m.id).filter(id => id.includes('instruct') || id.includes('chat'))
-      }
+      placeholder: 'nvapi-... (NVIDIA key)',
     },
   ]
 
@@ -152,11 +145,13 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
             <div className="flex items-center gap-1.5">
               <span className="font-mono-data font-bold">{k.label}</span>
               <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded border ${
-                k.saved?.trim()
+                keyProblems[k.id]
+                  ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                  : k.saved?.trim()
                   ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
                   : 'bg-white/5 border-white/15 text-white/40'
               }`}>
-                {k.saved?.trim() ? 'SAVED' : 'EMPTY'}
+                {keyProblems[k.id] ? 'NOT WORKING' : k.saved?.trim() ? 'SAVED' : 'EMPTY'}
               </span>
             </div>
             <button
@@ -174,6 +169,7 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
             placeholder={k.placeholder}
             className="min-h-[40px] bg-black/40 border border-outline-variant/30 rounded px-2.5 py-1.5 text-xs text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim font-mono"
           />
+          {keyProblems[k.id] && <p className="text-[10.5px] text-rose-300">{keyProblems[k.id]}</p>}
         </div>
       ))}
 

@@ -23,7 +23,6 @@ import { useAppStore } from '../stores/appStore'
 
 export default function Settings({
   geminiKey, setGeminiKey,
-  geminiModel, setGeminiModel,
   groqKey, setGroqKey,
   isVaultUnlocked, onResetVault, onResetApps,
   llmBackend, setLlmBackend,
@@ -99,8 +98,6 @@ export default function Settings({
             openTab={target?.tab ? target : null}
             llmBackend={llmBackend}
             setLlmBackend={setLlmBackend}
-            geminiModel={geminiModel}
-            setGeminiModel={setGeminiModel}
             geminiKey={geminiKey}
             setGeminiKey={setGeminiKey}
             groqKey={groqKey}

@@ -12,22 +12,14 @@ const PERSONAS = [
 export default function EngineModelBar({
   activeBackend,
   onSetBackend,
-  activeGeminiModel,
-  activeGroqModel,
-  activeNvidiaModel,
+  activeModel,
   onNewChat,
   assistantPersona = 'CHAT',
   onSetPersona,
   isPrivateSession = false,
   onToggleIncognito,
 }) {
-  const activeModelBadge = activeBackend === 'GEMINI'
-    ? (activeGeminiModel || 'gemini-2.5-flash')
-    : activeBackend === 'GROQ'
-      ? (activeGroqModel || 'llama-3.3-70b')
-      : activeBackend === 'NVIDIA'
-        ? (activeNvidiaModel || 'llama-3.1-70b')
-        : 'gemini-nano'
+  const activeModelBadge = activeBackend === 'ONDEVICE' ? 'gemini-nano' : activeModel || 'automatic'
 
   return (
     <div className="flex items-center gap-1.5 px-1 py-1 min-w-0 bg-black/30 backdrop-blur-xl border border-white/10 rounded-full shadow-lg">

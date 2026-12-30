@@ -3,6 +3,8 @@
 All notable changes to IRIS AI Launcher are documented here.
 
 ## [1.3.0] - 2026-12-30
+- **Patch, build 295, AI models that keep themselves current**: IRIS loads the live model list of Gemini, Groq and NVIDIA once a day, chooses a model and moves to another one when a model is shut down. Copilot and photo questions do the same. You can still select a model yourself.
+- **Clear key messages**: IRIS says which key has expired or was refused, and the chat offers to replace it. NVIDIA keys are now really checked.
 - **Settings search finds the setting itself**: Type a word such as font, update or vibration and tap a result. IRIS opens the right place, scrolls to the setting and highlights it.
 - **Easier to tap**: Buttons, switches, sliders and text fields in the AI chat, Settings and Widgets have larger touch areas. The chat's top bar now fits the screen; Incognito is a shield button there.
 - **Fixes**: Without an AI key, chat answers no longer show IRIS's internal instructions. The Gestures page shows its icons and the Dock Hold switch properly.
