@@ -73,6 +73,7 @@ test('the APK that is already installed is not offered again', () => {
   const built = '2026-12-31T08:00:00Z'
   assert.equal(parseGithubRelease(release, '6.9.4', built, 'abc').hasUpdate, false)
   assert.equal(parseGithubRelease(release, '6.9.4', built, 'def').isPatch, true)
+  assert.equal(parseGithubRelease(release, '6.9.4', built, 'def').apkSha256, 'abc')
   assert.equal(parseGithubRelease(release, '6.9.3', built, 'def').hasUpdate, true)
 })
 

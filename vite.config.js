@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -10,6 +11,7 @@ export default defineConfig(({ mode }) => ({
     'process.version': JSON.stringify(''),
     'process.browser': true,
     'global': 'globalThis',
+    '__IRIS_BUILD_NUMBER__': JSON.stringify(readFileSync('android/app/build.gradle', 'utf8').match(/versionCode (\d+)/)[1]),
     '__IRIS_BUILD_TIME__': JSON.stringify(new Date().toISOString())
   },
   build: {

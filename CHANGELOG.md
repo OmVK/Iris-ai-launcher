@@ -3,6 +3,7 @@
 All notable changes to IRIS AI Launcher are documented here.
 
 ## [1.1.2] - 2026-12-30
+- **Patch, build 289, updating**: The Android installer now opens by itself after the download, also right after you allow "Install unknown apps". A finished download is kept and checked, so it is never downloaded twice. About shows the build number.
 - **Widgets that showed "Couldn't add widget"**: Widgets that change their own pictures or backgrounds were refused by Android inside IRIS. They can now be drawn.
 - **Widget settings**: If a widget's own settings screen cannot be opened, the widget is still added.
 - **Edge to edge on Home**: Widgets on Home can use the full width of the screen. Widgets that already filled the old width are widened for you.

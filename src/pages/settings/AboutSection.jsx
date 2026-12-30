@@ -1,4 +1,4 @@
-/* global __IRIS_BUILD_TIME__ */
+/* global __IRIS_BUILD_TIME__, __IRIS_BUILD_NUMBER__ */
 import { useState, useEffect, useRef, useCallback } from 'react'
 import SettingsSection from './SettingsSection'
 import {
@@ -13,6 +13,8 @@ import {
 import { APP_VERSION } from '../../utils/constants'
 import { GITHUB_LATEST_RELEASE_API, parseGithubRelease } from '../../utils/updateChecker'
 
+const VERSION_LABEL = `v${APP_VERSION} (build ${__IRIS_BUILD_NUMBER__})`
+
 export default function AboutSection({ expandedSections, toggleSection, onTriggerFeatureTour }) {
   const [deviceInfo, setDeviceInfo] = useState(null)
   const [_tapCount, setTapCount] = useState(0)
@@ -21,6 +23,8 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
   const [updateInfo, setUpdateInfo] = useState(null)
   const [updateStatus, setUpdateStatus] = useState('')
   const [downloadProgress, setDownloadProgress] = useState(null)
+  const [isDownloaded, setIsDownloaded] = useState(false)
+  const isInstallingRef = useRef(false)
   const tapTimerRef = useRef(null)
 
   useEffect(() => {
@@ -35,7 +39,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
       }
     }
     load()
-    return addUpdateProgressListener((pct) => setDownloadProgress(pct))
+    return addUpdateProgressListener((pct) => { if (isInstallingRef.current) setDownloadProgress(pct) })
   }, [])
 
   const handleVersionTap = () => {
@@ -61,6 +65,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
     setCheckingUpdate(true)
     setUpdateStatus('Checking GitHub Releases...')
     setUpdateInfo(null)
+    setIsDownloaded(false)
     try {
       let json = null
       if (isNative) {
@@ -82,7 +87,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
           ? `Patch update available for v${parsed.latestVersion}`
           : `Update available: v${parsed.latestVersion}`)
       } else {
-        setUpdateStatus(`You are up to date (v${APP_VERSION})`)
+        setUpdateStatus(`You are up to date: ${VERSION_LABEL}`)
       }
     } catch {
       setUpdateStatus('Network error while checking updates.')
@@ -100,16 +105,22 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
       window.open(updateInfo.apkUrl, '_blank', 'noopener,noreferrer')
       return
     }
+    isInstallingRef.current = true
     setDownloadProgress(0)
-    setUpdateStatus('Downloading APK update...')
-    const res = await downloadAndInstallUpdate(updateInfo.apkUrl)
+    setUpdateStatus('Downloading the update. The Android installer opens by itself.')
+    const res = await downloadAndInstallUpdate(updateInfo.apkUrl, updateInfo.apkSha256)
+    isInstallingRef.current = false
     setDownloadProgress(null)
     if (res?.permissionRequired) {
-      setUpdateStatus('Allow "Install unknown apps" for IRIS, then tap Download & Install again.')
+      setUpdateStatus('IRIS needs the "Install unknown apps" permission to update. Tap the button to try again.')
     } else if (res?.started) {
-      setUpdateStatus('Installer opened — follow the Android prompt to finish updating.')
+      setIsDownloaded(true)
+      setUpdateStatus('Installer opened. Follow the Android prompt to finish updating.')
+    } else if (!res?.error) {
+      setIsDownloaded(true)
+      setUpdateStatus('The update is downloaded, but Android did not open the installer. Tap Install now.')
     } else {
-      setUpdateStatus(res?.error || 'Download failed. Try opening GitHub Release.')
+      setUpdateStatus(res.error)
     }
   }, [updateInfo])
 
@@ -120,7 +131,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
           <Row label="App" value="IRIS AI Launcher" />
           <div className="flex items-center justify-between gap-2 cursor-pointer select-none" onClick={handleVersionTap}>
             <span className="text-on-surface-variant/40 text-[10.5px] uppercase shrink-0">Version</span>
-            <span className="text-on-surface-variant text-right text-[11px] break-all hover:text-cyan-400 transition-colors">v{APP_VERSION}</span>
+            <span className="text-on-surface-variant text-right text-[11px] break-all hover:text-cyan-400 transition-colors">{VERSION_LABEL}</span>
           </div>
           {showHint && (
             <p className="font-mono-data text-[10px] text-cyan-400/50 text-center animate-pulse">Keep tapping...</p>
@@ -188,7 +199,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
                 disabled={downloadProgress !== null}
                 className="w-full py-1.5 px-3 rounded-lg bg-primary-fixed text-black text-[11px] font-bold uppercase tracking-wider hover:bg-primary-fixed/90 transition-all disabled:opacity-50"
               >
-                {downloadProgress !== null ? `DOWNLOADING ${downloadProgress}%` : (updateInfo.isPatch ? 'DOWNLOAD & INSTALL PATCH' : 'DOWNLOAD & INSTALL APK')}
+                {downloadProgress !== null ? `DOWNLOADING ${downloadProgress}%` : isDownloaded ? 'INSTALL NOW' : (updateInfo.isPatch ? 'DOWNLOAD & INSTALL PATCH' : 'DOWNLOAD & INSTALL APK')}
               </button>
             </div>
           )}

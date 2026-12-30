@@ -54,6 +54,7 @@ export function parseGithubRelease(release, currentVersion, buildTimeIso = '', i
     apkUrl: apkAsset?.browser_download_url || '',
     apkName: apkAsset?.name || '',
     apkSizeMb,
+    apkSha256: String(apkAsset?.digest || '').startsWith('sha256:') ? apkAsset.digest.slice(7) : '',
     releaseNotes: String(release.body || '').trim(),
     htmlUrl: String(release.html_url || '')
   }

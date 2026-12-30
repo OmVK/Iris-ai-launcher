@@ -956,33 +956,21 @@ export async function getInstalledApkSha256() {
   }
 }
 
-export async function downloadAndInstallUpdate(url) {
+const IrisUpdater = registerPlugin('IrisUpdater')
+
+export async function downloadAndInstallUpdate(url, sha256 = '') {
   if (!isNative || !url) return { started: false, permissionRequired: false }
   try {
-    return await NativeLauncher.downloadAndInstallUpdate({ url })
+    return await IrisUpdater.install({ url, sha256 })
   } catch (e) {
     return { started: false, error: e?.message || 'Update download failed' }
   }
 }
 
 export function addUpdateProgressListener(callback) {
-  if (!isNative || !NativeLauncher?.addListener) return () => {}
-  let handle = null
-  try {
-    const res = NativeLauncher.addListener('onUpdateDownloadProgress', (data) => {
-      if (typeof callback === 'function') callback(data?.progress ?? 0)
-    })
-    if (res && typeof res.then === 'function') {
-      res.then((h) => { handle = h }).catch(() => {})
-    } else {
-      handle = res
-    }
-  } catch {}
-  return () => {
-    try {
-      if (handle && typeof handle.remove === 'function') handle.remove()
-    } catch {}
-  }
+  if (!isNative) return () => {}
+  const handle = IrisUpdater.addListener('progress', ({ progress }) => callback(progress))
+  return () => { handle.then(h => h.remove()).catch(() => {}) }
 }
 
 export async function downloadModel(url, filename) {

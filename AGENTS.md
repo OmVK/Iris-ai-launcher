@@ -17,7 +17,8 @@ npm run release:android               # same, but only with the published signin
 ADB: `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`
 
 ## Project
-- Version 1.1.2 (web `src/utils/constants.js` & `package.json`, native `versionCode 288` / `versionName "1.1.2"`; `versionCode` must always increase).
+- Version 1.1.2 (web `src/utils/constants.js` & `package.json`, native `versionCode 289` / `versionName "1.1.2"`; `versionCode` must always increase).
+- Fixes to a published version keep its version name: raise only `versionCode` and replace the APK of that GitHub release. IRIS offers it as a patch update. New features get a new version name.
 - App ID `com.stitch.iris.launcher`; Android launcher (Capacitor 8, minSdk 26, targetSdk 36).
 - Stack: React 18, Zustand 5, Tailwind 3, Vite 7, Android Java.
 - Size: ~182 JS/JSX files (~37k lines), 23 Java files (~17k lines).
