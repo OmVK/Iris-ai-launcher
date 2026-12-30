@@ -4,6 +4,9 @@ import { useShallow } from 'zustand/react/shallow'
 import FolderModal from '../components/FolderModal'
 import { useAppContextMenu } from '../hooks/useAppContextMenu'
 import AppContextMenu from '../components/AppContextMenu'
+import AppMenuDialogs from '../components/AppMenuDialogs'
+import { appMatchesQuery } from '../utils/appNames'
+import { placeOnHome } from '../utils/homePlacement'
 import DrawerGrid from '../components/drawer/DrawerGrid'
 import DrawerList from '../components/drawer/DrawerList'
 import DrawerCategories from '../components/drawer/DrawerCategories'
@@ -64,6 +67,7 @@ function Drawer({
   isAppActive = true,
 }) {
   const { gridColumns, gridRows, showAppLabels, showDrawerSearch, globalIconTheme, drawerIconSize, drawerTextSize, drawerLayout, setDrawerLayout, iconShape } = useThemeStore(useShallow(s => ({ gridColumns: s.gridColumns, gridRows: s.gridRows, showAppLabels: s.showAppLabels, showDrawerSearch: s.showDrawerSearch, globalIconTheme: s.globalIconTheme, drawerIconSize: s.drawerIconSize, drawerTextSize: s.drawerTextSize, drawerLayout: s.drawerLayout, setDrawerLayout: s.setDrawerLayout, iconShape: s.iconShape })))
+  const hasHomeFolders = useThemeStore(s => s.homeScreenFolders.length > 0)
   const { hiddenApps, appFrequency, recordAppLaunch } = useAppsStore()
   
   const [searchQuery, setSearchQuery] = useState('')
@@ -102,9 +106,7 @@ function Drawer({
       if (isHidden && !showHidden) return false
       if (!isHidden && showHidden) return false
 
-      const matchesSearch = !q || 
-        app.label.toLowerCase().includes(q) ||
-        app.packageId.toLowerCase().includes(q)
+      const matchesSearch = !q || appMatchesQuery(app, q)
       const matchesCat = activeCategory === 'ALL' || app.detectedCat === activeCategory
       const matchesLetter = !activeLetter || app.label.charAt(0).toUpperCase() === activeLetter
       return matchesSearch && matchesCat && matchesLetter
@@ -137,7 +139,8 @@ function Drawer({
     handleContextMenu,
     handleLockApp,
     handleTriggerUninstall,
-    handleOpenAppInfo
+    handleOpenAppInfo,
+    menuProps, dialogProps
   } = useAppContextMenu({ setInstalledApps, onToggleAppLock })
 
   useEffect(() => { activeContextMenuRef.current = activeContextMenu }, [activeContextMenu])
@@ -303,15 +306,14 @@ function Drawer({
   }, [onNavigate, recordAppLaunch, onTriggerChronoLock, lockedApps, isVaultUnlocked, setActiveContextMenu])
 
   const handleToggleHomePlacement = useCallback((app) => {
-    setInstalledApps(prev => prev.map(a =>
-      a.packageId === app.packageId ? { ...a, isHome: !a.isHome } : a
-    ))
+    placeOnHome(app.packageId, !app.isHome)
     setToastText(`${app.label.toUpperCase()} ${app.isHome ? 'REMOVED FROM' : 'ADDED TO'} HOME`)
     setTimeout(() => setActiveContextMenu(null), 250)
-  }, [setInstalledApps, setToastText, setActiveContextMenu])
+  }, [setToastText, setActiveContextMenu])
 
   const handleClearAllHome = useCallback(() => {
     setInstalledApps(prev => prev.map(a => a.isHome ? { ...a, isHome: false } : a))
+    useThemeStore.getState().setHomeScreenFolders([])
     setToastText('ALL HOME APPS CLEARED')
   }, [setInstalledApps, setToastText])
 
@@ -449,7 +451,7 @@ function Drawer({
               <span>HIDDEN</span>
             </button>
 
-            {installedApps.some(a => a.isHome) && (
+            {(hasHomeFolders || installedApps.some(a => a.isHome)) && (
               <button
                 onClick={handleClearAllHome}
                 className="flex items-center gap-1 px-2.5 py-1 rounded-lg glass-chip border border-error/30 text-error/70 text-[10px] font-bold font-label-caps tracking-widest active:scale-95 transition-all hover:bg-error/10"
@@ -511,12 +513,14 @@ function Drawer({
 
       <AppContextMenu
         activeContextMenu={activeContextMenu}
+        {...menuProps}
         onToggleHomePlacement={handleToggleHomePlacement}
         onLockApp={handleLockApp}
         onTriggerUninstall={handleTriggerUninstall}
         onOpenAppInfo={handleOpenAppInfo}
         onClose={() => setActiveContextMenu(null)}
       />
+      <AppMenuDialogs {...dialogProps} />
 
       {activeFolder && (
         <FolderModal

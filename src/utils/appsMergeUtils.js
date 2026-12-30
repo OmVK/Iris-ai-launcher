@@ -1,4 +1,5 @@
 import { withoutCustomIcon } from './appIconOverrides.js'
+import { withoutCustomLabel } from './appNames.js'
 
 export function mergeInstalledAppsList(currentApps = [], nativeApps = [], irisPackageIds = new Set()) {
   if (!Array.isArray(nativeApps) || nativeApps.length === 0) {
@@ -19,6 +20,8 @@ export function mergeInstalledAppsList(currentApps = [], nativeApps = [], irisPa
         isHome: existing.isHome ?? false,
         customIcon: existing.customIcon,
         customLabel: existing.customLabel,
+        baseLabel: existing.customLabel ? app.label : undefined,
+        label: existing.customLabel || app.label,
         icon: nextIcon
       }
     }
@@ -44,6 +47,7 @@ export function mergeInstalledAppsList(currentApps = [], nativeApps = [], irisPa
         a.label !== b.label ||
         a.isHome !== b.isHome ||
         a.customLabel !== b.customLabel ||
+        a.baseLabel !== b.baseLabel ||
         a.customIcon !== b.customIcon ||
         a.icon !== b.icon
       ) {
@@ -62,8 +66,7 @@ export function mergeInstalledAppsList(currentApps = [], nativeApps = [], irisPa
 export function buildResetAppsState(currentApps = [], isNativePlatform = false) {
   if (!Array.isArray(currentApps) || currentApps.length === 0) return []
   return currentApps.map(app => {
-    const next = { ...withoutCustomIcon(app, isNativePlatform) }
-    delete next.customLabel
+    const next = { ...withoutCustomLabel(withoutCustomIcon(app, isNativePlatform)) }
     if (isNativePlatform && next.packageId) {
       next.icon = `https://localhost/__iris_icon__/${next.packageId}`
     }
@@ -72,13 +75,14 @@ export function buildResetAppsState(currentApps = [], isNativePlatform = false) 
   })
 }
 
-export function describeAppsReset({ home, folders, hidden, icons }) {
+export function describeAppsReset({ home, folders, hidden, icons, names }) {
   const count = (n, one, many) => n > 0 && `${n} ${n === 1 ? one : many}`
   const parts = [
     count(home, 'home app', 'home apps'),
     count(folders, 'home folder', 'home folders'),
     count(hidden, 'hidden app', 'hidden apps'),
     count(icons, 'custom icon', 'custom icons'),
+    count(names, 'custom name', 'custom names'),
   ].filter(Boolean)
   return parts.length > 0 ? `Done. Reset ${parts.join(', ')}.` : 'Nothing to reset. Your apps are already at default.'
 }

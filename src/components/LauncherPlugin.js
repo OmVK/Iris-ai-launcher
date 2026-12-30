@@ -351,6 +351,26 @@ export async function setVoiceSettingsNative(pitch, rate, voiceTimbre = 'natural
 }
 
 
+export async function getAppShortcuts(packageId) {
+  if (!isNative) return []
+  try {
+    const res = await NativeLauncher.getAppShortcuts({ packageId })
+    return res?.shortcuts || []
+  } catch {
+    return []
+  }
+}
+
+export async function launchAppShortcut(packageId, shortcutId) {
+  if (!isNative) return false
+  try {
+    await NativeLauncher.launchAppShortcut({ packageId, shortcutId })
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function getActiveNotifications() {
   if (isNative) {
     try {

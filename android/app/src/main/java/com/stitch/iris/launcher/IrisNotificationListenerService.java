@@ -629,6 +629,7 @@ public class IrisNotificationListenerService extends NotificationListenerService
 
                     JSONObject extracted = extractNotificationJson(sbn);
                     if (extracted != null) {
+                        extracted.put("appKey", LauncherPlugin.appKeyFor(this, pkg, sbn.getUser()));
                         jsonArray.put(extracted);
                     }
                 }

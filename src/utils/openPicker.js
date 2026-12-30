@@ -14,3 +14,7 @@ export function closeOpenPicker() {
   close()
   return true
 }
+
+export function closeAllPickers() {
+  while (openPickers.length > 0) closeOpenPicker()
+}

@@ -13,7 +13,7 @@ export function SettingToggle({ label, sublabel, icon, value, onChange }) {
       <button
         type="button"
         onClick={() => onChange(!value)}
-        className={`w-9 h-5 rounded-full relative transition-colors duration-200 spring-press ${value ? 'bg-primary-fixed-dim/45' : 'bg-white/10'}`}
+        className={`w-9 h-5 shrink-0 ml-3 rounded-full relative transition-colors duration-200 spring-press ${value ? 'bg-primary-fixed-dim/45' : 'bg-white/10'}`}
       >
         <div
           className="absolute top-[3px] left-[3px] w-3.5 h-3.5 rounded-full bg-white shadow-sm will-change-transform"

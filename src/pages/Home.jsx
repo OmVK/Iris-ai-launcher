@@ -1,17 +1,16 @@
-import React, { useEffect, useCallback, useMemo, useRef } from 'react'
+import React, { useEffect, useCallback, useMemo, useRef, useState } from 'react'
 import { isDrawerMoving } from '../utils/drawerSheet'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 import { launchApp } from '../components/LauncherPlugin'
-import { IRIS_ICON_PACK } from '../utils/IrisIconPack'
-import HudIcon from '../components/HudIcon'
-import HudFallbackIcon from '../components/HudFallbackIcon'
 import HomeGrid from '../components/HomeGrid'
 import HomePager from '../components/HomePager'
 
 import PinnedContacts from '../components/PinnedContacts'
-import HomeScreenFolder from '../components/HomeScreenFolder'
+import { HomeFolderView } from '../components/HomeScreenFolder'
 import { useAppContextMenu } from '../hooks/useAppContextMenu'
 import AppContextMenu from '../components/AppContextMenu'
+import AppMenuDialogs from '../components/AppMenuDialogs'
+import { placeOnHome } from '../utils/homePlacement'
 import { routeAppClick } from '../utils/appClickRouter'
 import { useThemeStore } from '../stores/themeStore'
 import PowerSaveManager from '../utils/PowerSaveManager'
@@ -43,7 +42,8 @@ export default function Home({
   powerSaveMode: _powerSaveMode
 }) {
   const homeScrollRef = useRef(null)
-  const { gridColumns, gridRows, homeIconSize, homeTextSize, layoutStyle, homePages, activeHomePage, setActiveHomePage, homeScreenFolders, setHomeScreenFolders, iconShape } = useThemeStore()
+  const [openFolderId, setOpenFolderId] = useState(null)
+  const { gridColumns, gridRows, homeIconSize, homeTextSize, layoutStyle, homePages, activeHomePage, setActiveHomePage, homeScreenFolders, iconShape } = useThemeStore()
 
   const {
     activeContextMenu, setActiveContextMenu,
@@ -51,7 +51,8 @@ export default function Home({
     handleContextMenu,
     handleLockApp,
     handleTriggerUninstall,
-    handleOpenAppInfo
+    handleOpenAppInfo,
+    menuProps, dialogProps
   } = useAppContextMenu({ setInstalledApps, onToggleAppLock })
 
 
@@ -127,15 +128,19 @@ export default function Home({
   }, [activeContextMenu, onTriggerChronoLock, onTriggerVault, onNavigate, lockedApps, isVaultUnlocked, setActiveContextMenu])
 
   const handleRemoveFromHome = (app) => {
-    setInstalledApps(prev => prev.map(a => a.packageId === app.packageId ? { ...a, isHome: false } : a))
+    placeOnHome(app.packageId, false)
     setToastText(`${app.label.toUpperCase()} REMOVED FROM HOME`)
     setTimeout(() => setActiveContextMenu(null), 250)
   }
 
+  const handleTakeOutOfFolder = (app) => {
+    placeOnHome(app.packageId, true)
+    setToastText(`${app.label.toUpperCase()} IS BACK ON HOME`)
+    setActiveContextMenu(null)
+  }
+
   const homeGridProps = useMemo(() => ({
-    installedApps,
-    lockedApps,
-    isVaultUnlocked,
+    onOpenFolder: setOpenFolderId,
     globalIconTheme,
     showAppLabels,
     homeIconSize,
@@ -144,19 +149,23 @@ export default function Home({
     gridRows,
     iconShape,
     handleAppClick,
-    handleContextMenu,
-    IRIS_ICON_PACK,
-    HudIcon,
-    HudFallbackIcon
-  }), [installedApps, lockedApps, isVaultUnlocked, globalIconTheme, showAppLabels, homeIconSize, homeTextSize, gridColumns, gridRows, iconShape, handleAppClick, handleContextMenu])
+    handleContextMenu
+  }), [globalIconTheme, showAppLabels, homeIconSize, homeTextSize, gridColumns, gridRows, iconShape, handleAppClick, handleContextMenu])
 
   const pageCount = Array.isArray(homePages) ? Math.max(1, homePages.length) : Math.max(1, Number(homePages) || 1)
   const glassOpacity = useThemeStore(s => s.glassOpacity)
   useRubberBandOverscroll(homeScrollRef, true)
 
-  const homeApps = useMemo(() => {
-    return installedApps.filter(app => app.isHome === true && !(Array.isArray(lockedApps) && lockedApps.includes(app.packageId)))
-  }, [installedApps, lockedApps])
+  const homeItems = useMemo(() => {
+    const visible = installedApps.filter(app => !(Array.isArray(lockedApps) && lockedApps.includes(app.packageId)))
+    const byId = new Map(visible.map(app => [app.packageId, app]))
+    const folders = homeScreenFolders.map(folder => ({
+      folder,
+      apps: (folder.apps || []).map(id => byId.get(id)).filter(Boolean)
+    })).filter(item => item.apps.length > 0)
+    return [...visible.filter(app => app.isHome === true), ...folders]
+  }, [installedApps, lockedApps, homeScreenFolders])
+  const openFolder = homeItems.find(item => item.folder?.id === openFolderId)
 
   return (
     <div
@@ -178,7 +187,7 @@ export default function Home({
       {pageCount > 1 ? (
         <HomePager
           pages={Array.from({ length: pageCount }).map((_, pageIndex) => {
-            const pageApps = homeApps.slice(
+            const pageItems = homeItems.slice(
               pageIndex * gridColumns * gridRows,
               pageIndex === pageCount - 1 ? undefined : (pageIndex + 1) * gridColumns * gridRows
             )
@@ -186,7 +195,7 @@ export default function Home({
               <div key={pageIndex} className={layoutStyle === 'CORE_BOTTOM' ? 'mt-auto' : 'my-auto'}>
                 <HomeGrid
                   {...homeGridProps}
-                  installedApps={pageApps}
+                  items={pageItems}
                 />
               </div>
             )
@@ -196,7 +205,7 @@ export default function Home({
         />
       ) : (
         <div className={layoutStyle === 'CORE_BOTTOM' ? 'mt-auto' : 'my-auto'}>
-          <HomeGrid {...homeGridProps} installedApps={homeApps} />
+          <HomeGrid {...homeGridProps} items={homeItems} />
         </div>
       )}
 
@@ -205,33 +214,28 @@ export default function Home({
         glassOpacity={glassOpacity}
       />
 
-      {homeScreenFolders.length > 0 && (
-        <div className="grid grid-cols-2 gap-2 mt-4">
-          {homeScreenFolders.map((folder) => (
-            <HomeScreenFolder
-              key={folder.id}
-              folder={folder}
-              installedApps={installedApps}
-              onAppClick={(app) => launchApp(app.packageId, app.label)}
-              onEditFolder={(updatedFolder) => {
-                setHomeScreenFolders(prev => prev.map(f => f.id === updatedFolder.id ? updatedFolder : f))
-              }}
-              onRemove={(folderId) => {
-                setHomeScreenFolders(prev => prev.filter(f => f.id !== folderId))
-              }}
-            />
-          ))}
-        </div>
+      {openFolder && (
+        <HomeFolderView
+          key={openFolder.folder.id}
+          folder={openFolder.folder}
+          apps={openFolder.apps}
+          onAppClick={(e, app) => { setOpenFolderId(null); handleAppClick(e, app) }}
+          onContextMenu={(e, app) => handleContextMenu(e, app, openFolder.folder.id)}
+          onClose={() => setOpenFolderId(null)}
+        />
       )}
 
       <AppContextMenu
         activeContextMenu={activeContextMenu}
+        {...menuProps}
         onRemoveFromHome={handleRemoveFromHome}
+        onTakeOutOfFolder={handleTakeOutOfFolder}
         onLockApp={handleLockApp}
         onTriggerUninstall={handleTriggerUninstall}
         onOpenAppInfo={handleOpenAppInfo}
         onClose={() => setActiveContextMenu(null)}
       />
+      <AppMenuDialogs {...dialogProps} />
     </div>
   )
 }

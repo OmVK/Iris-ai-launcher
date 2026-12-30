@@ -4,7 +4,7 @@ export const SETTING_KEYS = [
   'daily_wallpaper_rotation', 'daily_wallpaper_last_date',
   'dpi_scale', 'text_size', 'grid_columns', 'grid_rows', 'layout_style', 'home_pages',
   'home_icon_size', 'home_text_size', 'drawer_icon_size', 'drawer_text_size', 'icon_shape',
-  'drawer_layout', 'show_app_labels', 'show_drawer_search', 'dock_columns', 'dock_background',
+  'drawer_layout', 'show_app_labels', 'notification_dots', 'show_drawer_search', 'dock_columns', 'dock_background',
   'iris_island_profile', 'iris_island_width_scale', 'iris_island_height_scale', 'iris_island_top_margin',
   'use_24_hour_clock', 'fullscreen_active', 'haptic_enabled', 'iris_notif_popups_enabled',
   'page_transition_effect', 'page_transition_easing', 'iris_page_transition_speed', 'global_icon_theme',

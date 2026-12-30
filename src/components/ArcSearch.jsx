@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
+import { appMatchesQuery } from '../utils/appNames'
 import { createPortal } from 'react-dom'
 import { useSearchViewModel } from '../utils/SearchViewModel'
 import { safeEvaluate } from '../utils/safeMath'
@@ -265,7 +266,7 @@ function ArcFavoriteFolder({ installedApps = [], onLaunchApp, onClose, globalIco
   const filteredInstalledApps = useMemo(() => {
     if (!pickerSearch.trim()) return installedApps
     const q = pickerSearch.toLowerCase()
-    return installedApps.filter(a => (a.label || a.name || a.packageId || '').toLowerCase().includes(q))
+    return installedApps.filter(a => appMatchesQuery(a, q))
   }, [installedApps, pickerSearch])
 
   const saveFolderName = () => {

@@ -29,7 +29,7 @@ export default function FactoryResetSection({ expandedSections, toggleSection, o
       <div className="space-y-3">
         <div className="flex justify-between items-center gap-4">
           <div className="font-mono-data text-xs">
-            <p className="text-[10px] text-on-surface-variant/40 uppercase">EMPTIES HOME, SHOWS HIDDEN APPS AND RESTORES ICONS. NO APP IS UNINSTALLED.</p>
+            <p className="text-[10px] text-on-surface-variant/40 uppercase">EMPTIES HOME, SHOWS HIDDEN APPS AND RESTORES ICONS AND NAMES. NO APP IS UNINSTALLED.</p>
             {confirming && (
               <p className="text-[10px] text-amber mt-1 uppercase animate-pulse">CONFIRM: TAP AGAIN TO RESET</p>
             )}

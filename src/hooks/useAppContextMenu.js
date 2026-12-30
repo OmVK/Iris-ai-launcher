@@ -6,6 +6,7 @@ import HapticFeedback from '../utils/HapticFeedback'
 export function useAppContextMenu({ setInstalledApps: _setInstalledApps, onToggleAppLock }) {
   const [activeContextMenu, setActiveContextMenu] = useState(null)
   const [toastText, setToastText] = useState('')
+  const [appDialog, setAppDialog] = useState(null)
 
   useEffect(() => {
     setContextMenuOpen(!!activeContextMenu)
@@ -18,9 +19,10 @@ export function useAppContextMenu({ setInstalledApps: _setInstalledApps, onToggl
     }
   }, [toastText])
 
-  const handleContextMenu = useCallback((e, app) => {
+  const handleContextMenu = useCallback((e, app, folderId = null) => {
     e.preventDefault?.()
     e.stopPropagation?.()
+    if (!app?.packageId) return
 
     let posX = 100
     let posY = 100
@@ -29,8 +31,8 @@ export function useAppContextMenu({ setInstalledApps: _setInstalledApps, onToggl
 
     if (targetEl && targetEl.getBoundingClientRect) {
       const rect = targetEl.getBoundingClientRect()
-      const menuWidth = 180
-      const menuHeight = 210
+      const menuWidth = 192
+      const menuHeight = 260
 
       // Calculate X: align beside the app icon if room, otherwise align to left/center
       if (rect.right + menuWidth <= window.innerWidth - 10) {
@@ -57,11 +59,24 @@ export function useAppContextMenu({ setInstalledApps: _setInstalledApps, onToggl
 
     setActiveContextMenu({
       app,
+      folderId,
       x: Math.round(posX),
       y: Math.round(posY)
     })
     HapticFeedback.medium()
   }, [])
+
+  const handleRename = (app) => {
+    setActiveContextMenu(null)
+    setAppDialog({ type: 'rename', app })
+  }
+
+  const handleAddToFolder = (app) => {
+    setActiveContextMenu(null)
+    setAppDialog({ type: 'folder', app })
+  }
+
+  const handleShortcutError = () => setToastText('THIS SHORTCUT IS NOT AVAILABLE')
 
   const handleLockApp = (app) => {
     if (onToggleAppLock) {
@@ -87,6 +102,16 @@ export function useAppContextMenu({ setInstalledApps: _setInstalledApps, onToggl
     handleContextMenu,
     handleLockApp,
     handleTriggerUninstall,
-    handleOpenAppInfo
+    handleOpenAppInfo,
+    menuProps: {
+      onRename: handleRename,
+      onAddToFolder: handleAddToFolder,
+      onShortcutError: handleShortcutError,
+    },
+    dialogProps: {
+      dialog: appDialog,
+      onClose: () => setAppDialog(null),
+      onToast: setToastText,
+    },
   }
 }

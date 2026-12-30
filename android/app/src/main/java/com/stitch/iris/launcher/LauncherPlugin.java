@@ -85,6 +85,13 @@ public class LauncherPlugin extends Plugin {
         return 0L;
     }
 
+    static String appKeyFor(Context context, String packageName, android.os.UserHandle user) {
+        long primarySerial = getPrimaryUserSerial(context);
+        android.os.UserManager um = (android.os.UserManager) context.getSystemService(Context.USER_SERVICE);
+        long serial = um != null && user != null ? um.getSerialNumberForUser(user) : primarySerial;
+        return AppProfileKey.buildKey(packageName, serial < 0 ? primarySerial : serial, primarySerial);
+    }
+
     public static AppProfileKey.Parsed parseTargetApp(Context context, String appKey) {
         return AppProfileKey.parse(appKey, getPrimaryUserSerial(context));
     }
@@ -624,7 +631,7 @@ public class LauncherPlugin extends Plugin {
                     int totalUnread = 0;
                     for (int i = 0; i < notifications.length(); i++) {
                         org.json.JSONObject notif = notifications.getJSONObject(i);
-                        String pkg = notif.optString("packageId", "");
+                        String pkg = notif.optString("appKey", notif.optString("packageId", ""));
                         if (!pkg.isEmpty()) {
                             int current = badgeCounts.optInt(pkg, 0);
                             badgeCounts.put(pkg, current + 1);
@@ -1208,6 +1215,65 @@ public class LauncherPlugin extends Plugin {
         } catch (Exception e) {
             e.printStackTrace();
             call.reject("Failed to launch app: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void getAppShortcuts(PluginCall call) {
+        String packageId = call.getString("packageId", "");
+        Context ctx = getContext();
+        networkExecutor.execute(() -> {
+            JSArray list = new JSArray();
+            try {
+                android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+                if (!packageId.isEmpty() && la != null && la.hasShortcutHostPermission()) {
+                    AppProfileKey.Parsed parsed = parseTargetApp(ctx, packageId);
+                    android.content.pm.LauncherApps.ShortcutQuery query = new android.content.pm.LauncherApps.ShortcutQuery();
+                    query.setPackage(parsed.rawPackageName);
+                    query.setQueryFlags(android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST
+                            | android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC);
+                    List<android.content.pm.ShortcutInfo> found = la.getShortcuts(query, resolveTargetUserHandle(ctx, parsed));
+                    if (found != null) {
+                        List<android.content.pm.ShortcutInfo> sorted = new java.util.ArrayList<>(found);
+                        sorted.sort((a, b) -> a.isDeclaredInManifest() != b.isDeclaredInManifest()
+                                ? (a.isDeclaredInManifest() ? -1 : 1)
+                                : Integer.compare(a.getRank(), b.getRank()));
+                        int density = ctx.getResources().getDisplayMetrics().densityDpi;
+                        for (android.content.pm.ShortcutInfo info : sorted) {
+                            if (!info.isEnabled()) continue;
+                            CharSequence label = info.getLongLabel();
+                            if (label == null || label.length() == 0 || label.length() > 32) label = info.getShortLabel();
+                            if (label == null || label.length() == 0) continue;
+                            JSObject item = new JSObject();
+                            item.put("id", info.getId());
+                            item.put("label", label.toString());
+                            item.put("icon", drawableToBase64(la.getShortcutIconDrawable(info, density)));
+                            list.put(item);
+                            if (list.length() >= 5) break;
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "App shortcuts unavailable: " + e.getMessage());
+            }
+            JSObject ret = new JSObject();
+            ret.put("shortcuts", list);
+            call.resolve(ret);
+        });
+    }
+
+    @PluginMethod
+    public void launchAppShortcut(PluginCall call) {
+        String packageId = call.getString("packageId", "");
+        String shortcutId = call.getString("shortcutId", "");
+        try {
+            Context ctx = getContext();
+            AppProfileKey.Parsed parsed = parseTargetApp(ctx, packageId);
+            android.content.pm.LauncherApps la = (android.content.pm.LauncherApps) ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+            la.startShortcut(parsed.rawPackageName, shortcutId, null, null, resolveTargetUserHandle(ctx, parsed));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Failed to open shortcut: " + e.getMessage());
         }
     }
 

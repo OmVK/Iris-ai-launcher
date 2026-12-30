@@ -178,6 +178,7 @@ export const useAppsStore = create((set, get) => ({
       folders: homeScreenFolders.length,
       hidden: get().hiddenApps.length,
       icons: current.filter(app => app.customIcon).length,
+      names: current.filter(app => app.customLabel).length,
     }
     const resetApps = buildResetAppsState(get().installedApps || DEFAULT_APPS, isNative)
     try {

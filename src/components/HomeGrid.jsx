@@ -1,9 +1,11 @@
 import { getIconContainerStyle } from '../utils/IconShapeMask'
 import { IRIS_ICON_PACK } from '../utils/IrisIconPack'
+import { HomeFolderTile } from './HomeScreenFolder'
+import NotificationDot from './NotificationDot'
 
 export default function HomeGrid({
-  installedApps,
-  lockedApps,
+  items,
+  onOpenFolder,
   globalIconTheme = 'DEFAULT',
   iconShape,
   showAppLabels,
@@ -14,8 +16,6 @@ export default function HomeGrid({
   handleAppClick,
   handleContextMenu,
 }) {
-  const homeApps = installedApps.filter(app => app.isHome && !(Array.isArray(lockedApps) && lockedApps.includes(app.packageId)))
-
   const iconPixel = 48 * (homeIconSize / 100)
   const fontPixel = 10 * (homeTextSize / 100)
   const activeTheme = (globalIconTheme || 'DEFAULT').toUpperCase()
@@ -39,7 +39,22 @@ export default function HomeGrid({
       style={dynamicGridStyle}
       className="max-w-sm mx-auto w-full px-2 pb-4 pointer-events-none"
     >
-      {homeApps.map((app) => {
+      {items.map((app) => {
+        if (app.folder) {
+          return (
+            <HomeFolderTile
+              key={app.folder.id}
+              folder={app.folder}
+              apps={app.apps}
+              iconPixel={iconPixel}
+              fontPixel={fontPixel}
+              shapeStyle={shapeStyle}
+              theme={activeTheme}
+              showLabel={showAppLabels}
+              onOpen={onOpenFolder}
+            />
+          )
+        }
         const vectorGlyph = useVectorGlyph ? IRIS_ICON_PACK[app.packageId] : null
         const isImgIcon = app.icon && typeof app.icon === 'string' && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/'))
 
@@ -50,6 +65,7 @@ export default function HomeGrid({
             onClick={(e) => handleAppClick(e, app)}
             className="app-icon-item spring-press flex flex-col items-center gap-1.5 group cursor-pointer select-none relative pointer-events-auto"
           >
+            <div className="relative">
             <div
               style={{
                 ...shapeStyle,
@@ -80,6 +96,8 @@ export default function HomeGrid({
                   {app.icon || 'apps'}
                 </span>
               )}
+            </div>
+            <NotificationDot packageIds={[app.packageId]} />
             </div>
             {showAppLabels && (
               <span

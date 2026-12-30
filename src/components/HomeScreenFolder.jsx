@@ -1,195 +1,87 @@
-import { useState, useCallback, useMemo } from 'react'
-import { launchApp } from '../components/LauncherPlugin'
-import { useAppStore } from '../stores/appStore'
+import { useState } from 'react'
 import { useThemeStore } from '../stores/themeStore'
-import { routeAppClick } from '../utils/appClickRouter'
-import { IRIS_ICON_PACK } from '../utils/IrisIconPack'
+import { renameFolder } from '../utils/homeFolders'
+import { deleteFolder } from '../utils/homePlacement'
+import AppGlyph from './AppGlyph'
+import NotificationDot from './NotificationDot'
+import Overlay from './Overlay'
 
-export default function HomeScreenFolder({ folder, installedApps = [], onOpen, onRemove, onAppClick, onEditFolder }) {
-  const [isOpen, setIsOpen] = useState(false)
-  const [folderName, setFolderName] = useState(folder?.name || 'Folder')
-  const [isEditing, setIsEditing] = useState(false)
-  const globalIconTheme = useThemeStore(s => s.globalIconTheme) || 'DEFAULT'
-  const updateHomeScreenFolder = useThemeStore(s => s.updateHomeScreenFolder)
-  const removeHomeScreenFolder = useThemeStore(s => s.removeHomeScreenFolder)
-  const activeTheme = globalIconTheme.toUpperCase()
-  const themeClass = `icon-theme-${activeTheme.toLowerCase()}`
-  const useVectorGlyph = activeTheme === 'GLYPH_ONLY' || activeTheme === 'RETRO' || activeTheme === 'SOLID'
-
-  const folderApps = useMemo(() => {
-    if (!folder?.apps) return []
-    return folder.apps
-      .map(appId => installedApps.find(a => a.packageId === appId))
-      .filter(Boolean)
-      .slice(0, 4)
-  }, [folder, installedApps])
-
-  const allFolderApps = useMemo(() => {
-    if (!folder?.apps) return []
-    return folder.apps
-      .map(appId => installedApps.find(a => a.packageId === appId))
-      .filter(Boolean)
-  }, [folder, installedApps])
-
-  const handleAppClick = useCallback((app) => {
-    if (onAppClick) {
-      onAppClick(app)
-      setIsOpen(false)
-      return
-    }
-    const { lockedApps, isVaultUnlocked, setShowChronoLock, setChronoTarget, setActivePage } = useAppStore.getState()
-    routeAppClick(app, {
-      onNavigate: setActivePage,
-      launchApp,
-      onTriggerChronoLock: (target) => {
-        setChronoTarget(target)
-        setShowChronoLock(true)
-        setIsOpen(false)
-      },
-      lockedApps,
-      isVaultUnlocked
-    })
-  }, [onAppClick])
-
-  const handleFolderClick = useCallback(() => {
-    setIsOpen(true)
-    onOpen?.(folder)
-  }, [folder, onOpen])
-
-  const handleNameSubmit = useCallback(() => {
-    setIsEditing(false)
-    const trimmed = folderName.trim() || 'Folder'
-    setFolderName(trimmed)
-    if (onEditFolder) {
-      onEditFolder({ ...folder, name: trimmed })
-    } else if (typeof updateHomeScreenFolder === 'function' && folder?.id) {
-      updateHomeScreenFolder(folder.id, { name: trimmed })
-    }
-  }, [folder, folderName, onEditFolder, updateHomeScreenFolder])
-
-  const handleRemoveFolder = useCallback(() => {
-    if (onRemove) {
-      onRemove(folder.id)
-    } else if (typeof removeHomeScreenFolder === 'function' && folder?.id) {
-      removeHomeScreenFolder(folder.id)
-    }
-    setIsOpen(false)
-  }, [folder, onRemove, removeHomeScreenFolder])
-
-  if (!folder) return null
-
+export function HomeFolderTile({ folder, apps, iconPixel, fontPixel, shapeStyle, theme, showLabel, onOpen }) {
   return (
-    <>
-      <div
-        onClick={handleFolderClick}
-        className="home-folder-preview spring-press glass-surface rounded-2xl p-2.5 border border-white/10 cursor-pointer hover:bg-white/10 group flex flex-col items-center justify-between aspect-square"
-      >
-        <div className="grid grid-cols-2 gap-1 w-full flex-1 p-0.5">
-          {folderApps.map(app => {
-            const vectorGlyph = useVectorGlyph ? IRIS_ICON_PACK[app.packageId] : null
-            return (
-              <div key={app.packageId} className={`aspect-square overflow-hidden flex items-center justify-center p-0.5 glass-icon-container ${themeClass}`}>
-                {vectorGlyph ? (
-                  <div className="w-[75%] h-[75%] flex items-center justify-center">{vectorGlyph}</div>
-                ) : app.icon && typeof app.icon === 'string' && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/')) ? (
-                  <img src={app.icon} alt="" className="w-full h-full object-contain" />
-                ) : (
-                  <span className="material-symbols-outlined text-primary-fixed-dim/90 text-sm">{app.icon || 'apps'}</span>
-                )}
+    <button
+      type="button"
+      data-home-folder={folder.id}
+      aria-label={`Folder ${folder.name}, ${apps.length} apps`}
+      onClick={(e) => { e.stopPropagation(); onOpen(folder.id) }}
+      className="spring-press flex flex-col items-center gap-1.5 select-none relative pointer-events-auto min-w-0"
+    >
+      <div className="relative">
+        <div style={{ ...shapeStyle, width: iconPixel, height: iconPixel }} className={`flex items-center justify-center border glass-icon-container icon-theme-${theme.toLowerCase()}`}>
+          <div className="grid grid-cols-2 grid-rows-2 gap-px w-[74%] h-[74%]">
+            {apps.slice(0, 4).map(app => (
+              <div key={app.packageId} className="flex items-center justify-center min-w-0 min-h-0 overflow-hidden">
+                <AppGlyph app={app} theme={theme} symbolSize={`${iconPixel * 0.3}px`} />
               </div>
-            )
-          })}
-          {folderApps.length < 4 && Array.from({ length: 4 - folderApps.length }).map((_, i) => (
-            <div key={`empty-${i}`} className="aspect-square rounded-lg bg-white/[0.02] border border-white/5" />
-          ))}
+            ))}
+          </div>
         </div>
-        <span className="text-[10.5px] font-bold text-white/80 font-mono-data truncate block text-center mt-1 w-full">
-          {folderName}
-        </span>
+        <NotificationDot packageIds={apps.map(app => app.packageId)} />
       </div>
-
-      {isOpen && (
-        <FolderExpandedView
-          folder={folder}
-          apps={allFolderApps}
-          folderName={folderName}
-          setFolderName={setFolderName}
-          isEditing={isEditing}
-          setIsEditing={setIsEditing}
-          onNameSubmit={handleNameSubmit}
-          onAppClick={handleAppClick}
-          onClose={() => setIsOpen(false)}
-          onRemove={handleRemoveFolder}
-          themeClass={themeClass}
-          useVectorGlyph={useVectorGlyph}
-        />
+      {showLabel && (
+        <span style={{ fontSize: `${fontPixel}px` }} className="font-label-caps tracking-normal uppercase text-center truncate w-full px-0.5 text-on-surface-variant/70">
+          {folder.name}
+        </span>
       )}
-    </>
+    </button>
   )
 }
 
-function FolderExpandedView({ folder, apps, folderName, setFolderName, isEditing, setIsEditing, onNameSubmit, onAppClick, onClose, onRemove, themeClass, useVectorGlyph }) {
-  return (
-    <div className="fixed inset-0 z-[9998] flex items-center justify-center p-6">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative glass-surface rounded-2xl p-5 max-w-sm w-full animate-in fade-in zoom-in duration-200">
-        <div className="flex items-center justify-between mb-4">
-          {isEditing ? (
-            <input
-              value={folderName}
-              onChange={(e) => setFolderName(e.target.value)}
-              onBlur={onNameSubmit}
-              onKeyDown={(e) => e.key === 'Enter' && onNameSubmit()}
-              className="text-sm text-white/80 font-mono-data bg-transparent border-b border-white/20 focus:outline-none focus:border-[var(--primary-color)] flex-1 mr-2"
-              autoFocus
-            />
-          ) : (
-            <h3
-              onClick={() => setIsEditing(true)}
-              className="text-sm font-semibold text-white/80 font-mono-data cursor-pointer hover:text-white/90"
-            >
-              {folderName}
-            </h3>
-          )}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => onRemove?.(folder.id)}
-              className="text-[10.5px] text-red-400/50 font-mono-data hover:text-red-400"
-            >
-              DELETE
-            </button>
-            <button onClick={onClose} className="text-white/30 hover:text-white/60">
-              <span className="material-symbols-outlined text-lg">close</span>
-            </button>
-          </div>
-        </div>
+export function HomeFolderView({ folder, apps, onAppClick, onContextMenu, onClose }) {
+  const [name, setName] = useState(folder.name)
+  const theme = useThemeStore(s => s.globalIconTheme) || 'DEFAULT'
+  const setHomeScreenFolders = useThemeStore(s => s.setHomeScreenFolders)
 
-        <div className="grid grid-cols-4 gap-3">
-          {apps.map(app => {
-            const vectorGlyph = useVectorGlyph ? IRIS_ICON_PACK[app.packageId] : null
-            return (
-              <button
-                key={app.packageId}
-                onClick={() => onAppClick(app)}
-                className="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-white/5 transition-all"
-              >
-                <div className={`w-10 h-10 overflow-hidden flex items-center justify-center p-1 glass-icon-container ${themeClass}`}>
-                  {vectorGlyph ? (
-                    <div className="w-[75%] h-[75%] flex items-center justify-center">{vectorGlyph}</div>
-                  ) : app.icon && typeof app.icon === 'string' && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/')) ? (
-                    <img src={app.icon} alt="" className="w-full h-full object-contain" />
-                  ) : (
-                    <span className="material-symbols-outlined text-primary-fixed-dim text-lg">{app.icon || 'apps'}</span>
-                  )}
-                </div>
-                <span className="text-[10px] text-white/60 font-mono-data truncate max-w-[60px] text-center">
-                  {app.label}
-                </span>
-              </button>
-            )
-          })}
+  const saveName = () => {
+    if (!name.trim()) setName(folder.name)
+    else if (name !== folder.name) setHomeScreenFolders(folders => renameFolder(folders, folder.id, name))
+  }
+
+  const close = () => { saveName(); onClose() }
+
+  return (
+    <Overlay onClose={close}>
+      <div role="dialog" aria-label={`Folder ${folder.name}`} className="absolute left-1/2 top-[20vh] -translate-x-1/2 w-[calc(100%-48px)] max-w-sm bg-[#020617]/95 border border-primary-fixed-dim/40 rounded-2xl p-4 font-mono-data shadow-[0_0_25px_rgba(var(--primary-rgb),0.35)]">
+        <div className="flex items-center gap-2 mb-4">
+          <input
+            aria-label="Folder name"
+            value={name}
+            maxLength={30}
+            onChange={e => setName(e.target.value)}
+            onBlur={saveName}
+            onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
+            className="flex-1 min-w-0 bg-transparent border-b border-white/10 focus:border-primary-fixed-dim outline-none text-sm font-bold text-primary-fixed-dim py-1"
+          />
+          <button type="button" aria-label="Close folder" onClick={close} className="p-1 text-on-surface-variant">
+            <span className="material-symbols-outlined text-lg">close</span>
+          </button>
         </div>
+        <div className="grid grid-cols-4 gap-3 max-h-[42vh] overflow-y-auto pt-1.5 pr-1.5">
+          {apps.map(app => (
+            <button key={app.packageId} type="button" onClick={(e) => onAppClick(e, app)} onContextMenu={(e) => onContextMenu(e, app)} className="app-icon-item spring-press flex flex-col items-center gap-1 min-w-0 select-none">
+              <div className="relative">
+                <div className={`w-12 h-12 flex items-center justify-center rounded-xl border glass-icon-container icon-theme-${theme.toLowerCase()}`}>
+                  <AppGlyph app={app} theme={theme} />
+                </div>
+                <NotificationDot packageIds={[app.packageId]} />
+              </div>
+              <span className="text-[10px] text-on-surface-variant truncate w-full text-center">{app.label}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={() => { onClose(); deleteFolder(folder) }} className="mt-4 text-[11px] text-error/80 py-1">
+          Remove folder and keep its apps on Home
+        </button>
       </div>
-    </div>
+    </Overlay>
   )
 }

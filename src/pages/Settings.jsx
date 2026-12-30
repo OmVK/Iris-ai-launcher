@@ -132,7 +132,7 @@ export default function Settings({
       {matchesFilter('transitions animation speed easing spring screen effect icon theme style') && (
         <TransitionsSection expandedSections={effectiveExpanded} toggleSection={toggleSection} globalIconTheme={globalIconTheme} setGlobalIconTheme={setGlobalIconTheme} pageTransitionEffect={pageTransitionEffect} setPageTransitionEffect={setPageTransitionEffect} pageTransitionSpeed={pageTransitionSpeed} setPageTransitionSpeed={setPageTransitionSpeed} pageTransitionEasing={pageTransitionEasing} setPageTransitionEasing={setPageTransitionEasing} />
       )}
-      {matchesFilter('tweaks display app labels 24h 24-hour clock fullscreen status bar dark glass opacity notification popups haptics vibration') && (
+      {matchesFilter('tweaks display app labels 24h 24-hour clock fullscreen status bar dark glass opacity notification popups dots badges haptics vibration') && (
         <TweaksSection expandedSections={effectiveExpanded} toggleSection={toggleSection} glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} showAppLabels={showAppLabels} setShowAppLabels={setShowAppLabels} use24HourClock={use24HourClock} setUse24HourClock={setUse24HourClock} fullscreenActive={fullscreenActive} setFullscreenActive={setFullscreenActive} darkGlassTheme={darkGlassTheme} setDarkGlassTheme={setDarkGlassTheme} notifPopupsEnabled={notifPopupsEnabled} setNotifPopupsEnabled={setNotifPopupsEnabled} />
       )}
 

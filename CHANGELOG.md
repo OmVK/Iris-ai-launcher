@@ -2,6 +2,15 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.0.8] - 2026-12-30
+- **Notification dots**: App icons and folders show a dot or a number when an app has notifications. Choose Off, Dot or Number in Settings, Display. Needs notification access.
+- **App shortcuts**: Long-press an app to see its own shortcuts, such as a new message or a new tab. Android only allows this while IRIS is the default launcher.
+- **Rename apps**: Long-press an app to change its name. Search finds it by the new name and the original one.
+- **Home folders**: Long-press an app and choose Add to folder. Folders sit next to your apps on Home, can be renamed, and disappear when empty.
+- **Reset Apps**: Now also restores the original app names.
+- **Fixes**: Locked apps no longer show inside Home folders. Long-pressing a drawer folder no longer opens the app menu. The app menu always stays on the screen.
+- **License**: IRIS is now open source under the Apache License 2.0.
+
 ## [1.0.7] - 2026-12-30
 - **App drawer**: Swiping right to close no longer gets stuck partway or opens again, also when the finger curves or stays on the screen, and when Zoom is not 100%.
 - **App icons**: Icon packs, ZIP packs and single icons stay after a restart. System Icons and Reset bring back the original icons and keep your home screen.

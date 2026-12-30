@@ -1,12 +1,12 @@
 import useAutoLock from './useAutoLock'
 import { useEffect } from 'react'
-import { isNative, setFullscreen, restartKeepAlive, setVaultPackages, addNotificationListener, addNotificationPostedListener, getArchivedNotifications, dismissNotification, addPackageChangeListener, addHomePressedListener, consumeCopilotSavedItems } from '../components/LauncherPlugin'
+import { isNative, getActiveNotifications, setFullscreen, restartKeepAlive, setVaultPackages, addNotificationListener, addNotificationPostedListener, getArchivedNotifications, dismissNotification, addPackageChangeListener, addHomePressedListener, consumeCopilotSavedItems } from '../components/LauncherPlugin'
 import PowerSaveManager from '../utils/PowerSaveManager'
 import { useAppStore } from '../stores/appStore'
 import { useAppsStore, prewarmAppIcons } from '../stores/appsStore'
 import useBadgeStore from '../stores/badgeStore'
 import { useNotificationStore } from '../stores/notificationStore'
-import { closeOpenPicker } from '../utils/openPicker'
+import { closeAllPickers, closeOpenPicker } from '../utils/openPicker'
 import { normalizeCopilotSavedTask } from '../utils/copilotTaskSync'
 import { TASKS_CHANGED_EVENT, collectDueTasks, nextDueMs, snoozeTask } from '../utils/taskReminders'
 import { secureDataReady } from '../utils/secureStorage'
@@ -55,7 +55,7 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
         })
       })
       const homeHandle = addHomePressedListener(() => {
-        closeOpenPicker()
+        closeAllPickers()
         setShowChronoLock(false)
         setShowVaultExplorer(false)
         setShowLiveConfigModal(false)
@@ -230,6 +230,17 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
         console.error('Failed to process posted notification:', e)
       }
     })
+
+    if (isNative) {
+      getActiveNotifications().then(list => {
+        const badgeCounts = {}
+        for (const item of list) {
+          const key = item.appKey || item.packageId
+          if (key) badgeCounts[key] = (badgeCounts[key] || 0) + 1
+        }
+        useBadgeStore.getState().setBadgeData({ badgeCounts, totalUnread: list.length })
+      })
+    }
 
     const listener = addNotificationListener((data) => {
       try {

@@ -1,6 +1,7 @@
 import React from 'react'
 import { getIconContainerStyle } from '../../utils/IconShapeMask'
 import { IRIS_ICON_PACK } from '../../utils/IrisIconPack'
+import NotificationDot from '../NotificationDot'
 
 function DrawerIcon({ app, isLocked, size, iconTheme = 'DEFAULT', lazy = false }) {
   const iconMaxPx = Math.round(size)
@@ -13,6 +14,7 @@ function DrawerIcon({ app, isLocked, size, iconTheme = 'DEFAULT', lazy = false }
   const isImgIcon = app?.icon && typeof app.icon === 'string' && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/'))
 
   return (
+    <div className="relative mx-auto w-fit">
     <div
       style={shapeStyle}
       className={`glass-icon-container flex items-center justify-center relative icon-theme-${activeTheme.toLowerCase()} overflow-hidden mx-auto ${
@@ -38,6 +40,8 @@ function DrawerIcon({ app, isLocked, size, iconTheme = 'DEFAULT', lazy = false }
       ) : (
         <span className="material-symbols-outlined text-primary-fixed-dim" style={{ fontSize: `${symbolSizePx}px` }}>{app?.icon || 'rocket_launch'}</span>
       )}
+    </div>
+    {!isLocked && app?.packageId && <NotificationDot packageIds={[app.packageId]} />}
     </div>
   )
 }

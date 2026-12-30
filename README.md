@@ -6,6 +6,7 @@
   <a href="https://github.com/OmVK/Iris-ai-launcher/releases/latest"><img src="https://img.shields.io/github/v/release/OmVK/Iris-ai-launcher?style=for-the-badge&label=Version&color=00a7b5&labelColor=0a0e17" alt="Latest version"></a>
   <img src="https://img.shields.io/badge/Android-8.0%2B-00a7b5?style=for-the-badge&labelColor=0a0e17" alt="Android 8.0 or newer">
   <img src="https://img.shields.io/badge/React_18-Capacitor_8-00a7b5?style=for-the-badge&labelColor=0a0e17" alt="React 18 and Capacitor 8">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-00a7b5?style=for-the-badge&labelColor=0a0e17" alt="Apache 2.0 license"></a>
 </p>
 
 <p align="center">
@@ -57,6 +58,8 @@ The AI chat uses your own API key or a model you run yourself. Everyday voice co
 
 ### Home and drawer
 - Four drawer layouts: **Grid**, **Mesh**, **List** and **Folders**, with categories, sorting, search and hidden apps
+- Notification dots or numbers on app icons and folders
+- Long-press an app for its shortcuts, to rename it or to put it in a Home folder
 - A top bar that expands into quick controls, a daily overview and your notification history
 - Nine home screen gestures you can assign, icon pack support and work or cloned app profiles
 
@@ -137,7 +140,7 @@ Each one belongs to a feature, and you can refuse the ones you don't need.
 | Permission | Used for |
 | --- | --- |
 | Accessibility | Copilot, screenshots, screen lock and system gestures |
-| Notification access | Notification history, quick replies and media controls |
+| Notification access | Notification history, notification dots, quick replies and media controls |
 | Usage access | Screen time |
 | Microphone | Voice commands |
 | Camera | Vision, vault photos and photos of failed vault unlocks |
@@ -193,4 +196,6 @@ Bug reports and ideas are welcome in [Issues](https://github.com/OmVK/Iris-ai-la
 
 ## License
 
-IRIS AI Launcher is proprietary software. All rights reserved.
+IRIS AI Launcher is open source under the [Apache License 2.0](LICENSE). You can use, change and share it, also in your own projects, as long as you keep the license and copyright notice.
+
+The libraries it uses keep their own licenses.

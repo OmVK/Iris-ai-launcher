@@ -1,3 +1,5 @@
+import useBadgeStore from '../stores/badgeStore'
+import { useThemeStore } from '../stores/themeStore'
 import { useRef, useEffect, useCallback, useMemo } from 'react'
 import HapticFeedback from '../utils/HapticFeedback'
 import { HUD_SVG_PATHS, HUD_COLOR } from '../components/drawer/drawerMeshData'
@@ -238,6 +240,8 @@ export default function useDrawerMeshEngine({ filteredApps, showAppLabels: _show
         ctx.stroke()
       }
 
+      const { badgeCounts } = useBadgeStore.getState()
+      const showDots = useThemeStore.getState().notificationDots !== 'OFF'
       const iconSize = 48 * (drawerIconSize / 100)
       const activeTheme = (globalIconTheme || 'DEFAULT').toUpperCase()
       const isRetro = activeTheme === 'RETRO'
@@ -296,6 +300,14 @@ export default function useDrawerMeshEngine({ filteredApps, showAppLabels: _show
           ctx.fillStyle = getColStr(col, 0.9)
           ctx.fillText((node.app.label || '?')[0].toUpperCase(), node.x, node.y)
         }
+
+        if (showDots && badgeCounts[node.app.packageId] > 0) {
+          ctx.globalAlpha = 1
+          ctx.fillStyle = getColStr(col, 1)
+          ctx.beginPath()
+          ctx.arc(node.x + r * 0.72, node.y - r * 0.72, Math.max(5, drawSize * 0.12), 0, 6.283)
+          ctx.fill()
+        }
       }
 
       ctx.globalAlpha = 1
@@ -311,6 +323,8 @@ export default function useDrawerMeshEngine({ filteredApps, showAppLabels: _show
   }, [filteredApps, drawerIconSize, globalIconTheme, isActive])
 
   const markDirty = useCallback(() => { dirtyRef.current = true; lastInteractRef.current = Date.now() }, [])
+
+  useEffect(() => useBadgeStore.subscribe(markDirty), [markDirty])
 
   const screenToWorld = useCallback((clientX, clientY) => {
     const canvas = canvasRef.current

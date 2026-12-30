@@ -202,6 +202,7 @@ export function useSearchViewModel({ installedApps = [], onLaunchApp, onNavigate
     return (installedApps || []).map(app => ({
       app,
       labelLower: (app.label || '').toLowerCase(),
+      baseLower: (app.baseLabel || '').toLowerCase(),
       pkgLower: (app.packageId || '').toLowerCase(),
     }))
   }, [installedApps])
@@ -218,10 +219,11 @@ export function useSearchViewModel({ installedApps = [], onLaunchApp, onNavigate
     } catch {}
     const scored = []
     for (let i = 0; i < indexedApps.length; i++) {
-      const { app, labelLower, pkgLower } = indexedApps[i]
+      const { app, labelLower, baseLower, pkgLower } = indexedApps[i]
       if (excluded.has(app.packageId)) continue
       const score = Math.max(
         fuzzyMatchLower(qLower, labelLower),
+        baseLower ? fuzzyMatchLower(qLower, baseLower) : 0,
         fuzzyMatchLower(qLower, pkgLower) * 0.8,
         labelLower.startsWith(qLower) ? 200 : 0
       )
