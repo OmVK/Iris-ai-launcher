@@ -1,11 +1,12 @@
 export default function SettingsSection({ title, icon, sectionKey, expandedSections, toggleSection, children, badge }) {
   const isExpanded = !!expandedSections[sectionKey]
   return (
-    <section className="iris-card border border-outline-variant/30 glass-border rounded-xl p-4 font-mono-data text-xs">
+    <section data-section={sectionKey} className="iris-card border border-outline-variant/30 glass-border rounded-xl p-4 font-mono-data text-xs">
       <button
         type="button"
         onClick={() => toggleSection(sectionKey)}
-        className="w-full flex items-center justify-between font-label-caps text-xs text-on-surface-variant tracking-wider py-1 focus:outline-none spring-press"
+        aria-expanded={isExpanded}
+        className="tap-target w-full flex items-center justify-between font-label-caps text-xs text-on-surface-variant tracking-wider py-1 focus:outline-none spring-press"
       >
         <span className="flex items-center gap-1.5 min-w-0 text-left font-semibold text-primary-fixed-dim">
           <span className="material-symbols-outlined text-sm">{icon}</span>
@@ -27,7 +28,7 @@ export default function SettingsSection({ title, icon, sectionKey, expandedSecti
       <div className={`iris-accordion-grid ${isExpanded ? 'is-open' : ''}`}>
         <div>
           {isExpanded && (
-            <div className="pt-4 mt-2 border-t border-white/5 space-y-4">
+            <div className="pt-4 pb-1 mt-2 border-t border-white/5 space-y-4">
               {children}
             </div>
           )}

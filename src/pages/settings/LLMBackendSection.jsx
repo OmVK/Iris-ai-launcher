@@ -91,7 +91,7 @@ export default function LLMBackendSection({ expandedSections, toggleSection, llm
               type="button"
               onClick={() => syncLiveModels(true)}
               disabled={syncing}
-              className="px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim font-mono-data text-[10px] font-bold active:scale-95"
+              className="tap-target px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/40 text-primary-fixed-dim font-mono-data text-[10px] font-bold active:scale-95"
             >
               {syncing ? 'SYNCING...' : syncMsg || '🔄 AUTO-SYNCED'}
             </button>
@@ -104,7 +104,7 @@ export default function LLMBackendSection({ expandedSections, toggleSection, llm
                 <button
                   key={mId}
                   onClick={() => (llmBackend === 'GEMINI' ? setGeminiModel(mId) : setGroqModel(mId))}
-                  className={`px-3 py-2 rounded border text-left transition-all active:scale-95 flex justify-between items-center ${
+                  className={`min-h-[40px] px-3 py-2 rounded border text-left transition-all active:scale-95 flex justify-between items-center ${
                     isSelected
                       ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim/50 text-primary-fixed-dim'
                       : 'hover:bg-surface-variant/40 border-outline-variant/20 text-on-surface-variant/70'

@@ -99,11 +99,11 @@ export default function GracefulDegradation() {
       <div className="relative glass-surface rounded-2xl p-5 w-full max-w-md mb-4 animate-in slide-in-from-bottom duration-300">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-rounded text-amber-400 text-lg">shield</span>
+            <span className="material-symbols-outlined text-amber-400 text-lg">shield</span>
             <h3 className="text-xs font-semibold text-white/90 font-mono-data">PERMISSION STATUS</h3>
           </div>
           <button onClick={() => setShowPanel(false)} className="text-white/30 hover:text-white/60">
-            <span className="material-symbols-rounded text-lg">close</span>
+            <span className="material-symbols-outlined text-lg">close</span>
           </button>
         </div>
 
@@ -134,7 +134,7 @@ export default function GracefulDegradation() {
                 className="w-full flex items-center justify-between py-2 px-2.5 rounded-lg bg-white/5 hover:bg-white/10 active:scale-[0.99] transition-all text-left"
               >
                 <div className="flex items-center gap-2 min-w-0 pr-2">
-                  <span className="material-symbols-rounded text-amber-400 text-xs shrink-0">warning</span>
+                  <span className="material-symbols-outlined text-amber-400 text-xs shrink-0">warning</span>
                   <div className="min-w-0">
                     <div className="text-[11px] text-white/80 font-mono-data truncate">{feature}</div>
                     <div className="text-[10px] text-white/35 font-mono-data truncate">{permission}</div>

@@ -33,7 +33,7 @@ export default function LayoutConfigSection({ expandedSections, toggleSection, d
             <button
               key={p.id}
               onClick={() => setIslandProfile(p.id)}
-              className={`py-1.5 px-1 rounded border text-[10.5px] transition-all active:scale-95 ${
+              className={`min-h-[40px] py-1.5 px-1 rounded border text-[10.5px] transition-all active:scale-95 ${
                 islandProfile === p.id 
                   ? 'bg-primary-fixed-dim/20 border-primary-fixed-dim text-primary-fixed-dim font-bold' 
                   : 'bg-black/30 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'
@@ -58,7 +58,7 @@ export default function LayoutConfigSection({ expandedSections, toggleSection, d
         <label className="text-[10.5px] text-on-surface-variant block">DOCK BACKGROUND STYLE</label>
         <div className="grid grid-cols-4 gap-2">
           {[{ id: 'none', label: 'None' }, { id: 'blur', label: 'Blur' }, { id: 'solid', label: 'Solid' }, { id: 'gradient', label: 'Gradient' }].map(style => (
-            <button key={style.id} onClick={() => setDockBackground(style.id)} className={`py-1.5 px-1 rounded border text-[10.5px] transition-all active:scale-95 ${(dockBackground === style.id || (style.id === 'blur' && dockBackground === 'glass')) ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
+            <button key={style.id} onClick={() => setDockBackground(style.id)} className={`min-h-[40px] py-1.5 px-1 rounded border text-[10.5px] transition-all active:scale-95 ${(dockBackground === style.id || (style.id === 'blur' && dockBackground === 'glass')) ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
               {style.label}
             </button>
           ))}
@@ -71,13 +71,13 @@ export default function LayoutConfigSection({ expandedSections, toggleSection, d
         <label className="text-[10.5px] text-on-surface-variant block">HOME GRID POSITIONING</label>
         <div className="grid grid-cols-2 gap-2">
           {[{ id: 'CENTERED', label: 'Centered Grid' }, { id: 'CORE_BOTTOM', label: 'Bottom Anchored' }].map(pos => (
-            <button key={pos.id} onClick={() => setLayoutStyle(pos.id)} className={`py-1.5 px-2 rounded border text-[10.5px] transition-all active:scale-95 ${layoutStyle === pos.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
+            <button key={pos.id} onClick={() => setLayoutStyle(pos.id)} className={`min-h-[40px] py-1.5 px-2 rounded border text-[10.5px] transition-all active:scale-95 ${layoutStyle === pos.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
               {pos.label}
             </button>
           ))}
         </div>
         {homeArranged && (
-          <button type="button" onClick={() => setHomeLayout(null)} className="w-full py-2 px-2 rounded border border-primary-fixed-dim/40 bg-primary-fixed-dim/10 text-primary-fixed-dim text-[10.5px] active:scale-95 transition-all">
+          <button type="button" onClick={() => setHomeLayout(null)} className="min-h-[40px] w-full py-2 px-2 rounded border border-primary-fixed-dim/40 bg-primary-fixed-dim/10 text-primary-fixed-dim text-[10.5px] active:scale-95 transition-all">
             Line up Home apps automatically again
           </button>
         )}
@@ -87,7 +87,7 @@ export default function LayoutConfigSection({ expandedSections, toggleSection, d
         <label className="text-[10.5px] text-on-surface-variant block">DRAWER LAYOUT</label>
         <div className="grid grid-cols-4 gap-2">
           {[{ id: 'GRID', label: 'Grid', icon: 'grid_view' }, { id: 'MESH', label: 'Mesh', icon: 'hub' }, { id: 'LIST', label: 'List', icon: 'view_list' }, { id: 'CATEGORIES', label: 'Folders', icon: 'folder_open' }].map(layout => (
-            <button key={layout.id} onClick={() => setDrawerLayout(layout.id)} className={`py-1.5 px-1 rounded border text-[10.5px] transition-all active:scale-95 ${drawerLayout === layout.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
+            <button key={layout.id} onClick={() => setDrawerLayout(layout.id)} className={`min-h-[40px] py-1.5 px-1 rounded border text-[10.5px] transition-all active:scale-95 ${drawerLayout === layout.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
               <span className="material-symbols-outlined text-[11px] block mb-0.5">{layout.icon}</span>
               {layout.label}
             </button>

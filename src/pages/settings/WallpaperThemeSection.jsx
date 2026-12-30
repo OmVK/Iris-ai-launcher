@@ -99,7 +99,7 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
             const isActive = preset.themeColor === themeColor && preset.wallpaper === wallpaper && preset.activeLiveWallpaper === activeLiveWallpaper
             return (
               <button key={preset.id} type="button" onClick={() => handleApplyPreset(preset)}
-                className={`p-2 rounded border text-left transition-colors active:scale-95 ${
+                className={`min-h-[40px] p-2 rounded border text-left transition-colors active:scale-95 ${
                   isActive
                     ? 'border-primary-fixed-dim/70 bg-primary-fixed-dim/15'
                     : 'border-white/10 bg-black/20 hover:bg-white/5'
@@ -116,7 +116,7 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
         <div className="flex items-center justify-between">
           <p className="text-[10px] text-on-surface-variant/40 uppercase">MATERIAL YOU DYNAMIC COLOR</p>
           <button onClick={() => setDynamicColorEnabled(!dynamicColorEnabled)}
-            className={`w-8 h-4 rounded-full transition-colors ${dynamicColorEnabled ? 'bg-primary-fixed-dim' : 'bg-white/10'}`}>
+            className={`tap-target w-8 h-4 rounded-full transition-colors ${dynamicColorEnabled ? 'bg-primary-fixed-dim' : 'bg-white/10'}`}>
             <div className={`w-3.5 h-3.5 rounded-full bg-white shadow transition-transform ${dynamicColorEnabled ? 'translate-x-4' : 'translate-x-0.5'}`} />
           </button>
         </div>
@@ -142,11 +142,11 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
           <div className="flex gap-2 items-center">
             <input type="file" accept="image/*" id="wallpaper-file-input" onChange={handleCustomWallpaperUpload} className="hidden" />
             <button onClick={(e) => { Capacitor.isNativePlatform() ? handleCustomWallpaperUpload(e) : document.getElementById('wallpaper-file-input').click() }}
-              className="flex items-center gap-2 px-3 py-2 rounded border border-primary-fixed-dim/30 bg-primary-fixed-dim/10 text-primary-fixed-dim hover:bg-primary-fixed-dim/20 cursor-pointer font-bold text-[10.5px] uppercase active:scale-95 transition-transform shrink-0">
+              className="min-h-[40px] flex items-center gap-2 px-3 py-2 rounded border border-primary-fixed-dim/30 bg-primary-fixed-dim/10 text-primary-fixed-dim hover:bg-primary-fixed-dim/20 cursor-pointer font-bold text-[10.5px] uppercase active:scale-95 transition-transform shrink-0">
               <span className="material-symbols-outlined text-xs">photo_camera</span>Choose Photo
             </button>
             {hasCustomWallpaper && (
-              <button onClick={() => setWallpaper('CUSTOM')} className={`p-2 rounded border text-left transition-all active:scale-95 flex items-center justify-between h-9 flex-1 ${wallpaper === 'CUSTOM' ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
+              <button onClick={() => setWallpaper('CUSTOM')} className={`min-h-[40px] p-2 rounded border text-left transition-all active:scale-95 flex items-center justify-between h-9 flex-1 ${wallpaper === 'CUSTOM' ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
                 <span className="font-bold text-[10px]">Use Custom Wallpaper</span>
                 <span className="text-[10px] text-primary-fixed-dim/60 font-mono uppercase bg-primary-fixed-dim/10 px-1 py-0.5 rounded ml-2 shrink-0">{wallpaper === 'CUSTOM' ? 'ACTIVE' : 'USE'}</span>
               </button>
@@ -165,7 +165,7 @@ export default function WallpaperThemeSection({ expandedSections, toggleSection,
           <div className="flex items-center justify-between">
             <span className="text-[10.5px] text-white/60 font-mono-data">Daily Rotation</span>
             <button onClick={() => handleDailyRotation(!dailyRotation)}
-              className={`w-8 h-4 rounded-full transition-colors ${dailyRotation ? 'bg-primary-fixed-dim' : 'bg-white/10'}`}>
+              className={`tap-target w-8 h-4 rounded-full transition-colors ${dailyRotation ? 'bg-primary-fixed-dim' : 'bg-white/10'}`}>
               <div className={`w-3.5 h-3.5 rounded-full bg-white shadow transition-transform ${dailyRotation ? 'translate-x-4' : 'translate-x-0.5'}`} />
             </button>
           </div>

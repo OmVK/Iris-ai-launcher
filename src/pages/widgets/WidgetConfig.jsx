@@ -62,7 +62,7 @@ export default function WidgetConfig({
         {/* Customize / Workshop Toggle */}
         <button
           onClick={() => setIsConfigOpen(!isConfigOpen)}
-          className="iris-card flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-white/10 shrink-0 transition-colors cursor-pointer active:scale-95 text-primary-fixed-dim shadow-[0_2px_12px_rgba(0,0,0,0.35)]"
+          className="min-h-[40px] iris-card flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-white/10 shrink-0 transition-colors cursor-pointer active:scale-95 text-primary-fixed-dim shadow-[0_2px_12px_rgba(0,0,0,0.35)]"
         >
           <span className="material-symbols-outlined text-xs">space_dashboard</span>
           <span className="font-label-caps text-[10px] tracking-normal text-left font-semibold">
@@ -77,7 +77,7 @@ export default function WidgetConfig({
         <div className="flex items-center gap-1.5">
           <button
             onClick={onAddSpacer}
-            className="flex items-center gap-1 px-2 py-1.5 whitespace-nowrap rounded-full border border-cyan-500/30 bg-cyan-950/40 hover:bg-cyan-900/60 text-cyan-300 text-[10px] font-mono font-semibold transition-all active:scale-95"
+            className="min-h-[40px] flex items-center gap-1 px-2 py-1.5 whitespace-nowrap rounded-full border border-cyan-500/30 bg-cyan-950/40 hover:bg-cyan-900/60 text-cyan-300 text-[10px] font-mono font-semibold transition-all active:scale-95"
             title="Add Empty Space / Spacer to grid"
           >
             <span className="material-symbols-outlined text-[11px]">add_box</span>
@@ -86,7 +86,7 @@ export default function WidgetConfig({
 
           <button
             onClick={() => setIsEditMode(!isEditMode)}
-            className={`flex items-center gap-1 px-2 py-1.5 whitespace-nowrap rounded-full border text-[10px] font-mono font-semibold transition-all active:scale-95 ${
+            className={`min-h-[40px] flex items-center gap-1 px-2 py-1.5 whitespace-nowrap rounded-full border text-[10px] font-mono font-semibold transition-all active:scale-95 ${
               isEditMode
                 ? 'bg-amber-500/20 border-amber-400/60 text-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.25)]'
                 : 'bg-black/40 border-white/10 text-white/70 hover:text-white hover:border-white/20'
@@ -101,7 +101,7 @@ export default function WidgetConfig({
       <button
         type="button"
         onClick={() => setIsPickerOpen(true)}
-        className="iris-card w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-primary-fixed-dim/30 text-primary-fixed-dim text-[11px] font-mono-data font-semibold active:scale-[0.98] transition-transform"
+        className="min-h-[40px] iris-card w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-primary-fixed-dim/30 text-primary-fixed-dim text-[11px] font-mono-data font-semibold active:scale-[0.98] transition-transform"
       >
         <span className="material-symbols-outlined text-sm">add_box</span>
         Add a widget from your phone
@@ -134,7 +134,7 @@ export default function WidgetConfig({
                 <button
                   key={w.id}
                   onClick={() => isActive ? onRemoveWidget(w.id) : onAddWidget(w.id)}
-                  className={`px-2 py-2 rounded-xl border text-[10.5px] text-left transition-all truncate flex items-center justify-between ${
+                  className={`min-h-[40px] px-2 py-2 rounded-xl border text-[10.5px] text-left transition-all truncate flex items-center justify-between ${
                     isActive
                       ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim/40 text-primary-fixed-dim shadow-[0_0_8px_rgba(var(--primary-rgb),0.15)]'
                       : 'bg-black/30 border-white/10 text-white/50 hover:text-white hover:border-white/20'
@@ -185,7 +185,7 @@ export default function WidgetConfig({
             />
             <button
               type="submit"
-              className="w-full py-1.5 bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[10.5px] font-bold rounded-lg hover:bg-primary-fixed-dim/30 transition-all active:scale-[0.98] uppercase"
+              className="min-h-[40px] w-full py-1.5 bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[10.5px] font-bold rounded-lg hover:bg-primary-fixed-dim/30 transition-all active:scale-[0.98] uppercase"
             >
               ADD WIDGET
             </button>

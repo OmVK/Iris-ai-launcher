@@ -4,7 +4,7 @@ import { isNative } from '../../components/LauncherPlugin'
 import { AUTO_BACKUP_CHOICES, nextBackupAt } from '../../utils/backupSchedule'
 import { AUTO_BACKUP_EVENT, backUpNow, chooseBackupFolder, readAutoBackup, setBackupPassword, updateAutoBackup } from '../../utils/autoBackup'
 
-const BUTTON = 'px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[11px] font-mono-data disabled:opacity-40'
+const BUTTON = 'min-h-[40px] px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[11px] font-mono-data disabled:opacity-40'
 const HINT = 'text-[11px] text-white/45 font-mono-data'
 
 const day = (time) => new Date(time).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -91,7 +91,7 @@ export default function AutoBackupPanel() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password (min 6 characters)"
                 aria-label="Automatic backup password"
-                className="flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white font-mono-data placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
+                className="min-h-[40px] flex-1 min-w-0 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white font-mono-data placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
               />
               <button type="submit" disabled={busy || password.length < 6} className={`${BUTTON} shrink-0`}>SET</button>
             </form>

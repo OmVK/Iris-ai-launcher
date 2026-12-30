@@ -20,7 +20,7 @@ export default function PowerSaveSection({ expandedSections, toggleSection, powe
         <div className="grid grid-cols-4 gap-1.5">
           {Object.entries(MODES).map(([key, value]) => (
             <button key={key} onClick={() => setPowerSaveMode(value)}
-              className={`py-1.5 px-2 rounded text-[10px] font-bold border transition-all ${powerSaveMode === value ? 'bg-primary-fixed-dim/30 border-primary-fixed-dim/60 text-primary-fixed-dim' : 'bg-white/5 border-white/10 text-on-surface-variant/50 hover:text-white/80'}`}>
+              className={`min-h-[40px] py-1.5 px-2 rounded text-[10px] font-bold border transition-all ${powerSaveMode === value ? 'bg-primary-fixed-dim/30 border-primary-fixed-dim/60 text-primary-fixed-dim' : 'bg-white/5 border-white/10 text-on-surface-variant/50 hover:text-white/80'}`}>
               {key}
             </button>
           ))}

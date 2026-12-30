@@ -130,11 +130,11 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
               <p className="text-xs text-white/70 font-mono-data">EXPORT CONFIG</p>
               <p className="text-[11px] text-white/30 font-mono-data">Save settings and layout. Turn on the password to also save tasks, notes, chats, memories and Secure Files. Private photos and videos are not included.</p>
             </div>
-            <button type="button" onClick={handleExport} className="px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[11px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)]">
+            <button type="button" onClick={handleExport} className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[11px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)]">
               {encryptExport ? 'ENCRYPT & EXPORT' : 'EXPORT'}
             </button>
           </div>
-          <label className="flex items-center gap-2 text-[11px] text-white/50 font-mono-data cursor-pointer select-none">
+          <label className="min-h-[40px] flex items-center gap-2 text-[11px] text-white/50 font-mono-data cursor-pointer select-none">
             <input
               type="checkbox"
               checked={encryptExport}
@@ -153,7 +153,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
               onChange={(e) => setExportPassword(e.target.value)}
               placeholder="Password (min 6 characters)"
               aria-label="Backup encryption password"
-              className="w-full px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white font-mono-data placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
+              className="min-h-[40px] w-full px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white font-mono-data placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
             />
           )}
         </div>
@@ -164,7 +164,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
               <p className="text-xs text-white/70 font-mono-data">IMPORT CONFIG</p>
               <p className="text-[11px] text-white/30 font-mono-data">Restore from a plain or encrypted backup file</p>
             </div>
-            <button type="button" onClick={handleImportClick} className="px-3 py-1.5 rounded-lg bg-white/5 text-white/50 text-[11px] font-mono-data hover:bg-white/10">
+            <button type="button" onClick={handleImportClick} className="min-h-[40px] px-3 py-1.5 rounded-lg bg-white/5 text-white/50 text-[11px] font-mono-data hover:bg-white/10">
               IMPORT
             </button>
             <input
@@ -183,13 +183,13 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
                 onChange={(e) => setImportPassword(e.target.value)}
                 placeholder="Enter backup password"
                 aria-label="Backup decryption password"
-                className="flex-1 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white font-mono-data placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
+                className="min-h-[40px] flex-1 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs text-white font-mono-data placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
               />
               <button
                 type="button"
                 onClick={() => runImport(pendingEncryptedText, importPassword)}
                 disabled={!importPassword}
-                className="px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[11px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)] disabled:opacity-40"
+                className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[11px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)] disabled:opacity-40"
               >
                 DECRYPT
               </button>
@@ -200,7 +200,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
                   setImportPassword('')
                   setStatus(null)
                 }}
-                className="px-2.5 py-1.5 rounded-lg bg-white/5 text-white/50 text-[11px] font-mono-data hover:bg-white/10"
+                className="min-h-[40px] px-2.5 py-1.5 rounded-lg bg-white/5 text-white/50 text-[11px] font-mono-data hover:bg-white/10"
               >
                 CANCEL
               </button>
@@ -222,7 +222,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
           <button
             type="button"
             onClick={handleReset}
-            className={`px-3 py-1.5 rounded-lg text-[11px] font-mono-data transition-all ${confirmReset
+            className={`min-h-[40px] px-3 py-1.5 rounded-lg text-[11px] font-mono-data transition-all ${confirmReset
               ? 'bg-red-500/20 text-red-400 animate-pulse'
               : 'bg-white/5 text-white/40 hover:bg-red-500/10 hover:text-red-400'
               }`}

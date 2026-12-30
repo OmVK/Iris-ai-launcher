@@ -2,6 +2,11 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.3.0] - 2026-12-30
+- **Settings search finds the setting itself**: Type a word such as font, update or vibration and tap a result. IRIS opens the right place, scrolls to the setting and highlights it.
+- **Easier to tap**: Buttons, switches, sliders and text fields in the AI chat, Settings and Widgets have larger touch areas. The chat's top bar now fits the screen; Incognito is a shield button there.
+- **Fixes**: Without an AI key, chat answers no longer show IRIS's internal instructions. The Gestures page shows its icons and the Dock Hold switch properly.
+
 ## [1.2.0] - 2026-12-30
 - **Patch, build 293, Ollama removed**: IRIS now has the online AIs and Gemini Nano, which runs on the phone without Termux. If you used Ollama, IRIS switches you to Gemini Nano, never to an online AI. Models you downloaded stay in Termux until you delete them there.
 - **Automatic backup**: Choose daily, weekly or monthly and a folder. IRIS keeps one automatic backup and deletes the old one only after the new one is saved and checked. Set a password to include tasks, notes, chats, memories and Secure Files. Backups you export yourself are never deleted.

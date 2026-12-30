@@ -61,6 +61,7 @@ const HOME_GESTURE_OPTIONS = [
 export default function IrisAssistantHubSection({
   expandedSections,
   toggleSection,
+  openTab,
   llmBackend,
   setLlmBackend,
   geminiModel,
@@ -77,6 +78,7 @@ export default function IrisAssistantHubSection({
   setShowDrawerSearch,
 }) {
   const [activeTab, setActiveTab] = useState('HOME_ROLES')
+  useEffect(() => { if (openTab) setActiveTab(openTab.tab) }, [openTab])
   const [roleStatus, setRoleStatus] = useState({ isDefaultHome: false, isDefaultAssistant: false })
   const [haptics, setHaptics] = useHapticsSetting()
   const [homeGestureSlot, setHomeGestureSlot] = useState(getAssistantGestureSlot)
@@ -168,7 +170,7 @@ export default function IrisAssistantHubSection({
                 key={tab.id}
                 type="button"
                 onClick={() => { HapticFeedback.light(); setActiveTab(tab.id) }}
-                className={`py-2 px-1 rounded-lg flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+                className={`min-h-[40px] py-2 px-1 rounded-lg flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
                   active
                     ? 'bg-primary-fixed-dim/20 border border-primary-fixed-dim/50 text-primary-fixed-dim shadow-[0_0_12px_rgba(var(--primary-rgb),0.25)]'
                     : 'text-on-surface-variant/60 hover:text-white border border-transparent'
@@ -198,7 +200,7 @@ export default function IrisAssistantHubSection({
                     {roleStatus.isDefaultHome ? 'ACTIVE DEFAULT' : 'NOT DEFAULT'}
                   </span>
                 </div>
-                <button type="button" onClick={handleSetDefaultHome} className="w-full py-1.5 rounded-lg bg-primary-fixed-dim/20 hover:bg-primary-fixed-dim/30 border border-primary-fixed-dim/40 text-primary-fixed-dim font-mono font-bold text-[10.5px] uppercase tracking-wider transition-all active:scale-95">
+                <button type="button" onClick={handleSetDefaultHome} className="min-h-[40px] w-full py-1.5 rounded-lg bg-primary-fixed-dim/20 hover:bg-primary-fixed-dim/30 border border-primary-fixed-dim/40 text-primary-fixed-dim font-mono font-bold text-[10.5px] uppercase tracking-wider transition-all active:scale-95">
                   {roleStatus.isDefaultHome ? 'CHANGE DEFAULT HOME APP' : 'SET AS DEFAULT HOME'}
                 </button>
               </div>
@@ -215,7 +217,7 @@ export default function IrisAssistantHubSection({
                     {roleStatus.isDefaultAssistant ? 'ACTIVE DEFAULT' : 'NOT DEFAULT'}
                   </span>
                 </div>
-                <button type="button" onClick={() => openSystemSettings('assistant')} className="w-full py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-mono font-bold text-[10.5px] uppercase tracking-wider transition-all active:scale-95">
+                <button type="button" onClick={() => openSystemSettings('assistant')} className="min-h-[40px] w-full py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-mono font-bold text-[10.5px] uppercase tracking-wider transition-all active:scale-95">
                   {roleStatus.isDefaultAssistant ? 'CONFIGURE DIGITAL ASSISTANT' : 'SET DEFAULT DIGITAL ASSISTANT'}
                 </button>
               </div>
@@ -233,7 +235,7 @@ export default function IrisAssistantHubSection({
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent('iris-activate-assistant'))}
-                className="px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-mono text-[10px] font-bold uppercase shrink-0 active:scale-95 transition-all"
+                className="tap-target px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-mono text-[10px] font-bold uppercase shrink-0 active:scale-95 transition-all"
               >
                 TEST WAKE
               </button>
@@ -255,7 +257,7 @@ export default function IrisAssistantHubSection({
                       key={m.id}
                       type="button"
                       onClick={() => handleSelectActivationMode(m.id)}
-                      className={`p-2.5 rounded-xl border text-left transition-all active:scale-95 flex flex-col justify-between ${
+                      className={`min-h-[40px] p-2.5 rounded-xl border text-left transition-all active:scale-95 flex flex-col justify-between ${
                         isSelected
                           ? 'bg-cyan-950/65 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(0,242,255,0.2)]'
                           : 'bg-black/35 border-white/10 text-on-surface-variant/65 hover:text-white'
@@ -351,7 +353,7 @@ function MemoryVaultPanel() {
           <button
             type="button"
             onClick={() => setFacts(clearLongTermMemories())}
-            className="text-[10.5px] text-red-400/80 hover:text-red-400 uppercase px-2 py-0.5 rounded bg-red-500/10"
+            className="tap-target text-[10.5px] text-red-400/80 hover:text-red-400 uppercase px-2 py-0.5 rounded bg-red-500/10"
           >
             Clear All
           </button>
@@ -366,13 +368,13 @@ function MemoryVaultPanel() {
           onKeyDown={(e) => { if (e.key === 'Enter') handleAdd() }}
           placeholder="Add a fact IRIS should remember..."
           aria-label="New memory fact"
-          className="flex-1 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-white placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
+          className="min-h-[40px] flex-1 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-white placeholder:text-white/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-fixed-dim/70"
         />
         <button
           type="button"
           onClick={handleAdd}
           disabled={newFact.trim().length < 4}
-          className="px-3 py-1.5 rounded-lg bg-primary-fixed-dim/20 text-primary-fixed-dim text-[11px] font-bold uppercase disabled:opacity-40"
+          className="min-h-[40px] px-3 py-1.5 rounded-lg bg-primary-fixed-dim/20 text-primary-fixed-dim text-[11px] font-bold uppercase disabled:opacity-40"
         >
           Add
         </button>
@@ -391,7 +393,7 @@ function MemoryVaultPanel() {
                 type="button"
                 aria-label={`Delete memory ${idx + 1}`}
                 onClick={() => setFacts(deleteLongTermMemoryFact(idx))}
-                className="material-symbols-outlined text-white/40 hover:text-red-400 text-sm shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400/70 rounded"
+                className="tap-target material-symbols-outlined text-white/40 hover:text-red-400 text-sm shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400/70 rounded"
               >
                 close
               </button>

@@ -56,7 +56,7 @@ export default function AppLockSection({ expandedSections, toggleSection }) {
             {!hasNotifAccess && (
               <button 
                 onClick={handleRequestAccess}
-                className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500 hover:text-black border border-amber-400/50 rounded font-mono text-[10.5px] uppercase tracking-wider transition-all"
+                className="tap-target px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500 hover:text-black border border-amber-400/50 rounded font-mono text-[10.5px] uppercase tracking-wider transition-all"
               >
                 Enable Access
               </button>
@@ -76,7 +76,7 @@ export default function AppLockSection({ expandedSections, toggleSection }) {
           </div>
           <button
             onClick={() => setShowEnrolled(!showEnrolled)}
-            className="text-[11px] text-white/40 font-mono-data hover:text-white/60"
+            className="tap-target text-[11px] text-white/40 font-mono-data hover:text-white/60"
           >
             {showEnrolled ? 'HIDE' : 'VIEW'}
           </button>
@@ -90,12 +90,12 @@ export default function AppLockSection({ expandedSections, toggleSection }) {
               lockedAppList.map(app => (
                 <div key={app.packageId} className="flex items-center justify-between py-1.5 px-2 rounded-lg bg-white/5">
                   <div className="flex items-center gap-2">
-                    <span className="material-symbols-rounded text-white/40 text-xs">lock</span>
+                    <span className="material-symbols-outlined text-white/40 text-xs">lock</span>
                     <span className="text-[11px] text-white/60 font-mono-data">{app.label}</span>
                   </div>
                   <button
                     onClick={() => toggleAppLock(app.packageId)}
-                    className="text-[10.5px] text-red-400/60 font-mono-data hover:text-red-400"
+                    className="tap-target text-[10.5px] text-red-400/60 font-mono-data hover:text-red-400"
                   >
                     UNLOCK
                   </button>
@@ -114,7 +114,7 @@ export default function AppLockSection({ expandedSections, toggleSection }) {
               <button
                 key={option}
                 onClick={() => handleSetTimeout(option)}
-                className={`py-2 px-3 rounded-lg text-[11px] font-mono-data transition-all ${
+                className={`min-h-[40px] py-2 px-3 rounded-lg text-[11px] font-mono-data transition-all ${
                   timeoutSetting === option
                     ? 'bg-[rgba(var(--primary-rgb),0.2)] text-[var(--primary-color)] border border-[var(--primary-color)]/30'
                     : 'bg-white/5 text-white/40 hover:bg-white/10 border border-transparent'

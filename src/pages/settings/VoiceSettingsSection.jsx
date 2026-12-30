@@ -129,7 +129,7 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
                 setVoiceEngineProvider(p.id)
                 HapticFeedback.light()
               }}
-              className={`p-2 rounded border text-left transition-all active:scale-95 flex flex-col justify-between ${
+              className={`min-h-[40px] p-2 rounded border text-left transition-all active:scale-95 flex flex-col justify-between ${
                 voiceEngineProvider === p.id 
                   ? 'bg-cyan-950/60 border-cyan-400 text-cyan-300 font-bold shadow' 
                   : 'bg-black/30 border-white/10 text-on-surface-variant/60 hover:text-white'
@@ -166,11 +166,11 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
             placeholder="Paste Cartesia API key..."
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
-            className="flex-1 bg-black/60 border border-outline-variant/30 rounded px-2.5 py-1.5 text-[11px] text-cyan-300 placeholder:text-on-surface-variant/30 focus:border-cyan-400 outline-none font-mono"
+            className="min-h-[40px] flex-1 bg-black/60 border border-outline-variant/30 rounded px-2.5 py-1.5 text-[11px] text-cyan-300 placeholder:text-on-surface-variant/30 focus:border-cyan-400 outline-none font-mono"
           />
           <button
             onClick={handleSaveKey}
-            className={`px-3 py-1.5 rounded text-[10px] font-bold font-mono transition-all active:scale-95 shrink-0 border ${
+            className={`min-h-[40px] px-3 py-1.5 rounded text-[10px] font-bold font-mono transition-all active:scale-95 shrink-0 border ${
               isSaved
                 ? 'bg-emerald-500/30 border-emerald-400 text-emerald-300'
                 : 'bg-cyan-500/20 border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/30'
@@ -187,7 +187,7 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
           <button
             onClick={handleTestConnection}
             disabled={testStatus?.loading}
-            className="px-2.5 py-1 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 font-mono text-[10px] font-bold hover:bg-indigo-500/30 active:scale-95 disabled:opacity-50 shrink-0 flex items-center gap-1"
+            className="tap-target px-2.5 py-1 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 font-mono text-[10px] font-bold hover:bg-indigo-500/30 active:scale-95 disabled:opacity-50 shrink-0 flex items-center gap-1"
           >
             <span className="material-symbols-outlined text-[10px]">sensors</span>
             {testStatus?.loading ? 'TESTING...' : 'TEST KEY'}
@@ -234,7 +234,7 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
             <button
               type="button"
               onClick={() => openSystemSettings('assistant')}
-              className="w-full py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-mono font-bold text-[10.5px] uppercase tracking-wider transition-all active:scale-95"
+              className="min-h-[40px] w-full py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-mono font-bold text-[10.5px] uppercase tracking-wider transition-all active:scale-95"
             >
               SET IRIS AS DEFAULT DIGITAL ASSISTANT
             </button>
@@ -250,7 +250,7 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
             <button
               key={v.id}
               onClick={() => handleSelectVoice(v.id, v.label)}
-              className={`p-2 rounded border text-left transition-all active:scale-95 flex flex-col justify-between ${
+              className={`min-h-[40px] p-2 rounded border text-left transition-all active:scale-95 flex flex-col justify-between ${
                 voiceTimbre === v.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim font-bold shadow' : 'bg-black/20 border-outline-variant/20 text-on-surface-variant/70 hover:text-white'
               }`}
             >
@@ -276,7 +276,7 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
               : 'Test the voice after changing it.'}
         </p>
         <button onClick={handlePreview}
-          className="px-3 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold active:scale-95 transition-transform text-[10.5px] shrink-0 flex items-center gap-1">
+          className="min-h-[40px] px-3 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold active:scale-95 transition-transform text-[10.5px] shrink-0 flex items-center gap-1">
           <span className="material-symbols-outlined text-[12px]">play_arrow</span>
           TEST VOICE
         </button>

@@ -7,6 +7,7 @@ import { SecureStorage } from '../utils/secureStorage'
 import { GenAI } from '../components/GenAIPlugin'
 import { getBackendPriorityChain } from '../utils/AIProviderManager'
 import { isNanoOnly, pickPhotoBackend } from '../utils/backendChain'
+import { actionSummary } from '../utils/actionSummary'
 import { askNano, withNanoNotes } from '../utils/nanoClient'
 import { buildNanoSystem } from '../utils/nanoPrompt'
 import { executeDeviceAgentIntent, updateLastAgentReply } from '../utils/aiAgentTools'
@@ -618,7 +619,7 @@ export default function useAIBackend(speakTextFn) {
             }
             return
           }
-          responseText = agentToolContext.replace('\n[REAL-TIME DEVICE OS ACTIONS EXECUTED BY IRIS]:\n', '').replace('\nConfirm these completed hardware/OS actions clearly and concisely in your response.', '')
+          responseText = actionSummary(agentToolContext)
           if (mountedRef.current) {
             setChatLog(prev => prev.map(item => item.id === loadingId ? { ...item, text: responseText, loading: false } : item))
             useAssistantStore.getState().persistSessions()

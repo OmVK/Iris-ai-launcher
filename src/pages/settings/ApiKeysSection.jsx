@@ -162,7 +162,7 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
             <button
               type="button"
               onClick={() => runKeyTest(k)}
-              className="px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/35 text-primary-fixed-dim font-mono text-[10px] font-bold active:scale-95"
+              className="tap-target px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/35 text-primary-fixed-dim font-mono text-[10px] font-bold active:scale-95"
             >
               VERIFY KEY
             </button>
@@ -172,14 +172,14 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
             value={k.value}
             onChange={e => k.onChange(e.target.value)}
             placeholder={k.placeholder}
-            className="bg-black/40 border border-outline-variant/30 rounded px-2.5 py-1.5 text-xs text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim font-mono"
+            className="min-h-[40px] bg-black/40 border border-outline-variant/30 rounded px-2.5 py-1.5 text-xs text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim font-mono"
           />
         </div>
       ))}
 
       <div className="flex gap-2 justify-end pt-1">
-        <button type="button" onClick={handleResetKeys} className="px-3 py-1.5 rounded hover:bg-white/10 text-on-surface-variant text-[11px] font-mono">WIPE KEYS</button>
-        <button type="button" onClick={handleSaveKeys} className="px-4 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[11px] font-bold font-mono active:scale-95 transition-transform">SAVE ALL SECURE KEYS</button>
+        <button type="button" onClick={handleResetKeys} className="min-h-[40px] px-3 py-1.5 rounded hover:bg-white/10 text-on-surface-variant text-[11px] font-mono">WIPE KEYS</button>
+        <button type="button" onClick={handleSaveKeys} className="min-h-[40px] px-4 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[11px] font-bold font-mono active:scale-95 transition-transform">SAVE ALL SECURE KEYS</button>
       </div>
     </div>
   )

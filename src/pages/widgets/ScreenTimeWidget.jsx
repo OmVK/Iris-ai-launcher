@@ -66,7 +66,7 @@ export default function ScreenTimeWidget({ isAppActive = true }) {
               HapticFeedback.light()
               refreshStats()
             }}
-            className="p-1 rounded-lg bg-white/5 hover:bg-white/10 text-white/50 hover:text-white transition-colors"
+            className="tap-target p-1 rounded-lg bg-white/5 hover:bg-white/10 text-white/50 hover:text-white transition-colors"
             title="Refresh Screen Time"
           >
             <span className={`material-symbols-outlined text-xs ${loading ? 'animate-spin' : ''}`}>refresh</span>
@@ -89,7 +89,7 @@ export default function ScreenTimeWidget({ isAppActive = true }) {
               HapticFeedback.light()
               openPermissionSettings('PACKAGE_USAGE_STATS')
             }}
-            className="mt-1 px-3 py-1.5 rounded-lg bg-primary-fixed-dim/20 border border-primary-fixed-dim/50 text-primary-fixed-dim text-[10px] font-mono-data font-bold uppercase tracking-wider active:scale-95 transition-transform"
+            className="min-h-[40px] mt-1 px-3 py-1.5 rounded-lg bg-primary-fixed-dim/20 border border-primary-fixed-dim/50 text-primary-fixed-dim text-[10px] font-mono-data font-bold uppercase tracking-wider active:scale-95 transition-transform"
           >
             ENABLE USAGE ACCESS
           </button>

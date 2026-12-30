@@ -142,7 +142,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
             type="button"
             onClick={handleCheckUpdates}
             disabled={checkingUpdate || downloadProgress !== null}
-            className="w-full py-2 px-3 rounded-xl bg-primary-fixed/15 hover:bg-primary-fixed/25 border border-primary-fixed/35 text-primary-fixed text-[11px] font-bold tracking-wider uppercase transition-all disabled:opacity-50"
+            className="min-h-[40px] w-full py-2 px-3 rounded-xl bg-primary-fixed/15 hover:bg-primary-fixed/25 border border-primary-fixed/35 text-primary-fixed text-[11px] font-bold tracking-wider uppercase transition-all disabled:opacity-50"
           >
             {checkingUpdate ? 'CHECKING...' : 'CHECK FOR UPDATES'}
           </button>
@@ -159,7 +159,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
             <button
               type="button"
               onClick={onTriggerFeatureTour}
-              className="w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/75 text-[11px] font-bold tracking-wider uppercase transition-all"
+              className="min-h-[40px] w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/75 text-[11px] font-bold tracking-wider uppercase transition-all"
             >
               REPLAY FEATURE TOUR
             </button>
@@ -193,7 +193,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
                 type="button"
                 onClick={handleInstallUpdate}
                 disabled={downloadProgress !== null}
-                className="w-full py-1.5 px-3 rounded-lg bg-primary-fixed text-black text-[11px] font-bold uppercase tracking-wider hover:bg-primary-fixed/90 transition-all disabled:opacity-50"
+                className="min-h-[40px] w-full py-1.5 px-3 rounded-lg bg-primary-fixed text-black text-[11px] font-bold uppercase tracking-wider hover:bg-primary-fixed/90 transition-all disabled:opacity-50"
               >
                 {downloadProgress !== null ? `DOWNLOADING ${downloadProgress}%` : isDownloaded ? 'INSTALL NOW' : (updateInfo.isPatch ? 'DOWNLOAD & INSTALL PATCH' : 'DOWNLOAD & INSTALL APK')}
               </button>

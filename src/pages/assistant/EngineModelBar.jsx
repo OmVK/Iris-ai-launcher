@@ -30,21 +30,22 @@ export default function EngineModelBar({
         : 'gemini-nano'
 
   return (
-    <div className="flex items-center gap-1.5 px-2 py-1 bg-black/30 backdrop-blur-xl border border-white/10 rounded-full shadow-lg max-w-full overflow-x-auto no-scrollbar">
+    <div className="flex items-center gap-1.5 px-1 py-1 min-w-0 bg-black/30 backdrop-blur-xl border border-white/10 rounded-full shadow-lg">
       {/* Engine Selector */}
-      <div className="flex items-center bg-white/5 rounded-full px-2 py-0.5 border border-white/5 shrink-0">
-        <ProviderBadge backend={activeBackend} showLabel={false} />
+      <div className="relative flex items-center min-w-0 bg-white/5 rounded-full border border-white/5">
+        <span className="absolute left-2 flex pointer-events-none"><ProviderBadge backend={activeBackend} showLabel={false} /></span>
         <ThemedSelect
           value={activeBackend}
           onChange={e => onSetBackend(e.target.value)}
-          className="appearance-none bg-transparent text-white/90 text-[11px] font-semibold px-1.5 py-0.5 focus:outline-none cursor-pointer"
+          className="tap-target appearance-none min-w-0 h-8 bg-transparent text-white/90 text-[11px] font-semibold pl-5 pr-5 focus:outline-none cursor-pointer"
+          aria-label="AI engine"
         >
           <option value="GEMINI" className="bg-[#0f172a]">Gemini Auto</option>
           <option value="GROQ" className="bg-[#0f172a]">Groq LPU Auto</option>
           <option value="ONDEVICE" className="bg-[#0f172a]">Gemini Nano</option>
           <option value="NVIDIA" className="bg-[#0f172a]">NVIDIA NIM</option>
         </ThemedSelect>
-        <span className="material-symbols-outlined text-[13px] text-white/50 pointer-events-none -ml-1">expand_more</span>
+        <span className="material-symbols-outlined absolute right-1.5 text-[13px] text-white/50 pointer-events-none">expand_more</span>
       </div>
 
       <div
@@ -56,11 +57,11 @@ export default function EngineModelBar({
       </div>
 
       {/* Persona Selector (Defaults to 💬 Chat) */}
-      <div className="relative flex items-center bg-white/5 rounded-full px-2 py-0.5 border border-white/5 shrink-0">
+      <div className="relative flex items-center bg-white/5 rounded-full border border-white/5 shrink-0">
         <ThemedSelect
           value={assistantPersona}
           onChange={e => onSetPersona && onSetPersona(e.target.value)}
-          className="appearance-none bg-transparent text-[var(--primary-color)] text-[11px] font-semibold pr-3.5 py-0.5 focus:outline-none cursor-pointer"
+          className="tap-target appearance-none h-8 bg-transparent text-[var(--primary-color)] text-[11px] font-semibold pl-2 pr-5 focus:outline-none cursor-pointer"
           title="Chat Mode"
         >
           {PERSONAS.map(p => (
@@ -77,7 +78,9 @@ export default function EngineModelBar({
         <button
           type="button"
           onClick={onToggleIncognito}
-          className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold transition-all active:scale-95 shrink-0 border ${
+          aria-label="Incognito mode"
+          aria-pressed={isPrivateSession}
+          className={`tap-target flex items-center justify-center gap-1 h-8 min-w-8 sm:px-2.5 rounded-full text-[11px] font-mono font-bold transition-all active:scale-95 shrink-0 border ${
             isPrivateSession
               ? 'bg-purple-500/25 border-purple-400/60 text-purple-200 shadow-[0_0_12px_rgba(168,85,247,0.4)]'
               : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:bg-white/10'
@@ -85,7 +88,7 @@ export default function EngineModelBar({
           title="Toggle Incognito Mode (Chats & Searches Are Not Saved)"
         >
           <span className="material-symbols-outlined text-[13px]">{isPrivateSession ? 'visibility_off' : 'shield_person'}</span>
-          <span>{isPrivateSession ? 'INCOGNITO ON' : 'INCOGNITO'}</span>
+          <span className="hidden sm:inline">{isPrivateSession ? 'INCOGNITO ON' : 'INCOGNITO'}</span>
         </button>
       )}
 
@@ -93,7 +96,8 @@ export default function EngineModelBar({
       <button
         type="button"
         onClick={onNewChat}
-        className="w-7 h-7 rounded-full bg-[rgba(var(--primary-rgb),0.12)] border border-[rgba(var(--primary-rgb),0.25)] text-[var(--primary-color)] hover:bg-[rgba(var(--primary-rgb),0.22)] active:scale-90 transition-all flex items-center justify-center shrink-0"
+        aria-label="New chat"
+        className="tap-target w-8 h-8 rounded-full bg-[rgba(var(--primary-rgb),0.12)] border border-[rgba(var(--primary-rgb),0.25)] text-[var(--primary-color)] hover:bg-[rgba(var(--primary-rgb),0.22)] active:scale-90 transition-all flex items-center justify-center shrink-0"
         title="Start New Chat"
       >
         <span className="material-symbols-outlined text-[15px]">edit_square</span>

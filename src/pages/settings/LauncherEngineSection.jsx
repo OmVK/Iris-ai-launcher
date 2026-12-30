@@ -22,7 +22,7 @@ export default function LauncherEngineSection({ expandedSections, toggleSection 
             if (res?.alreadyDefault) setIsDefault(true)
             else setIsDefault(false)
           }}
-            className="px-3 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold active:scale-95 transition-transform text-[10.5px] flex items-center gap-1 shrink-0">
+            className="min-h-[40px] px-3 py-1.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim font-bold active:scale-95 transition-transform text-[10.5px] flex items-center gap-1 shrink-0">
             SET AS DEFAULT HOME
           </button>
         </div>

@@ -26,7 +26,7 @@ export default function VaultLockSection({ expandedSections, toggleSection, onRe
           <div className="font-mono-data text-xs">
             <p className="text-[10px] text-on-surface-variant/40 mt-0.5">VAULT REMAINS UNLOCKED DURING THIS SESSION</p>
           </div>
-          <button onClick={onResetVault} className="px-3 py-1.5 rounded bg-error-container/20 border border-error/30 text-error font-mono-data text-[10.5px] font-bold active:scale-95 transition-transform shrink-0">
+          <button onClick={onResetVault} className="min-h-[40px] px-3 py-1.5 rounded bg-error-container/20 border border-error/30 text-error font-mono-data text-[10.5px] font-bold active:scale-95 transition-transform shrink-0">
             LOCK PRIVATE VAULT
           </button>
         </div>
@@ -38,7 +38,7 @@ export default function VaultLockSection({ expandedSections, toggleSection, onRe
           <div className="grid grid-cols-4 gap-1.5">
             {TIMEOUTS.map(t => (
               <button key={t.value} onClick={() => handleAutoLock(t.value)}
-                className={`py-1.5 rounded text-[10px] font-mono-data font-bold uppercase tracking-wider transition-all ${
+                className={`min-h-[40px] py-1.5 rounded text-[10px] font-mono-data font-bold uppercase tracking-wider transition-all ${
                   autoLock === t.value
                     ? 'bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim'
                     : 'bg-black/20 border border-outline-variant/20 text-on-surface-variant/40 hover:text-white'

@@ -35,7 +35,7 @@ const WeatherWidget = memo(function WeatherWidget({
           <button
             type="button"
             onClick={onRefresh}
-            className="bg-primary-fixed-dim/10 border border-primary-fixed-dim/30 hover:bg-primary-fixed-dim/20 rounded-lg px-2 py-0.5 text-[10.5px] text-primary-fixed-dim font-bold uppercase truncate max-w-[130px] flex items-center gap-1 active:scale-95 transition-colors"
+            className="tap-target bg-primary-fixed-dim/10 border border-primary-fixed-dim/30 hover:bg-primary-fixed-dim/20 rounded-lg px-2 py-0.5 text-[10.5px] text-primary-fixed-dim font-bold uppercase max-w-[130px] flex items-center gap-1 active:scale-95 transition-colors"
             title="Tap to refresh weather"
           >
             <span className="truncate">{weatherCity}</span>

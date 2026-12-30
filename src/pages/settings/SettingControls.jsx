@@ -12,8 +12,11 @@ export function SettingToggle({ label, sublabel, icon, value, onChange }) {
       </div>
       <button
         type="button"
+        role="switch"
+        aria-checked={!!value}
+        aria-label={label}
         onClick={() => onChange(!value)}
-        className={`w-9 h-5 shrink-0 ml-3 rounded-full relative transition-colors duration-200 spring-press ${value ? 'bg-primary-fixed-dim/45' : 'bg-white/10'}`}
+        className={`tap-target w-9 h-5 shrink-0 ml-3 rounded-full relative transition-colors duration-200 spring-press ${value ? 'bg-primary-fixed-dim/45' : 'bg-white/10'}`}
       >
         <div
           className="absolute top-[3px] left-[3px] w-3.5 h-3.5 rounded-full bg-white shadow-sm will-change-transform"
@@ -38,6 +41,7 @@ export function SettingSlider({ label, value, onChange, min, max, step, unit, de
         type="range"
         value={value}
         onChange={e => onChange(step ? parseFloat(e.target.value) : parseInt(e.target.value))}
+        aria-label={label}
         className="w-full cyber-slider"
         max={max}
         min={min}
@@ -64,7 +68,7 @@ export function SettingOptionGrid({ options, value, onChange, columns = 3 }) {
         <button
           key={opt.id}
           onClick={() => onChange(opt.id)}
-          className={`p-2 rounded border text-[10.5px] font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
+          className={`min-h-[40px] p-2 rounded border text-[10.5px] font-bold flex items-center gap-1.5 transition-all active:scale-95 ${
             value === opt.id
               ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim shadow-[0_0_8px_rgba(var(--primary-rgb),0.2)]'
               : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'

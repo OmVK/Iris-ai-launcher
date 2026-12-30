@@ -205,7 +205,7 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
               URL.revokeObjectURL(url)
               setExportStatus(`Exported ${crashLogs.length} crash log(s) to ${fileName}`)
             }}
-            className="w-full py-2 rounded-xl bg-white/5 text-white/60 text-[11px] font-mono-data hover:bg-white/10 transition-all"
+            className="min-h-[40px] w-full py-2 rounded-xl bg-white/5 text-white/60 text-[11px] font-mono-data hover:bg-white/10 transition-all"
           >
             EXPORT CRASH LOGS
           </button>
@@ -217,7 +217,7 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
                 setExportStatus('Cleared stored crash logs.')
               } catch {}
             }}
-            className="w-full mt-1.5 py-1.5 rounded-xl bg-white/[0.03] text-white/40 text-[11px] font-mono-data hover:bg-white/10 hover:text-white/70 transition-all"
+            className="min-h-[40px] w-full mt-1.5 py-1.5 rounded-xl bg-white/[0.03] text-white/40 text-[11px] font-mono-data hover:bg-white/10 hover:text-white/70 transition-all"
           >
             CLEAR CRASH LOGS
           </button>

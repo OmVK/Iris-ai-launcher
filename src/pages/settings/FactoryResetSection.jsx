@@ -36,7 +36,7 @@ export default function FactoryResetSection({ expandedSections, toggleSection, o
             {result && <p className="text-[11px] text-primary-fixed-dim mt-1" role="status">{result}</p>}
           </div>
           <button onClick={handleReset}
-            className={`px-3 py-1.5 rounded font-bold active:scale-95 transition-transform text-[10.5px] shrink-0 ${
+            className={`min-h-[40px] px-3 py-1.5 rounded font-bold active:scale-95 transition-transform text-[10.5px] shrink-0 ${
               confirming
                 ? 'bg-error-container/20 border border-error/30 text-error animate-pulse'
                 : 'bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim'

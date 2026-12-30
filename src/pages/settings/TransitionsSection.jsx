@@ -23,7 +23,7 @@ export default function TransitionsSection({ expandedSections, toggleSection, gl
         <p className="text-[10px] text-on-surface-variant/40 uppercase">SELECT SCREEN SWITCH EFFECT</p>
         <div className="grid grid-cols-3 gap-1.5">
           {[{ id: 'SLIDE_UP', label: 'Slide Up' }, { id: 'SLIDE_HORIZONTAL', label: 'Horizontal' }, { id: 'FADE', label: 'Fade In' }, { id: 'ZOOM', label: 'Scale Zoom' }, { id: 'FLIP', label: '3D Flip' }, { id: 'NONE', label: 'None (Crisp)' }].map(effect => (
-            <button key={effect.id} onClick={() => setPageTransitionEffect(effect.id)} className={`py-1.5 px-1 rounded border text-[10px] transition-all active:scale-95 ${pageTransitionEffect === effect.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
+            <button key={effect.id} onClick={() => setPageTransitionEffect(effect.id)} className={`min-h-[40px] py-1.5 px-1 rounded border text-[10px] transition-all active:scale-95 ${pageTransitionEffect === effect.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>
               {effect.label}
             </button>
           ))}

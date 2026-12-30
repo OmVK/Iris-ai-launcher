@@ -116,7 +116,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
             <button
               type="button"
               onClick={() => previewCopilotTrigger()}
-              className="px-2 py-0.5 rounded bg-primary-fixed/15 border border-primary-fixed/40 text-primary-fixed text-[10px] font-bold uppercase tracking-wider active:scale-95"
+              className="tap-target px-2 py-0.5 rounded bg-primary-fixed/15 border border-primary-fixed/40 text-primary-fixed text-[10px] font-bold uppercase tracking-wider active:scale-95"
             >
               Preview Live
             </button>
@@ -134,7 +134,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
                   key={opt.id}
                   type="button"
                   onClick={() => applySetting({ copilotStyle: opt.id })}
-                  className={`p-2 rounded-lg border text-left transition-all ${
+                  className={`min-h-[40px] p-2 rounded-lg border text-left transition-all ${
                     active
                       ? 'bg-primary-fixed/20 border-primary-fixed text-primary-fixed shadow-[0_0_10px_rgba(var(--primary-rgb),0.2)]'
                       : 'bg-white/5 border-white/10 text-white/60 hover:text-white'
@@ -156,7 +156,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
             <button
               type="button"
               onClick={() => openSystemSettings('accessibility')}
-              className="px-2 py-1 rounded bg-amber-400 text-black font-bold text-[10px] uppercase tracking-wider shrink-0"
+              className="tap-target px-2 py-1 rounded bg-amber-400 text-black font-bold text-[10px] uppercase tracking-wider shrink-0"
             >
               ENABLE
             </button>
@@ -182,7 +182,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
             <button
               type="button"
               onClick={handleSaveBio}
-              className="px-2 py-0.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[10px] font-bold active:scale-95"
+              className="tap-target px-2 py-0.5 rounded bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[10px] font-bold active:scale-95"
             >
               {bioSaved ? 'SAVED!' : 'SAVE PROFILE'}
             </button>
@@ -192,7 +192,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
             value={settings.userName || ''}
             onChange={(e) => setSettings((prev) => ({ ...prev, userName: e.target.value }))}
             placeholder="Your name or @mention aliases (e.g. Om, Alex)"
-            className="w-full bg-black/40 border border-outline-variant/30 rounded px-2.5 py-1.5 text-[10.5px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim font-mono-data"
+            className="min-h-[40px] w-full bg-black/40 border border-outline-variant/30 rounded px-2.5 py-1.5 text-[10.5px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim font-mono-data"
           />
           <textarea
             rows={2}

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 import WallpaperThemeSection from './settings/WallpaperThemeSection'
 import IrisAssistantHubSection from './settings/IrisAssistantHubSection'
@@ -15,6 +15,9 @@ import BackupRestoreSection from './settings/BackupRestoreSection'
 import GestureSettingsSection from './settings/GestureSettingsSection'
 import AppLockSection from './settings/AppLockSection'
 import AdvancedSection from './settings/AdvancedSection'
+import { SettingsSearchBox, SettingsSearchResults } from './settings/SettingsSearch'
+import { searchSettings } from '../utils/settingsIndex'
+import { revealSetting } from '../utils/revealSetting'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppStore } from '../stores/appStore'
 
@@ -50,28 +53,34 @@ export default function Settings({
     gestures: false, appLock: false, backupRestore: false, advanced: false,
   })
   const [settingsSearch, setSettingsSearch] = useState('')
-  const [searchCollapsed, setSearchCollapsed] = useState({})
+  const [target, setTarget] = useState(null)
+  const settingsScrollRef = useRef(null)
+  useRubberBandOverscroll(settingsScrollRef, true)
+
+  const results = useMemo(
+    () => searchSettings(settingsSearch, { hiddenSections: isVaultUnlocked ? [] : ['vaultLock'] }),
+    [settingsSearch, isVaultUnlocked]
+  )
+  const openSetting = useCallback((setting) => {
+    document.activeElement?.blur()
+    setSettingsSearch('')
+    setExpandedSections({ [setting.section]: true })
+    setTarget({ ...setting })
+  }, [])
+
   const pageTarget = useAppStore(s => s.pageTarget)
   useEffect(() => {
     if (!pageTarget) return
     useAppStore.getState().setPageTarget(null)
-    setSettingsSearch(pageTarget)
-  }, [pageTarget])
-  const settingsScrollRef = useRef(null)
-  useRubberBandOverscroll(settingsScrollRef, true)
+    const [first] = searchSettings(pageTarget)
+    if (first) openSetting(first)
+    else setSettingsSearch(pageTarget)
+  }, [pageTarget, openSetting])
 
-  const q = settingsSearch.trim().toLowerCase()
-  const toggleSection = (key) => {
-    if (q) {
-      setSearchCollapsed(prev => ({ ...prev, [key]: !prev[key] }))
-      return
-    }
-    setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }))
-  }
-  const matchesFilter = (keywords) => !q || keywords.toLowerCase().includes(q)
-  const effectiveExpanded = q
-    ? Object.fromEntries(Object.keys(expandedSections).map((k) => [k, !searchCollapsed[k]]))
-    : expandedSections
+  useEffect(() => (target ? revealSetting(settingsScrollRef.current, target) : undefined), [target])
+
+  const isSearching = settingsSearch.trim() !== ''
+  const toggleSection = (key) => setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }))
 
   return (
     <div ref={settingsScrollRef} className="relative flex-1 flex flex-col pt-4 pb-28 px-margin z-10 select-none overflow-y-auto no-scrollbar space-y-4">
@@ -80,89 +89,51 @@ export default function Settings({
         <p className="font-mono-data text-[10.5px] text-on-surface-variant/40 mt-1 uppercase">MAKE IRIS YOUR OWN</p>
       </div>
 
-      <div className="glass-chip glass-border rounded-xl px-3.5 py-2 flex items-center gap-2.5 border border-white/10">
-        <span className="material-symbols-outlined text-primary-fixed-dim text-sm">search</span>
-        <input
-          type="text"
-          value={settingsSearch}
-          onChange={e => {
-            setSettingsSearch(e.target.value)
-            if (!e.target.value.trim()) setSearchCollapsed({})
-          }}
-          placeholder="Search settings (AI, Copilot, Theme, Gestures, Vault, Backup...)"
-          className="bg-transparent border-none focus:outline-none w-full text-[11px] font-mono-data text-white placeholder:text-white/35"
-        />
-        {settingsSearch && (
-          <button type="button" onClick={() => { setSettingsSearch(''); setSearchCollapsed({}) }} className="material-symbols-outlined text-white/50 hover:text-white text-sm">close</button>
-        )}
-      </div>
+      <SettingsSearchBox value={settingsSearch} onChange={setSettingsSearch} />
 
-      {matchesFilter('iris home ai assistant wake roles voice tts api keys gemini groq nvidia model wrist shake hey iris dock hold speech pitch rate speed spoken replies haptic vibration drawer search memory web search incognito default launcher') && (
-        <IrisAssistantHubSection
-          expandedSections={effectiveExpanded}
-          toggleSection={toggleSection}
-          llmBackend={llmBackend}
-          setLlmBackend={setLlmBackend}
-          geminiModel={geminiModel}
-          setGeminiModel={setGeminiModel}
-          geminiKey={geminiKey}
-          setGeminiKey={setGeminiKey}
-          groqKey={groqKey}
-          setGroqKey={setGroqKey}
-          voicePitch={voicePitch}
-          setVoicePitch={setVoicePitch}
-          voiceRate={voiceRate}
-          setVoiceRate={setVoiceRate}
-          showDrawerSearch={showDrawerSearch}
-          setShowDrawerSearch={setShowDrawerSearch}
-        />
-      )}
-      {matchesFilter('copilot automatic replies suggestions privacy floating pull tab keyboard reply summarize vision clipboard persona opacity auto-hide timeout pill size edge writing style') && (
-        <CopilotSettingsSection expandedSections={effectiveExpanded} toggleSection={toggleSection} />
-      )}
-      {matchesFilter('wallpaper theme color live wallpaper dynamic material you photo blur vignette daily rotation presets') && (
-        <WallpaperThemeSection expandedSections={effectiveExpanded} toggleSection={toggleSection} themeColor={themeColor} setThemeColor={setThemeColor} wallpaper={wallpaper} setWallpaper={setWallpaper} hasCustomWallpaper={hasCustomWallpaper} activeLiveWallpaper={activeLiveWallpaper} setActiveLiveWallpaper={setActiveLiveWallpaper} glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} />
-      )}
-      {matchesFilter('layout config dpi zoom grid columns rows icon size text size dock background drawer home pages dynamic island camera cutout notch position') && (
-        <LayoutConfigSection expandedSections={effectiveExpanded} toggleSection={toggleSection} dpiScale={dpiScale} setDpiScale={setDpiScale} gridColumns={gridColumns} setGridColumns={setGridColumns} gridRows={gridRows} setGridRows={setGridRows} layoutStyle={layoutStyle} setLayoutStyle={setLayoutStyle} homeIconSize={homeIconSize} setHomeIconSize={setHomeIconSize} drawerIconSize={drawerIconSize} setDrawerIconSize={setDrawerIconSize} drawerTextSize={drawerTextSize} setDrawerTextSize={setDrawerTextSize} homeTextSize={homeTextSize} setHomeTextSize={setHomeTextSize} drawerLayout={drawerLayout} setDrawerLayout={setDrawerLayout} dockColumns={dockColumns} setDockColumns={setDockColumns} dockBackground={dockBackground} setDockBackground={setDockBackground} homePages={homePages} setHomePages={setHomePages} />
-      )}
-      {matchesFilter('app icons icon pack custom icon zip') && (
-        <AppIconsSection expandedSections={effectiveExpanded} toggleSection={toggleSection} installedApps={installedApps} />
-      )}
-      {matchesFilter('transitions animation speed easing spring screen effect icon theme style') && (
-        <TransitionsSection expandedSections={effectiveExpanded} toggleSection={toggleSection} globalIconTheme={globalIconTheme} setGlobalIconTheme={setGlobalIconTheme} pageTransitionEffect={pageTransitionEffect} setPageTransitionEffect={setPageTransitionEffect} pageTransitionSpeed={pageTransitionSpeed} setPageTransitionSpeed={setPageTransitionSpeed} pageTransitionEasing={pageTransitionEasing} setPageTransitionEasing={setPageTransitionEasing} />
-      )}
-      {matchesFilter('tweaks display app labels 24h 24-hour clock fullscreen status bar dark glass opacity notification popups dots badges haptics vibration') && (
-        <TweaksSection expandedSections={effectiveExpanded} toggleSection={toggleSection} glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} showAppLabels={showAppLabels} setShowAppLabels={setShowAppLabels} use24HourClock={use24HourClock} setUse24HourClock={setUse24HourClock} fullscreenActive={fullscreenActive} setFullscreenActive={setFullscreenActive} darkGlassTheme={darkGlassTheme} setDarkGlassTheme={setDarkGlassTheme} notifPopupsEnabled={notifPopupsEnabled} setNotifPopupsEnabled={setNotifPopupsEnabled} />
-      )}
+      {isSearching ? <SettingsSearchResults results={results} onOpen={openSetting} /> : (
+        <>
+          <IrisAssistantHubSection
+            expandedSections={expandedSections}
+            toggleSection={toggleSection}
+            openTab={target?.tab ? target : null}
+            llmBackend={llmBackend}
+            setLlmBackend={setLlmBackend}
+            geminiModel={geminiModel}
+            setGeminiModel={setGeminiModel}
+            geminiKey={geminiKey}
+            setGeminiKey={setGeminiKey}
+            groqKey={groqKey}
+            setGroqKey={setGroqKey}
+            voicePitch={voicePitch}
+            setVoicePitch={setVoicePitch}
+            voiceRate={voiceRate}
+            setVoiceRate={setVoiceRate}
+            showDrawerSearch={showDrawerSearch}
+            setShowDrawerSearch={setShowDrawerSearch}
+          />
+          <CopilotSettingsSection expandedSections={expandedSections} toggleSection={toggleSection} />
+          <WallpaperThemeSection expandedSections={expandedSections} toggleSection={toggleSection} themeColor={themeColor} setThemeColor={setThemeColor} wallpaper={wallpaper} setWallpaper={setWallpaper} hasCustomWallpaper={hasCustomWallpaper} activeLiveWallpaper={activeLiveWallpaper} setActiveLiveWallpaper={setActiveLiveWallpaper} glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} />
+          <LayoutConfigSection expandedSections={expandedSections} toggleSection={toggleSection} dpiScale={dpiScale} setDpiScale={setDpiScale} gridColumns={gridColumns} setGridColumns={setGridColumns} gridRows={gridRows} setGridRows={setGridRows} layoutStyle={layoutStyle} setLayoutStyle={setLayoutStyle} homeIconSize={homeIconSize} setHomeIconSize={setHomeIconSize} drawerIconSize={drawerIconSize} setDrawerIconSize={setDrawerIconSize} drawerTextSize={drawerTextSize} setDrawerTextSize={setDrawerTextSize} homeTextSize={homeTextSize} setHomeTextSize={setHomeTextSize} drawerLayout={drawerLayout} setDrawerLayout={setDrawerLayout} dockColumns={dockColumns} setDockColumns={setDockColumns} dockBackground={dockBackground} setDockBackground={setDockBackground} homePages={homePages} setHomePages={setHomePages} />
+          <AppIconsSection expandedSections={expandedSections} toggleSection={toggleSection} installedApps={installedApps} />
+          <TransitionsSection expandedSections={expandedSections} toggleSection={toggleSection} globalIconTheme={globalIconTheme} setGlobalIconTheme={setGlobalIconTheme} pageTransitionEffect={pageTransitionEffect} setPageTransitionEffect={setPageTransitionEffect} pageTransitionSpeed={pageTransitionSpeed} setPageTransitionSpeed={setPageTransitionSpeed} pageTransitionEasing={pageTransitionEasing} setPageTransitionEasing={setPageTransitionEasing} />
+          <TweaksSection expandedSections={expandedSections} toggleSection={toggleSection} glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} showAppLabels={showAppLabels} setShowAppLabels={setShowAppLabels} use24HourClock={use24HourClock} setUse24HourClock={setUse24HourClock} fullscreenActive={fullscreenActive} setFullscreenActive={setFullscreenActive} darkGlassTheme={darkGlassTheme} setDarkGlassTheme={setDarkGlassTheme} notifPopupsEnabled={notifPopupsEnabled} setNotifPopupsEnabled={setNotifPopupsEnabled} />
 
-      <div className="border-t border-white/5 pt-4">
-        <p className="text-[10.5px] text-white/20 font-mono-data mb-3 uppercase">System Configuration</p>
-      </div>
+          <div className="border-t border-white/5 pt-4">
+            <p className="text-[10.5px] text-white/20 font-mono-data mb-3 uppercase">System Configuration</p>
+          </div>
 
-      {matchesFilter('gestures swipe double tap long press two finger pinch dock hold') && (
-        <GestureSettingsSection expandedSections={effectiveExpanded} toggleSection={toggleSection} installedApps={installedApps} />
-      )}
-      {matchesFilter('app lock timeout security privacy chrono pin biometric screen off notification shield') && (
-        <AppLockSection expandedSections={effectiveExpanded} toggleSection={toggleSection} />
-      )}
-      {matchesFilter('backup restore automatic daily weekly monthly folder export import json password encrypt factory reset') && (
-        <BackupRestoreSection expandedSections={effectiveExpanded} toggleSection={toggleSection} />
-      )}
-      {matchesFilter('advanced developer debug accessibility permissions crash logs haptic vibration notification popups overlay usage') && (
-        <AdvancedSection expandedSections={effectiveExpanded} toggleSection={toggleSection} />
-      )}
-      {matchesFilter('power save battery performance mode live wallpaper blur') && (
-        <PowerSaveSection expandedSections={effectiveExpanded} toggleSection={toggleSection} powerSaveMode={powerSaveMode} setPowerSaveMode={setPowerSaveMode} />
-      )}
-      {matchesFilter('factory reset apps wipe defaults hidden home') && (
-        <FactoryResetSection expandedSections={effectiveExpanded} toggleSection={toggleSection} onResetApps={onResetApps} />
-      )}
-      {isVaultUnlocked && matchesFilter('vault lock chrono auto lock security') && (
-        <VaultLockSection expandedSections={effectiveExpanded} toggleSection={toggleSection} onResetVault={onResetVault} />
-      )}
-      {matchesFilter('about version feature tour info check for updates automatic patch') && (
-        <AboutSection expandedSections={effectiveExpanded} toggleSection={toggleSection} onTriggerFeatureTour={onTriggerFeatureTour} />
+          <GestureSettingsSection expandedSections={expandedSections} toggleSection={toggleSection} installedApps={installedApps} />
+          <AppLockSection expandedSections={expandedSections} toggleSection={toggleSection} />
+          <BackupRestoreSection expandedSections={expandedSections} toggleSection={toggleSection} />
+          <AdvancedSection expandedSections={expandedSections} toggleSection={toggleSection} />
+          <PowerSaveSection expandedSections={expandedSections} toggleSection={toggleSection} powerSaveMode={powerSaveMode} setPowerSaveMode={setPowerSaveMode} />
+          <FactoryResetSection expandedSections={expandedSections} toggleSection={toggleSection} onResetApps={onResetApps} />
+          {isVaultUnlocked && (
+            <VaultLockSection expandedSections={expandedSections} toggleSection={toggleSection} onResetVault={onResetVault} />
+          )}
+          <AboutSection expandedSections={expandedSections} toggleSection={toggleSection} onTriggerFeatureTour={onTriggerFeatureTour} />
+        </>
       )}
     </div>
   )
