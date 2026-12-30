@@ -170,7 +170,7 @@ IRIS v5.3.0 introduces an expandable cybernetic Dynamic Island notch, real-time 
 IRIS v5.2.0 delivers comprehensive cryptographic, privacy, and architectural enhancements:
 - **On-Device Notification PII Redaction**: Automatic real-time regex sanitization in `IrisNotificationListenerService.java` redacting OTPs, 2FA codes, account tokens, credit cards, emails, phone numbers, crypto addresses, and UPI IDs before dispatch.
 - **Hardware-Backed AES-256 GCM Storage**: AndroidKeyStore integration with PBKDF2 (SHA-256, 310,000 iterations) fallback derivation and non-extractable keys.
-- **Biometric & Chrono Lockout Shield**: Dynamic time-synced PIN verification paired with a 5-attempt threshold and native 30-second brute-force cooldown.
+- **Biometric & Chrono Lockout Shield**: Personal PIN with a 5-attempt threshold and a native cooldown that grows from 30 seconds to 15 minutes.
 - **Native Vault Token Binding**: High-entropy `UUID.randomUUID()` tokens with immediate auto-revocation upon screen-off or app suspension.
 - **Prompt Injection Delimiter Isolation**: External RAG documents and live web search data encapsulated in `<untrusted_context>` tags with strict system override prevention.
 - **Content Security Policy (CSP)**: Strict WebView CSP restricting network transport to verified HTTPS and local loopback RPCs.
@@ -227,7 +227,7 @@ IRIS includes advanced security measures:
 - **Threat Logs**: Silently capture photos of unauthorized Vault access attempts.
 - **AES-GCM-256 Encryption**: Web Crypto API with non-extractable keys for secure API key and vault storage.
 - **Biometric Authentication**: Fingerprint/face unlock for the Private Vault.
-- **Chrono PIN Lock**: Time-based PIN system for vault access.
+- **Chrono PIN Lock**: Personal 4-digit PIN for vault access. If you skip it during setup, the first unlock uses the current time (HHMM), then asks you to create one.
 - **Hardened Network Config**: Cleartext HTTP disabled globally (loopback-only whitelist), cloud backup disabled.
 - **No eval()**: The built-in calculator uses a tokenizer/parser (`safeMath.js`).
 

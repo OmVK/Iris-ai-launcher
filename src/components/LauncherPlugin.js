@@ -74,9 +74,9 @@ export async function getInstalledApps() {
             icon: await downsampleIcon(app.icon || 'rocket_launch'),
             cat: app.category || 'COMMUNICATION',
             isHome: false,
-            version: app.version || '1.0.0',
+            version: app.version || '',
             permissions: app.permissions || 'STORAGE',
-            storageSize: app.size || '12.4 MB'
+            storageSize: app.size || ''
           })))
 
         return nativeMapped
@@ -397,6 +397,7 @@ export async function authorizeVaultSession() {
       return await NativeLauncher.authorizeVaultSession()
     } catch (e) {
       console.error("Failed to authorize vault session", e)
+      return { authorized: false }
     }
   }
   return { authorized: true }
@@ -423,6 +424,12 @@ export async function isVaultSessionActive() {
     }
   }
   return true
+}
+
+export async function getVaultLockoutMs() {
+  if (!isNative) return 0
+  const result = await NativeLauncher.getVaultLockout()
+  return result?.remainingLockoutMs || 0
 }
 
 export async function recordFailedVaultAttempt() {
@@ -552,7 +559,16 @@ export async function getSystemStats() {
       console.error("Native getSystemStats failed", e)
     }
   }
-  return { memTotal: 0, memUsed: 0, memAvailable: 0, cpuTemp: 35.0 }
+  return { memTotal: 0, memUsed: 0, memAvailable: 0, cpuTemp: null }
+}
+
+export async function getSignalLevel() {
+  if (!isNative) return null
+  try {
+    return await NativeLauncher.getSignalLevel()
+  } catch {
+    return null
+  }
 }
 
 export async function getDeviceOemInfo() {
@@ -1001,18 +1017,7 @@ export async function cycleRingerMode() {
 }
 
 export async function getScreenTimeStats() {
-  if (!isNative) {
-    return {
-      granted: true,
-      totalScreenTimeMs: 13320000,
-      apps: [
-        { packageId: 'com.whatsapp', label: 'WhatsApp', usageMs: 5400000, minutes: 90, percentage: 41, icon: 'chat' },
-        { packageId: 'com.google.android.youtube', label: 'YouTube', usageMs: 4200000, minutes: 70, percentage: 32, icon: 'play_circle' },
-        { packageId: 'com.android.chrome', label: 'Chrome', usageMs: 2400000, minutes: 40, percentage: 18, icon: 'globe' },
-        { packageId: 'com.spotify.music', label: 'Spotify', usageMs: 1320000, minutes: 22, percentage: 9, icon: 'music_note' },
-      ],
-    }
-  }
+  if (!isNative) return { granted: false, totalScreenTimeMs: 0, apps: [] }
   try {
     const res = await NativeLauncher.getScreenTimeStats()
     return res || { granted: false, totalScreenTimeMs: 0, apps: [] }
@@ -1251,18 +1256,7 @@ export async function executeSystemAction(action, param = '', speaker = false) {
 
 
 export async function getDeviceSecurityPosture() {
-  if (!isNative) {
-    return {
-      isScreenLockSecure: true,
-      isStorageEncrypted: true,
-      isDevOptionsEnabled: false,
-      isAdbEnabled: false,
-      isRootDetected: false,
-      androidVersion: '14.0 (Web Simulation)',
-      deviceModel: 'IRIS Cybernetic Terminal',
-      brand: 'IRIS'
-    }
-  }
+  if (!isNative) return null
   try {
     return await NativeLauncher.getDeviceSecurityPosture()
   } catch (e) {

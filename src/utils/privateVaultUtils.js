@@ -4,12 +4,20 @@ const MEDIA_EXT_RE = /\.(jpg|jpeg|png|webp|heic|mp4|webm|mov|m4a|aac|mp3|wav)$/i
 const VIDEO_EXT_RE = /\.(mp4|webm|mov)$/i
 const AUDIO_EXT_RE = /\.(m4a|aac|mp3|wav)$/i
 
+export function isEncryptedVaultFile(name) {
+  return typeof name === 'string' && name.endsWith('.enc')
+}
+
+export function originalVaultName(name) {
+  return String(name || '').trim().replace(/\.enc$/, '')
+}
+
 export function isVaultMediaFile(name) {
-  return typeof name === 'string' && MEDIA_EXT_RE.test(name.trim())
+  return typeof name === 'string' && MEDIA_EXT_RE.test(originalVaultName(name))
 }
 
 export function classifyVaultMediaType(name) {
-  const s = String(name || '').trim()
+  const s = originalVaultName(name)
   if (VIDEO_EXT_RE.test(s)) return 'video'
   if (AUDIO_EXT_RE.test(s)) return 'audio'
   return 'photo'
@@ -31,7 +39,7 @@ export function buildVaultFileName(originalName, nowMs = Date.now(), index = 0) 
 }
 
 export function getVaultMimeType(name) {
-  const lower = String(name || '').trim().toLowerCase()
+  const lower = originalVaultName(name).toLowerCase()
   if (lower.endsWith('.png')) return 'image/png'
   if (lower.endsWith('.webp')) return 'image/webp'
   if (lower.endsWith('.heic')) return 'image/heic'

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
+import { Filesystem, Directory } from '@capacitor/filesystem'
+import { readThreatPhoto, encryptExistingMedia, THREAT_DIR } from '../utils/vaultMedia'
 
 export default function ThreatLogs() {
   const [threats, setThreats] = useState([])
@@ -9,22 +10,20 @@ export default function ThreatLogs() {
   useEffect(() => {
     const fetchThreats = async () => {
       try {
-        const res = await Filesystem.readdir({ path: 'Iris_Threats', directory: Directory.Data })
-        const files = res.files.filter(f => (f.name.startsWith('Threat_') || f.name.startsWith('Private_Threat_')) && f.name.endsWith('.txt'))
-        
+        await encryptExistingMedia()
+        const res = await Filesystem.readdir({ path: THREAT_DIR, directory: Directory.Data })
+        const files = res.files.filter(f => /^(Private_)?Threat_.*\.(txt|enc)$/.test(f.name))
+
         const loadedThreats = []
         for (const f of files) {
-          const fileData = await Filesystem.readFile({
-            path: `Iris_Threats/${f.name}`,
-            directory: Directory.Data,
-            encoding: Encoding.UTF8
-          })
-          
-          let timeLabel = f.name.replace('Private_Threat_', 'Private: ').replace('Threat_', '').replace('.txt', '').replace(/-/g, ':')
+          const image = await readThreatPhoto(f.name).catch(() => null)
+          if (!image) continue
+
+          let timeLabel = f.name.replace('Private_Threat_', 'Private: ').replace('Threat_', '').replace(/\.(txt|enc)$/, '').replace(/-/g, ':')
           loadedThreats.push({
             id: f.name,
             time: timeLabel,
-            image: fileData.data
+            image
           })
         }
         

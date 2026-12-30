@@ -5,6 +5,7 @@ import './index.css'
 import { Preferences } from '@capacitor/preferences'
 import { useAIStore } from './stores/aiStore'
 import { isProtectedKey } from './utils/secureStorage'
+import { encryptExistingMedia } from './utils/vaultMedia'
 
 window.useGlobalHudIcons = localStorage.getItem('use_global_hud_icons') !== 'false'
 
@@ -28,7 +29,7 @@ function setupStorageBridge() {
   const originalRemoveItem = localStorage.removeItem
   localStorage.removeItem = function (key) {
     originalRemoveItem.apply(this, arguments)
-    if (!isProtectedKey(key)) {
+    if (!key.startsWith('CapacitorStorage') && !isProtectedKey(key)) {
       Preferences.remove({ key }).catch(console.error)
     }
   }
@@ -71,7 +72,10 @@ async function hydrateAsyncState() {
     console.error('Failed to initialize capacitor preferences bridge', e)
   }
 
-  scheduleIdle(() => deferBackgroundSync())
+  scheduleIdle(() => {
+    deferBackgroundSync()
+    encryptExistingMedia()
+  })
 }
 
 async function deferBackgroundSync() {

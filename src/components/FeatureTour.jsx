@@ -52,7 +52,7 @@ const STEPS = [
   {
     title: 'PRIVATE VAULT',
     subtitle: 'ENCRYPTED STORAGE',
-    description: 'Lock apps and files behind a time-based PIN (HHMM format) and biometric authentication. Failed attempts trigger silent threat photo capture.',
+    description: 'Lock apps and files behind a personal PIN and biometric authentication. Failed attempts trigger silent threat photo capture.',
     icon: 'lock',
     color: '#ffd740',
     highlight: 'vault',

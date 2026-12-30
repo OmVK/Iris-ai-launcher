@@ -36,7 +36,7 @@ export default function IrisVaultHub({ glassBg, onNavigate, onTriggerChronoLock,
     {
       id: 'chrono_key',
       name: 'Chrono Key',
-      desc: 'Dynamic Time-based PIN Keypad & Biometric Authenticator',
+      desc: 'Personal PIN Keypad & Biometric Authenticator',
       icon: 'password',
       color: '#a855f7',
       badge: 'PIN / BIOMETRIC',

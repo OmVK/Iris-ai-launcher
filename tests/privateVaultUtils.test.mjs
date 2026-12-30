@@ -34,3 +34,14 @@ test('getVaultMimeType maps image, video, and audio extensions accurately', asyn
   assert.equal(getVaultMimeType('clip.mp4'), 'video/mp4')
   assert.equal(getVaultMimeType('note.m4a'), 'audio/mp4')
 })
+
+test('encrypted vault files keep the type of the original file', async () => {
+  const { getVaultMimeType, isEncryptedVaultFile, originalVaultName } = await import('../src/utils/privateVaultUtils.js')
+  assert.equal(isVaultMediaFile('clip.mp4.enc'), true)
+  assert.equal(isVaultMediaFile('clip.mp4.enc.part'), false)
+  assert.equal(isVaultMediaFile('Threat.enc'), false)
+  assert.equal(classifyVaultMediaType('clip.mp4.enc'), 'video')
+  assert.equal(getVaultMimeType('photo.png.enc'), 'image/png')
+  assert.equal(originalVaultName('photo.png.enc'), 'photo.png')
+  assert.equal(isEncryptedVaultFile('photo.png'), false)
+})

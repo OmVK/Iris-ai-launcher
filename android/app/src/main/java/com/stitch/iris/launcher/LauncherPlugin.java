@@ -710,10 +710,26 @@ public class LauncherPlugin extends Plugin {
 
     private static volatile long vaultAuthTimestamp = 0;
     private static String currentVaultToken = null;
-    private static int failedVaultAttempts = 0;
-    private static long vaultLockoutUntil = 0;
+    private final java.util.concurrent.ExecutorService vaultReadExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final long MAX_LOCKOUT_MS = 15 * 60 * 1000;
     private static final long VAULT_SESSION_TIMEOUT_MS = 15 * 60 * 1000;
     public static volatile boolean suppressNextStopVaultRevoke = false;
+
+    private android.content.SharedPreferences getVaultLockPrefs() {
+        return getContext().getSharedPreferences("iris_vault_lock", Context.MODE_PRIVATE);
+    }
+
+    private long getRemainingLockoutMs() {
+        long remaining = getVaultLockPrefs().getLong("lockoutUntil", 0) - System.currentTimeMillis();
+        return Math.max(0, Math.min(remaining, MAX_LOCKOUT_MS));
+    }
+
+    @PluginMethod
+    public synchronized void getVaultLockout(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("remainingLockoutMs", getRemainingLockoutMs());
+        call.resolve(ret);
+    }
 
     public static boolean isVaultSessionActive() {
         return (System.currentTimeMillis() - vaultAuthTimestamp) <= VAULT_SESSION_TIMEOUT_MS && currentVaultToken != null;
@@ -721,15 +737,14 @@ public class LauncherPlugin extends Plugin {
 
     @PluginMethod
     public synchronized void authorizeVaultSession(PluginCall call) {
-        if (System.currentTimeMillis() < vaultLockoutUntil) {
-            long remaining = vaultLockoutUntil - System.currentTimeMillis();
+        long remaining = getRemainingLockoutMs();
+        if (remaining > 0) {
             call.reject("Vault locked out. Please wait " + (remaining / 1000) + "s.");
             return;
         }
         vaultAuthTimestamp = System.currentTimeMillis();
         currentVaultToken = java.util.UUID.randomUUID().toString();
-        failedVaultAttempts = 0;
-        vaultLockoutUntil = 0;
+        getVaultLockPrefs().edit().clear().apply();
 
         JSObject ret = new JSObject();
         ret.put("authorized", true);
@@ -740,15 +755,19 @@ public class LauncherPlugin extends Plugin {
 
     @PluginMethod
     public synchronized void recordFailedVaultAttempt(PluginCall call) {
-        failedVaultAttempts++;
-        if (failedVaultAttempts >= 5) {
-            vaultLockoutUntil = System.currentTimeMillis() + 30000;
+        int failedAttempts = getVaultLockPrefs().getInt("failedAttempts", 0) + 1;
+        long lockoutMs = 0;
+        if (failedAttempts >= 5) {
+            lockoutMs = Math.min(MAX_LOCKOUT_MS, 30000L << Math.min(failedAttempts - 5, 10));
         }
+        getVaultLockPrefs().edit()
+                .putInt("failedAttempts", failedAttempts)
+                .putLong("lockoutUntil", System.currentTimeMillis() + lockoutMs)
+                .commit();
         JSObject ret = new JSObject();
-        boolean locked = System.currentTimeMillis() < vaultLockoutUntil;
-        ret.put("lockedOut", locked);
-        ret.put("failedAttempts", failedVaultAttempts);
-        ret.put("remainingLockoutMs", Math.max(0, vaultLockoutUntil - System.currentTimeMillis()));
+        ret.put("lockedOut", lockoutMs > 0);
+        ret.put("failedAttempts", failedAttempts);
+        ret.put("remainingLockoutMs", lockoutMs);
         call.resolve(ret);
     }
 
@@ -830,6 +849,47 @@ public class LauncherPlugin extends Plugin {
         }
     }
 
+    private long getApkSizeBytes(android.content.pm.ApplicationInfo appInfo) {
+        if (appInfo == null) return 0;
+        long total = appInfo.sourceDir != null ? new File(appInfo.sourceDir).length() : 0;
+        if (appInfo.splitSourceDirs != null) {
+            for (String split : appInfo.splitSourceDirs) total += new File(split).length();
+        }
+        return total;
+    }
+
+    private boolean isTransportActive(android.net.ConnectivityManager cm, int transport) {
+        for (android.net.Network network : cm.getAllNetworks()) {
+            android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+            if (caps != null && caps.hasTransport(transport) && !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) return true;
+        }
+        return false;
+    }
+
+    @PluginMethod
+    public void getSignalLevel(PluginCall call) {
+        JSObject ret = new JSObject();
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (isTransportActive(cm, android.net.NetworkCapabilities.TRANSPORT_WIFI)) {
+                ret.put("type", "WI-FI");
+                android.net.wifi.WifiManager wifi = (android.net.wifi.WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                int rssi = wifi.getConnectionInfo().getRssi();
+                if (rssi > -127 && rssi < 0) ret.put("level", android.net.wifi.WifiManager.calculateSignalLevel(rssi, 5));
+            } else if (isTransportActive(cm, android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                ret.put("type", "MOBILE");
+                if (Build.VERSION.SDK_INT >= 28) {
+                    android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) getContext().getSystemService(Context.TELEPHONY_SERVICE);
+                    android.telephony.SignalStrength strength = tm != null ? tm.getSignalStrength() : null;
+                    if (strength != null) ret.put("level", strength.getLevel());
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Signal level unavailable", e);
+        }
+        call.resolve(ret);
+    }
+
     @PluginMethod
     public void getInstalledApps(PluginCall call) {
         new Thread(() -> {
@@ -904,7 +964,7 @@ public class LauncherPlugin extends Plugin {
                     }
                 }
 
-                StringBuilder signatureBuilder = new StringBuilder("v3|");
+                StringBuilder signatureBuilder = new StringBuilder("v4|");
                 for (DiscoveredProfileApp item : discovered) {
                     signatureBuilder.append(item.appKey).append("_").append(item.lastUpdateTime).append("|");
                 }
@@ -1007,10 +1067,14 @@ public class LauncherPlugin extends Plugin {
                     }
                     appObj.put("category", category);
 
-                    int sizeMb = Math.abs(rawPkg.hashCode() % 65) + 15;
-                    if (sizeMb < 8) sizeMb = 8;
-                    appObj.put("size", sizeMb + ".2 MB");
-                    appObj.put("version", "v" + (Math.abs(rawPkg.hashCode() % 3) + 1) + ".0.4");
+                    try {
+                        android.content.pm.PackageInfo pkgInfo = pm.getPackageInfo(rawPkg, 0);
+                        if (pkgInfo.versionName != null) appObj.put("version", pkgInfo.versionName);
+                        long apkBytes = getApkSizeBytes(pkgInfo.applicationInfo);
+                        if (apkBytes > 0) {
+                            appObj.put("size", String.format(java.util.Locale.US, "%.1f MB", apkBytes / 1048576.0));
+                        }
+                    } catch (PackageManager.NameNotFoundException ignored) {}
 
                     appsArray.put(appObj);
                 }
@@ -1892,9 +1956,6 @@ public class LauncherPlugin extends Plugin {
 
         Context ctx = getContext();
         new Thread(() -> {
-            File vaultDir = new File(ctx.getFilesDir(), "private_vault");
-            if (!vaultDir.exists()) vaultDir.mkdirs();
-
             android.content.ContentResolver cr = ctx.getContentResolver();
             int hiddenCount = 0;
             int removedCount = 0;
@@ -1912,24 +1973,17 @@ public class LauncherPlugin extends Plugin {
                 }
                 String safeName = displayName.replaceAll("[^a-zA-Z0-9._-]+", "_");
                 String outName = "vault_" + now + "_" + i + "_" + safeName;
-                File destFile = new File(vaultDir, outName);
 
-                boolean copied = false;
-                try (java.io.InputStream is = cr.openInputStream(uri);
-                     java.io.FileOutputStream fos = new java.io.FileOutputStream(destFile)) {
-                    if (is != null) {
-                        byte[] buf = new byte[65536];
-                        int read;
-                        while ((read = is.read(buf)) != -1) {
-                            fos.write(buf, 0, read);
-                        }
-                        copied = true;
-                    }
-                } catch (Exception ignored) {}
+                File stored = null;
+                try (java.io.PushbackInputStream is = openNonEmptyStream(cr, uri)) {
+                    stored = VaultMedia.store(ctx, is, outName);
+                } catch (Exception e) {
+                    Log.e(TAG, "Media could not be added to the vault, original kept", e);
+                }
 
-                if (copied && destFile.exists() && destFile.length() > 0) {
+                if (stored != null) {
                     hiddenCount++;
-                    savedFiles.put(outName);
+                    savedFiles.put(stored.getName());
                     boolean deletedDirect = false;
                     try {
                         deletedDirect = android.provider.DocumentsContract.deleteDocument(cr, uri);
@@ -1967,11 +2021,69 @@ public class LauncherPlugin extends Plugin {
 
             JSObject ret = new JSObject();
             ret.put("hiddenCount", hiddenCount);
+            ret.put("failedCount", pickedUris.size() - hiddenCount);
             ret.put("removedCount", removedCount);
             ret.put("deletePromptShown", deletePromptShown);
             ret.put("files", savedFiles);
             call.resolve(ret);
         }).start();
+    }
+
+    private java.io.PushbackInputStream openNonEmptyStream(android.content.ContentResolver cr, Uri uri) throws java.io.IOException {
+        java.io.InputStream raw = cr.openInputStream(uri);
+        if (raw == null) throw new java.io.IOException("File could not be opened");
+        java.io.PushbackInputStream stream = new java.io.PushbackInputStream(raw);
+        int first = stream.read();
+        if (first == -1) {
+            stream.close();
+            throw new java.io.IOException("File is empty");
+        }
+        stream.unread(first);
+        return stream;
+    }
+
+    @PluginMethod
+    public void encryptVaultMedia(PluginCall call) {
+        new Thread(() -> {
+            VaultMedia.protectExisting(getContext());
+            call.resolve();
+        }).start();
+    }
+
+    @PluginMethod
+    public void readVaultPhoto(PluginCall call) {
+        vaultReadExecutor.execute(() -> {
+            try {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                VaultMedia.write(VaultMedia.resolve(getContext(), call.getString("folder"), call.getString("fileName")), out);
+                JSObject ret = new JSObject();
+                ret.put("data", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP));
+                call.resolve(ret);
+            } catch (Exception | OutOfMemoryError e) {
+                call.reject("Photo could not be opened: " + e.getMessage());
+            }
+        });
+    }
+
+    @PluginMethod
+    public void openVaultMedia(PluginCall call) {
+        new Thread(() -> {
+            try {
+                File file = VaultMedia.openPlayback(getContext(), VaultMedia.resolve(getContext(), call.getString("folder"), call.getString("fileName")));
+                JSObject ret = new JSObject();
+                ret.put("uri", Uri.fromFile(file).toString());
+                ret.put("session", file.getParentFile().getName());
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject("Media could not be opened: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void closeVaultMedia(PluginCall call) {
+        VaultMedia.closePlayback(getContext(), call.getString("session"));
+        call.resolve();
     }
 
     private String resolveDocumentDisplayName(android.content.ContentResolver cr, Uri uri) {
@@ -1990,20 +2102,19 @@ public class LauncherPlugin extends Plugin {
     @PluginMethod
     public void restoreVaultFileToGallery(PluginCall call) {
         String folder = call.getString("folder", "private_vault");
-        String fileName = call.getString("fileName", "");
-        if (fileName.isEmpty() || fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
-            call.reject("Invalid fileName");
-            return;
-        }
-        String safeFolder = "silent_captures".equals(folder) ? "silent_captures" : "private_vault";
         Context ctx = getContext();
-        File srcFile = new File(new File(ctx.getFilesDir(), safeFolder), fileName);
-        if (!srcFile.exists()) {
-            call.reject("Vault file not found");
+        final File srcFile;
+        try {
+            srcFile = VaultMedia.resolve(ctx, folder, call.getString("fileName"));
+        } catch (java.io.IOException e) {
+            call.reject(e.getMessage());
             return;
         }
+        String fileName = VaultMedia.originalName(srcFile.getName());
 
         new Thread(() -> {
+            Uri inserted = null;
+            android.content.ContentResolver cr = ctx.getContentResolver();
             try {
                 String lower = fileName.toLowerCase(java.util.Locale.ROOT);
                 boolean isVideo = lower.endsWith(".mp4") || lower.endsWith(".webm") || lower.endsWith(".mov");
@@ -2031,29 +2142,19 @@ public class LauncherPlugin extends Plugin {
                     values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
                 }
 
-                android.content.ContentResolver cr = ctx.getContentResolver();
                 Uri table = isVideo
                         ? android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
                         : isAudio
                         ? android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
                         : android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-                Uri inserted = cr.insert(table, values);
+                inserted = cr.insert(table, values);
                 if (inserted == null) {
                     call.reject("Failed to create Gallery entry");
                     return;
                 }
-                try (java.io.InputStream is = new java.io.FileInputStream(srcFile);
-                     java.io.OutputStream os = cr.openOutputStream(inserted)) {
-                    if (os == null) {
-                        call.reject("Failed to open Gallery output stream");
-                        return;
-                    }
-                    byte[] buf = new byte[65536];
-                    int read;
-                    while ((read = is.read(buf)) != -1) {
-                        os.write(buf, 0, read);
-                    }
-                    os.flush();
+                try (java.io.OutputStream os = cr.openOutputStream(inserted)) {
+                    if (os == null) throw new java.io.IOException("Gallery is not writable");
+                    VaultMedia.write(srcFile, os);
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     android.content.ContentValues doneVals = new android.content.ContentValues();
@@ -2065,6 +2166,9 @@ public class LauncherPlugin extends Plugin {
                 ret.put("displayName", displayName);
                 call.resolve(ret);
             } catch (Exception e) {
+                if (inserted != null) {
+                    try { cr.delete(inserted, null, null); } catch (Exception ignored) {}
+                }
                 call.reject("Restore failed: " + e.getMessage());
             }
         }).start();
@@ -4023,19 +4127,15 @@ public class LauncherPlugin extends Plugin {
                     br.close();
                     if (line != null) {
                         long temp = Long.parseLong(line.trim());
-                        if (temp > 10000) {
-                            cpuTemp = temp / 1000.0;
-                        } else if (temp > 1000) {
-                            cpuTemp = temp / 10.0;
-                        } else {
-                            cpuTemp = temp;
+                        double celsius = temp > 10000 ? temp / 1000.0 : temp > 1000 ? temp / 10.0 : temp;
+                        if (celsius > 0 && celsius < 150) {
+                            cpuTemp = celsius;
+                            break;
                         }
-                        break;
                     }
                 } catch (Exception e) {}
             }
-            if (cpuTemp == -1) cpuTemp = 35.0; // fallback mockup if unreachable
-            ret.put("cpuTemp", cpuTemp);
+            if (cpuTemp > 0) ret.put("cpuTemp", cpuTemp);
             
             call.resolve(ret);
         } catch (Exception e) {

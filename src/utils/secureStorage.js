@@ -38,7 +38,10 @@ async function getOrCreateKey() {
 }
 
 function buf2str(buf) {
-  return btoa(Array.from(new Uint8Array(buf), b => String.fromCharCode(b)).join(''))
+  const bytes = new Uint8Array(buf)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
 }
 
 function str2buf(str) {
@@ -149,6 +152,16 @@ function installEncryptedStorageShield() {
 }
 
 installEncryptedStorageShield()
+
+export { buf2str as encodeBase64, str2buf as decodeBase64 }
+
+export async function encryptText(value) {
+  return isNative ? KeystoreStorage.encrypt(value) : encrypt(value)
+}
+
+export async function decryptText(value) {
+  return isNative ? KeystoreStorage.decrypt(value) : decrypt(value)
+}
 
 async function setItem(key, value) {
   try {

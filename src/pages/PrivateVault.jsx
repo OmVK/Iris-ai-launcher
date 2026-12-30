@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { Filesystem, Directory } from '@capacitor/filesystem'
-import { Capacitor } from '@capacitor/core'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 import { pickAndHideVaultMedia, restoreVaultFileToGallery, revokeVaultSession, isNative } from '../components/LauncherPlugin'
 import { useAppStore } from '../stores/appStore'
-import { VAULT_FOLDERS, isVaultMediaFile, classifyVaultMediaType, buildVaultFileName } from '../utils/privateVaultUtils'
+import { VAULT_FOLDERS, isVaultMediaFile, classifyVaultMediaType, buildVaultFileName, originalVaultName } from '../utils/privateVaultUtils'
+import { readVaultPhoto, openVaultPlayback, closeVaultPlayback, encryptExistingMedia } from '../utils/vaultMedia'
 
 export default function PrivateVault({ onNavigate }) {
   const [items, setItems] = useState([])
@@ -12,6 +12,7 @@ export default function PrivateVault({ onNavigate }) {
   const [hiding, setHiding] = useState(false)
   const [statusMsg, setStatusMsg] = useState('')
   const [selectedItem, setSelectedItem] = useState(null)
+  const [playback, setPlayback] = useState(null)
   const [loadedCount, setLoadedCount] = useState(24)
   const scrollRef = useRef(null)
   const fileInputRef = useRef(null)
@@ -22,16 +23,7 @@ export default function PrivateVault({ onNavigate }) {
     const resolvedMap = new Map()
     await Promise.all(batch.map(async (item) => {
       try {
-        const relPath = `${item.folder}/${item.name}`
-        if (item.isVideo || item.isAudio) {
-          const uriResult = await Filesystem.getUri({ path: relPath, directory: Directory.Data })
-          const nativeSrc = Capacitor.convertFileSrc(uriResult.uri)
-          resolvedMap.set(item.id, { uri: nativeSrc, data: nativeSrc, loaded: true })
-        } else {
-          const fileData = await Filesystem.readFile({ path: relPath, directory: Directory.Data })
-          const mime = item.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg'
-          resolvedMap.set(item.id, { data: `data:${mime};base64,${fileData.data}`, loaded: true })
-        }
+        resolvedMap.set(item.id, { data: await readVaultPhoto(item.folder, item.name), loaded: true })
       } catch {}
     }))
     if (resolvedMap.size > 0) {
@@ -42,6 +34,7 @@ export default function PrivateVault({ onNavigate }) {
   const loadMedia = useCallback(async () => {
     try {
       setLoading(true)
+      await encryptExistingMedia()
       const collected = []
       for (const folder of VAULT_FOLDERS) {
         const res = await Filesystem.readdir({ path: folder, directory: Directory.Data }).catch(() => ({ files: [] }))
@@ -57,14 +50,13 @@ export default function PrivateVault({ onNavigate }) {
             isAudio: kind === 'audio',
             isPhoto: kind === 'photo',
             data: null,
-            uri: null,
-            loaded: false
+            loaded: kind !== 'photo'
           })
         }
       }
       collected.sort((a, b) => b.name.localeCompare(a.name))
       setItems(collected)
-      await resolveBatch(collected.slice(0, 24))
+      await resolveBatch(collected.slice(0, 24).filter(i => i.isPhoto))
     } catch {
       setItems([])
     } finally {
@@ -81,6 +73,29 @@ export default function PrivateVault({ onNavigate }) {
       }
     }
   }, [loadMedia])
+
+  const mediaItem = selectedItem && !selectedItem.isPhoto ? selectedItem : null
+  const mediaFolder = mediaItem?.folder
+  const mediaName = mediaItem?.name
+
+  useEffect(() => {
+    if (!mediaName) return
+    let closed = false
+    let opened = null
+    openVaultPlayback(mediaFolder, mediaName).then(result => {
+      if (closed) return closeVaultPlayback(result)
+      opened = result
+      setPlayback(result)
+    }).catch(e => {
+      console.warn('Vault media could not be opened:', e)
+      if (!closed) setPlayback({ error: true })
+    })
+    return () => {
+      closed = true
+      setPlayback(null)
+      closeVaultPlayback(opened).catch(() => {})
+    }
+  }, [mediaFolder, mediaName])
 
   const handleExitVault = useCallback(() => {
     useAppStore.getState().setIsVaultUnlocked(false)
@@ -109,8 +124,10 @@ export default function PrivateVault({ onNavigate }) {
           : res.removedCount > 0
             ? `Moved ${res.hiddenCount} file(s) from Gallery into Private Vault.`
             : `Copied ${res.hiddenCount} file(s) into Private Vault.`
-        setStatusMsg(msg)
+        setStatusMsg(res.failedCount > 0 ? `${msg} ${res.failedCount} file(s) could not be added and were left in the Gallery.` : msg)
         await loadMedia()
+      } else if (res?.failedCount > 0) {
+        setStatusMsg('Those files could not be added. They are still in your Gallery.')
       }
     } finally {
       pickingExternalRef.current = false
@@ -166,8 +183,8 @@ export default function PrivateVault({ onNavigate }) {
       const res = await restoreVaultFileToGallery(item.folder, item.name)
       if (res?.restored) {
         movedOk = true
-      } else if (res?.error) {
-        setStatusMsg(`Restore error: ${res.error}`)
+      } else {
+        setStatusMsg(`Restore error: ${res?.error || 'Unknown error'}`)
         return
       }
     }
@@ -185,7 +202,7 @@ export default function PrivateVault({ onNavigate }) {
       await Filesystem.deleteFile({ path: `${item.folder}/${item.name}`, directory: Directory.Data }).catch(() => {})
       setItems(prev => prev.filter(i => i.id !== item.id))
       setSelectedItem(null)
-      setStatusMsg(`Restored ${item.name} back to Gallery and removed from Vault.`)
+      setStatusMsg(`Restored ${originalVaultName(item.name)} back to Gallery and removed from Vault.`)
     }
   }
 
@@ -226,8 +243,9 @@ export default function PrivateVault({ onNavigate }) {
       )}
 
       {loading ? (
-        <div className="flex-1 flex items-center justify-center text-primary-fixed-dim animate-pulse">
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-primary-fixed-dim animate-pulse">
           <span className="material-symbols-outlined text-4xl animate-spin">refresh</span>
+          <p className="font-mono-data text-[10px] uppercase">Opening encrypted vault...</p>
         </div>
       ) : items.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center text-on-surface-variant/40 py-12 text-center">
@@ -257,7 +275,7 @@ export default function PrivateVault({ onNavigate }) {
                 <span className="material-symbols-outlined text-primary-fixed-dim animate-pulse text-2xl">image</span>
               )}
               <div className="absolute bottom-0 left-0 right-0 bg-black/85 px-2 py-1 pointer-events-none">
-                <p className="text-[8px] font-mono text-white/70 truncate">{item.name}</p>
+                <p className="text-[8px] font-mono text-white/70 truncate">{originalVaultName(item.name)}</p>
               </div>
             </div>
           ))}
@@ -290,14 +308,18 @@ export default function PrivateVault({ onNavigate }) {
             </button>
           </div>
 
-          {selectedItem.isAudio ? (
-            <audio src={selectedItem.uri || selectedItem.data} controls autoPlay className="w-full max-w-md" />
+          {!selectedItem.isPhoto && !playback?.src ? (
+            <p className="font-mono-data text-xs text-white/70 uppercase">
+              {playback?.error ? 'This file could not be opened' : 'Decrypting...'}
+            </p>
+          ) : selectedItem.isAudio ? (
+            <audio src={playback.src} controls autoPlay className="w-full max-w-md" />
           ) : selectedItem.isVideo ? (
-            <video src={selectedItem.uri || selectedItem.data} controls autoPlay playsInline className="max-w-full max-h-[80vh] rounded-xl border border-purple-500/30 shadow-2xl" />
+            <video src={playback.src} controls autoPlay playsInline className="max-w-full max-h-[80vh] rounded-xl border border-purple-500/30 shadow-2xl" />
           ) : (
             <img src={selectedItem.data} alt={selectedItem.name} className="max-w-full max-h-[80vh] object-contain rounded-xl border border-cyan-500/30 shadow-2xl" />
           )}
-          <p className="mt-4 font-mono text-xs text-white/60 tracking-wider">{selectedItem.name}</p>
+          <p className="mt-4 font-mono text-xs text-white/60 tracking-wider">{originalVaultName(selectedItem.name)}</p>
           {statusMsg && (
             <div className="mt-3 px-3.5 py-2 rounded-xl bg-primary-fixed/15 border border-primary-fixed/40 text-xs font-mono-data text-primary-fixed text-center max-w-md">
               {statusMsg}

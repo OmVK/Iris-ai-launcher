@@ -3,6 +3,16 @@ import { registerPlugin } from '@capacitor/core'
 const IrisKeystore = registerPlugin('IrisKeystore')
 
 export const KeystoreStorage = {
+  async encrypt(value) {
+    const result = await IrisKeystore.storeValue({ value })
+    return result.encrypted
+  },
+
+  async decrypt(encrypted) {
+    const result = await IrisKeystore.retrieveValue({ encrypted })
+    return result.value
+  },
+
   async setItem(key, value) {
     try {
       if (!value) {

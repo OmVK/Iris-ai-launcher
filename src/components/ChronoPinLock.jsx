@@ -1,17 +1,20 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
-import { logNotification, authenticateBiometric, authorizeVaultSession, recordFailedVaultAttempt } from './LauncherPlugin'
+import { logNotification, authenticateBiometric, authorizeVaultSession, recordFailedVaultAttempt, getVaultLockoutMs } from './LauncherPlugin'
 import PinKeypad from './PinKeypad'
 import ChronoClockDial from './ChronoClockDial'
 import ThreatPhotoCapture from './ThreatPhotoCapture'
 import HapticFeedback from '../utils/HapticFeedback'
+import { hasVaultPin, checkVaultPin, setVaultPin } from '../utils/vaultPin'
+import { saveThreatPhoto } from '../utils/vaultMedia'
+
+let lockoutUntil = 0
 
 const LOG_LIST_TEMPLATE = [
   "SYS: [0.0s] CHRONO-PASSKEY NETWORK SYNCHRONIZER ONLINE...",
   "SYS: [0.3s] PAGING SYSTEM REALTIME CLOCK MODULE...",
-  "SYS: [0.6s] COGNITIVE CHRONO-ROTATOR ALGORITHM: [HHMM]",
+  "SYS: [0.6s] PASSKEY VERIFIER READY",
   "SYS: [0.9s] VAULT ENVELOPE ARMED. ENCRYPTED PASSCODE SYNCED.",
-  "SYS: [1.2s] AWAITING DYNAMIC CLOCK PIN ENTRY FOR SYSTEM VAULT..."
+  "SYS: [1.2s] AWAITING PIN ENTRY FOR SYSTEM VAULT..."
 ]
 
 export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
@@ -20,6 +23,11 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
   const [logs, setLogs] = useState([])
   const [statusState, setStatusState] = useState('AWAITING_PASSKEY') // 'AWAITING_PASSKEY' | 'VALIDATING' | 'GRANTED' | 'DENIED'
   const [isShaking, setIsShaking] = useState(false)
+  const [mode, setMode] = useState('UNLOCK')
+  const [usesClockCode] = useState(() => !hasVaultPin())
+  const newPinRef = useRef('')
+  const grantAccessRef = useRef(null)
+  const verifyPinRef = useRef(null)
   const consoleEndRef = useRef(null)
   const biometricTimeoutRef = useRef(null)
   const mountedRef = useRef(true)
@@ -84,25 +92,9 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
       
       stream.getTracks().forEach(t => t.stop())
 
-      // Ensure directory exists
-      try {
-        await Filesystem.mkdir({
-          path: 'Iris_Threats',
-          directory: Directory.Data,
-          recursive: true
-        })
-      } catch(e) {} // Exists
-
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
       const prefix = source === 'private' ? 'Private_Threat_' : 'Threat_'
-      const fileName = `Iris_Threats/${prefix}${timestamp}.txt`
-      
-      await Filesystem.writeFile({
-        path: fileName,
-        data: dataUri,
-        directory: Directory.Data,
-        encoding: Encoding.UTF8
-      })
+      await saveThreatPhoto(`${prefix}${timestamp}`, dataUri)
 
       addLog(`SYS: [SECURITY] THREAT PHOTO CAPTURED AND STORED.`)
 
@@ -125,10 +117,7 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
             title: "Iris Security"
           })
           addLog("SYS: BIOMETRIC IDENTITY CONFIRMED. ACCESS GRANTED.")
-          logNotification('BIOMETRIC', 'Access Granted via Biometric Scan', 'success')
-          HapticFeedback.success()
-          await authorizeVaultSession()
-          if (mountedRef.current && onUnlockSuccessRef.current) onUnlockSuccessRef.current()
+          if (mountedRef.current) await grantAccessRef.current('fingerprint')
         } else {
           addLog("SYS: BIOMETRIC HARDWARE UNAVAILABLE. FALLING BACK TO PIN.")
           // Don't capture threat if hardware is just unavailable
@@ -158,7 +147,7 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
   }, [logs])
 
   // Calculate dynamic active PINs based on clock + optional salt offset
-  const getCorrectPins = useCallback(() => {
+  const getCorrectPins = () => {
     const rawOffset = parseInt(localStorage.getItem('iris_chrono_pin_offset') || '0', 10)
     const offsetMinutes = isNaN(rawOffset) ? 0 : rawOffset
     const targetDate = new Date(Date.now() + offsetMinutes * 60 * 1000)
@@ -174,85 +163,127 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
       `${h24Str}${minutes}`,
       `${h12Str}${minutes}`
     ]
-  }, [])
+  }
 
-  const isVerifyingPinRef = useRef(false)
-  const [lockedOutUntil, setLockedOutUntil] = useState(0)
+  const resetInput = () => {
+    setPinInput('')
+    setStatusState('AWAITING_PASSKEY')
+    setIsShaking(false)
+  }
 
-  const handleVerifyPin = useCallback((input) => {
-    if (isVerifyingPinRef.current) return
-    isVerifyingPinRef.current = true
+  const showLockedOut = () => {
+    addLog("SYS: [LOCKOUT] VAULT TEMPORARILY LOCKED. TRY AGAIN SHORTLY.")
+    HapticFeedback.error()
+    resetInput()
+  }
+
+  const finishUnlock = () => {
+    setStatusState('GRANTED')
+    addLog("SYS: ACCESS GRANTED. UNLOCKING VAULT MATRIX INDICES.")
+    biometricTimeoutRef.current = setTimeout(() => {
+      if (mountedRef.current && onUnlockSuccessRef.current) onUnlockSuccessRef.current()
+    }, 1200)
+  }
+
+  const grantAccess = async (method) => {
+    const session = await authorizeVaultSession()
+    if (!mountedRef.current) return
+    if (!session?.authorized) return showLockedOut()
+    logNotification('BIOMETRIC', `Access Granted via ${method}`, 'success')
+    HapticFeedback.success()
+    if (hasVaultPin()) return finishUnlock()
+    addLog("SYS: CREATE A PERSONAL PIN TO REPLACE THE CLOCK CODE.")
+    setMode('CREATE')
+    resetInput()
+  }
+
+  const denyAccess = async () => {
+    setStatusState('DENIED')
+    setIsShaking(true)
+    addLog("SYS: [WARNING] PASSKEY MISMATCH ENCOUNTERED.")
+    logNotification('SECURITY', 'Access Denied: Unrecognized vault PIN.', 'warning')
+    captureThreatPhoto()
+    HapticFeedback.error()
+    const [res] = await Promise.all([
+      recordFailedVaultAttempt(),
+      new Promise(resolve => setTimeout(resolve, 1000))
+    ])
+    if (res?.lockedOut) {
+      lockoutUntil = Date.now() + (res.remainingLockoutMs || 30000)
+      const seconds = Math.ceil((lockoutUntil - Date.now()) / 1000)
+      logNotification('SECURITY', `Vault locked out for ${seconds}s due to repeated failures.`, 'error')
+      if (mountedRef.current) addLog(`SYS: [LOCKOUT] REPEATED FAILURES. LOCKED FOR ${seconds}s.`)
+    }
+    if (mountedRef.current) resetInput()
+  }
+
+  const handleNewPin = async (input) => {
+    if (mode === 'CREATE') {
+      newPinRef.current = input
+      setMode('CONFIRM')
+      return resetInput()
+    }
+    if (input !== newPinRef.current) {
+      addLog("SYS: PINS DID NOT MATCH. START AGAIN.")
+      HapticFeedback.error()
+      setMode('CREATE')
+      return resetInput()
+    }
     setStatusState('VALIDATING')
-    addLog("SYS: RUNNING SECURE CHRONO-AUTHENTICATOR PIPELINE...")
+    const saved = await setVaultPin(input).catch(() => false)
+    if (!mountedRef.current) return
+    addLog(saved ? "SYS: PERSONAL PIN SAVED." : "SYS: [ERROR] PIN COULD NOT BE SAVED ON THIS DEVICE.")
+    finishUnlock()
+  }
 
-    const correctPins = getCorrectPins()
-
-    if (biometricTimeoutRef.current) clearTimeout(biometricTimeoutRef.current)
-    const validationTimeout = setTimeout(() => {
+  const handleVerifyPin = async (input) => {
+    if (mode !== 'UNLOCK') return handleNewPin(input)
+    setStatusState('VALIDATING')
+    addLog("SYS: VERIFYING PASSKEY...")
+    const clockPins = getCorrectPins()
+    try {
+      const lockoutMs = await getVaultLockoutMs()
       if (!mountedRef.current) return
-      if (correctPins.includes(input)) {
-        setStatusState('GRANTED')
-        addLog("SYS: COGNITIVE TIME SYNC CONFIRMED!")
-        addLog("SYS: ACCESS GRANTED. UNLOCKING VAULT MATRIX INDICES.")
-        logNotification('BIOMETRIC', 'Access Granted: Chrono-key validation succeeded.', 'success')
-        HapticFeedback.success()
-        authorizeVaultSession()
-        
-        const unlockTimeout = setTimeout(() => {
-          isVerifyingPinRef.current = false
-          if (mountedRef.current && onUnlockSuccessRef.current) onUnlockSuccessRef.current()
-        }, 1200)
-        biometricTimeoutRef.current = unlockTimeout
-      } else {
-        setStatusState('DENIED')
-        setIsShaking(true)
-        addLog(`SYS: [WARNING] PASSKEY MISMATCH ENCOUNTERED: INPUT='${input}'`)
-        addLog(`SYS: [ERROR] SECURE SYNAPSE BLOCKED. ROTATING TIME-KEYS.`)
-        logNotification('SECURITY', `Access Denied: Unrecognized passcode node: '${input}'`, 'warning')
-        captureThreatPhoto()
-        HapticFeedback.error()
-        recordFailedVaultAttempt().then(res => {
-          if (res && res.lockedOut) {
-            setLockedOutUntil(Date.now() + 30000)
-            addLog(`SYS: [LOCKOUT] 5 CONSECUTIVE FAILURES. RATE-LIMIT LOCKOUT ACTIVE (30s).`)
-            logNotification('SECURITY', 'Vault locked out for 30s due to repeated failures.', 'error')
-          }
-        }).catch(() => {})
-
-        const resetTimeout = setTimeout(() => {
-          isVerifyingPinRef.current = false
-          if (!mountedRef.current) return
-          setPinInput('')
-          setStatusState('AWAITING_PASSKEY')
-          setIsShaking(false)
-        }, 1000)
-        biometricTimeoutRef.current = resetTimeout
+      if (lockoutMs > 0) {
+        lockoutUntil = Date.now() + lockoutMs
+        return showLockedOut()
       }
-    }, 700)
-    biometricTimeoutRef.current = validationTimeout
-  }, [addLog, captureThreatPhoto, getCorrectPins])
+      const isCorrect = hasVaultPin() ? await checkVaultPin(input) : clockPins.includes(input)
+      if (!mountedRef.current) return
+      if (isCorrect) await grantAccess('PIN')
+      else await denyAccess()
+    } catch (e) {
+      console.warn('PIN check failed:', e)
+      if (mountedRef.current) {
+        addLog("SYS: [ERROR] PIN CHECK FAILED. TRY AGAIN.")
+        resetInput()
+      }
+    }
+  }
+
+  grantAccessRef.current = grantAccess
+  verifyPinRef.current = handleVerifyPin
 
   // Monitor PIN entry length to trigger fluid instant verification on 4th digit
   useEffect(() => {
-    if (pinInput.length === 4 && !isVerifyingPinRef.current) {
-      handleVerifyPin(pinInput)
-    }
-  }, [pinInput, handleVerifyPin])
+    if (pinInput.length === 4) verifyPinRef.current(pinInput)
+  }, [pinInput])
 
   const handleKeyPress = (num) => {
-    if (Date.now() < lockedOutUntil) {
+    if (statusState !== 'AWAITING_PASSKEY') return
+    if (pinInput.length >= 4) return
+    if (Date.now() < lockoutUntil) {
       HapticFeedback.error()
+      addLog(`SYS: [LOCKOUT] KEYPAD DISABLED. RETRY IN ${Math.ceil((lockoutUntil - Date.now()) / 1000)}s.`)
       return
     }
-    if (statusState === 'VALIDATING' || statusState === 'GRANTED' || isVerifyingPinRef.current) return
-    if (pinInput.length >= 4) return
 
     // Trigger haptic rumble feedback if device supports it
     HapticFeedback.light()
 
     const nextPin = pinInput + num
     setPinInput(nextPin)
-    addLog(`KEYPAD: ENTERED NODE DIGIT [${num}]`)
+    addLog("KEYPAD: DIGIT ENTERED")
   }
 
   const handleBackspace = () => {
@@ -304,10 +335,10 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
         {/* Dynamic Chrono Lock Title */}
         <div className="text-center w-full select-none mt-2">
           <h2 className="font-label-caps text-label-caps text-primary-fixed-dim tracking-[0.25em] text-xs font-bold leading-none">
-            SECURE AUTHENTICATION REQUIRED
+            {mode === 'CREATE' ? 'CREATE YOUR VAULT PIN' : mode === 'CONFIRM' ? 'CONFIRM YOUR VAULT PIN' : 'SECURE AUTHENTICATION REQUIRED'}
           </h2>
           <p className="font-mono-data text-[7.5px] text-on-surface-variant/40 tracking-wider uppercase mt-1">
-            BIOMETRIC OR PASSCODE PROTOCOL // SECURE SECTOR 03
+            {mode !== 'UNLOCK' ? 'CHOOSE 4 DIGITS. THIS REPLACES THE CLOCK CODE.' : usesClockCode ? 'FINGERPRINT, OR CURRENT TIME AS HHMM' : 'FINGERPRINT OR VAULT PIN'}
           </p>
         </div>
 
@@ -317,14 +348,8 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
             addLog("SYS: MANUAL BIOMETRIC OVERRIDE TRIGGERED...")
             const res = await authenticateBiometric()
             if (res.success) {
-              setStatusState('GRANTED')
               addLog("SYS: BIOMETRIC MATCH CONFIRMED!")
-              logNotification('BIOMETRIC', 'Access Granted: Fingerprint validation succeeded.', 'success')
-              HapticFeedback.success()
-              await authorizeVaultSession()
-              setTimeout(() => {
-                if (mountedRef.current && onUnlockSuccess) onUnlockSuccess()
-              }, 1200)
+              await grantAccess('fingerprint')
             } else {
               addLog(`SYS: MANUAL BIOMETRIC FAILED: ${res.error || 'No match'}`)
               if (!/cancel|dismiss|user/i.test(res.error || '')) {
