@@ -6,7 +6,7 @@ export default function LayoutConfigSection({ expandedSections, toggleSection, d
   const { islandProfile, setIslandProfile, islandWidthScale, setIslandWidthScale, islandHeightScale, setIslandHeightScale, islandTopMargin, setIslandTopMargin } = useThemeStore()
 
   return (
-    <SettingsSection title="INTERFACE LAYOUT & CUSTOM GRID CONFIG" icon="grid_goldenratio" sectionKey="layoutConfig" expandedSections={expandedSections} toggleSection={toggleSection}>
+    <SettingsSection title="LAYOUT & GRID" icon="grid_goldenratio" sectionKey="layoutConfig" expandedSections={expandedSections} toggleSection={toggleSection}>
       <SettingSlider label="Global DPI Scale (Zoom)" value={dpiScale} onChange={setDpiScale} min="70" max="130" unit="%" description="SCALES ALL LAYOUTS, FONTS, AND MARGINS NATIVELY" />
       <SettingSlider label="Custom Grid Columns" value={gridColumns} onChange={setGridColumns} min="4" max="10" unit=" Columns" />
       <SettingSlider label="Custom Grid Rows" value={gridRows} onChange={setGridRows} min="4" max="10" unit=" Rows" />
@@ -73,7 +73,7 @@ export default function LayoutConfigSection({ expandedSections, toggleSection, d
       </div>
 
       <div className="space-y-2">
-        <label className="text-[9px] text-on-surface-variant block">DRAWER_LAYOUT_MODE</label>
+        <label className="text-[9px] text-on-surface-variant block">DRAWER LAYOUT</label>
         <div className="grid grid-cols-4 gap-2">
           {[{ id: 'GRID', label: 'Grid', icon: 'grid_view' }, { id: 'MESH', label: 'Mesh', icon: 'hub' }, { id: 'LIST', label: 'List', icon: 'view_list' }, { id: 'CATEGORIES', label: 'Folders', icon: 'folder_open' }].map(layout => (
             <button key={layout.id} onClick={() => setDrawerLayout(layout.id)} className={`py-1.5 px-1 rounded border text-[9px] truncate transition-all active:scale-95 ${drawerLayout === layout.id ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/70 hover:text-white'}`}>

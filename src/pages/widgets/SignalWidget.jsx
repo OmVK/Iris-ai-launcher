@@ -103,7 +103,7 @@ const SignalWidget = memo(function SignalWidget() {
 
         <div className="flex flex-col gap-0.5">
           <span className="text-[8px] font-label-caps text-primary-fixed-dim tracking-wider uppercase font-bold">
-            Signal Grid
+            Signal
           </span>
           <div className="flex gap-1 mt-0.5 h-3.5 items-end">
             {activeSignalBars === null ? (
@@ -127,10 +127,10 @@ const SignalWidget = memo(function SignalWidget() {
 
       <div className="text-right">
         <p className="font-mono-data text-[10px] text-primary-fixed-dim font-bold leading-none">
-          {battery ?? '--'}% // {netType}
+          {battery ?? '--'}% • {netType}
         </p>
         <p className="font-mono-data text-[8px] text-on-surface-variant/70 mt-1 uppercase">
-          {ramPercent > 0 ? `SYS RAM ${ramPercent}%` : 'SYS RAM N/A'}
+          {ramPercent > 0 ? `MEMORY ${ramPercent}%` : 'MEMORY N/A'}
         </p>
       </div>
     </section>

@@ -1,6 +1,8 @@
 import { ErrorBoundary } from './ErrorBoundary.jsx'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import '@fontsource-variable/inter/index.css'
+import '@fontsource-variable/jetbrains-mono/index.css'
 import './index.css'
 import { Preferences } from '@capacitor/preferences'
 import { useAIStore } from './stores/aiStore'

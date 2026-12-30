@@ -2,6 +2,13 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.0.2] - Unreleased
+- **Name**: The app is now called IRIS AI Launcher everywhere.
+- **Wording**: Setup, settings, widgets and the vault use plain words instead of sci-fi terms.
+- **Colors**: Dropdown menus and text selection follow your IRIS theme color instead of the default Android look.
+- **Offline**: Fonts and icons are part of the app, so icons show correctly without internet.
+- **Honest screens**: Removed status lines that did not check anything, sample tasks on new installs, and placeholder news shown when offline.
+
 ## [1.0.1] - 2026-12-30
 - **Home**: New installs start with an empty home screen. IRIS no longer adds apps by itself, also after a reset. Apps already on the home screen stay.
 - **App Drawer**: Opening, closing and scrolling do much less work, so the drawer runs more smoothly, especially on older phones.

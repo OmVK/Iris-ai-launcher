@@ -6,11 +6,11 @@ export default function LauncherEngineSection({ expandedSections, toggleSection 
   const [isDefault, setIsDefault] = useState(null)
 
   return (
-    <SettingsSection title="SYSTEM LAUNCHER ENGINE" icon="home" sectionKey="launcherEngine" expandedSections={expandedSections} toggleSection={toggleSection}>
+    <SettingsSection title="DEFAULT LAUNCHER" icon="home" sectionKey="launcherEngine" expandedSections={expandedSections} toggleSection={toggleSection}>
       <div className="space-y-3">
         <div className="flex justify-between items-center gap-4">
           <div className="font-mono-data text-xs">
-            <p className="text-[8px] text-on-surface-variant/40 uppercase">CONFIGURE IRIS AS THE DEFAULT OPERATIONAL SHELL</p>
+            <p className="text-[8px] text-on-surface-variant/40 uppercase">USE IRIS AS YOUR HOME SCREEN</p>
             {isDefault !== null && (
               <p className={`text-[8px] mt-1 uppercase ${isDefault ? 'text-green-400' : 'text-on-surface-variant/40'}`}>
                 STATUS: {isDefault ? 'DEFAULT LAUNCHER ACTIVE' : 'NOT SET AS DEFAULT'}

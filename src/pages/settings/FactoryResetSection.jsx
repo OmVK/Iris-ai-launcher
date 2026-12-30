@@ -15,11 +15,11 @@ export default function FactoryResetSection({ expandedSections, toggleSection, o
   }
 
   return (
-    <SettingsSection title="SYSTEM PACKAGES CONTROLLER" icon="settings_backup_restore" sectionKey="factoryReset" expandedSections={expandedSections} toggleSection={toggleSection}>
+    <SettingsSection title="RESET APPS" icon="settings_backup_restore" sectionKey="factoryReset" expandedSections={expandedSections} toggleSection={toggleSection}>
       <div className="space-y-3">
         <div className="flex justify-between items-center gap-4">
           <div className="font-mono-data text-xs">
-            <p className="text-[8px] text-on-surface-variant/40 uppercase">RESTORE ALL PREINSTALLED LAUNCHER CORE NODES</p>
+            <p className="text-[8px] text-on-surface-variant/40 uppercase">CLEAR HOME, HIDDEN APPS AND CUSTOM ICONS</p>
             {confirming && (
               <p className="text-[8px] text-amber mt-1 uppercase animate-pulse">CONFIRM: TAP AGAIN TO RESET</p>
             )}
@@ -30,7 +30,7 @@ export default function FactoryResetSection({ expandedSections, toggleSection, o
                 ? 'bg-error-container/20 border border-error/30 text-error animate-pulse'
                 : 'bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim'
             }`}>
-            {confirming ? 'CONFIRM RESET' : 'RESTORE FACTORY APPS'}
+            {confirming ? 'CONFIRM RESET' : 'RESET APPS'}
           </button>
         </div>
       </div>

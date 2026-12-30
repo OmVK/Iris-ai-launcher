@@ -88,7 +88,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
       <div className="space-y-4 font-mono-data text-xs">
         <SettingToggle
           label="Enable Floating Copilot"
-          sublabel="CROSS_APP_AI_PILL_OVERLAY"
+          sublabel="Show the Copilot button over other apps"
           icon="smart_toy"
           value={settings.enabled}
           onChange={(v) => applySetting({ enabled: v })}
@@ -240,7 +240,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
 
         <SettingToggle
           label="Clipboard Smart Trigger"
-          sublabel="DETECT_COPIED_TEXT_FOR_AI_ACTIONS"
+          sublabel="Offer actions when you copy text"
           icon="content_paste"
           value={settings.clipboardTrigger}
           onChange={(v) => applySetting({ clipboardTrigger: v })}
@@ -248,7 +248,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
 
         <SettingToggle
           label="Show on IRIS Home"
-          sublabel="FADES_AFTER_TIMEOUT_ON_HOME"
+          sublabel="Fade out on the home screen"
           icon="home"
           value={settings.showOnHome}
           onChange={(v) => applySetting({ showOnHome: v })}
@@ -256,7 +256,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
 
         <SettingToggle
           label="Show Only When Typing"
-          sublabel="WAKE_ONLY_ON_TEXT_INPUT_FOCUS"
+          sublabel="Show only while you are typing"
           icon="keyboard"
           value={settings.onlyWhenTyping}
           onChange={(v) => applySetting({ onlyWhenTyping: v })}
@@ -264,7 +264,7 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
 
         <SettingToggle
           label="Auto-Open Keyboard on Ask"
-          sublabel="POP_KEYBOARD_FOR_CUSTOM_QUERY"
+          sublabel="Open the keyboard for your own question"
           icon="keyboard_arrow_up"
           value={settings.autoKeyboard}
           onChange={(v) => applySetting({ autoKeyboard: v })}

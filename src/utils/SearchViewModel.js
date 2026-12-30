@@ -41,12 +41,12 @@ const SETTINGS_DEEP_LINKS = [
 ]
 
 const IRIS_INTERNAL_NODES = [
-  { id: 'iris_settings', label: 'IRIS Core Settings', icon: 'tune', page: 'settings', sublabel: 'Launcher Theme, Layout & Keys' },
-  { id: 'iris_widgets', label: 'Screen Time & Widgets HUD', icon: 'space_dashboard', page: 'widgets', sublabel: 'Telemetry, Screen Time & Media' },
-  { id: 'iris_assistant', label: 'IRIS AI Voice & Chat', icon: 'neurology', page: 'assistant', sublabel: 'Neural Assistant Interface' },
-  { id: 'iris_tools', label: 'IRIS Cyber Security Tools', icon: 'shield_lock', page: 'iris_tools', sublabel: 'Security & Network Utilities' },
-  { id: 'iris_vault', label: 'Private Encrypted Vault', icon: 'encrypted', page: 'private', sublabel: 'Protected Files & Apps' },
-  { id: 'iris_zero', label: 'Zero Screen Daily Briefing', icon: 'radar', page: 'zero_screen', sublabel: 'Daily Radar, Tasks & Unread Digest' },
+  { id: 'iris_settings', label: 'IRIS Settings', icon: 'tune', page: 'settings', sublabel: 'Theme, layout and API keys' },
+  { id: 'iris_widgets', label: 'Widgets & Screen Time', icon: 'space_dashboard', page: 'widgets', sublabel: 'Phone stats, tasks and media' },
+  { id: 'iris_assistant', label: 'IRIS AI Voice & Chat', icon: 'neurology', page: 'assistant', sublabel: 'Chat with the assistant' },
+  { id: 'iris_tools', label: 'IRIS Security Tools', icon: 'shield_lock', page: 'iris_tools', sublabel: 'Security & Network Utilities' },
+  { id: 'iris_vault', label: 'Private Vault', icon: 'encrypted', page: 'private', sublabel: 'Protected Files & Apps' },
+  { id: 'iris_zero', label: 'Daily Briefing', icon: 'radar', page: 'zero_screen', sublabel: 'News, tasks and unread messages' },
   { id: 'iris_backup', label: 'Backup & Restore (Encrypted)', icon: 'backup', page: 'settings', sublabel: 'Export & Import AES-256-GCM Config' },
   { id: 'iris_copilot_cfg', label: 'Floating Copilot Settings', icon: 'picture_in_picture', page: 'settings', sublabel: 'Keyboard Bar, Tone & Replies' },
   { id: 'iris_apikeys', label: 'AI API Keys & Models', icon: 'key', page: 'settings', sublabel: 'Gemini, Groq, NVIDIA & Ollama' },
@@ -54,7 +54,7 @@ const IRIS_INTERNAL_NODES = [
   { id: 'iris_crashlogs', label: 'Crash & Debug Logs', icon: 'bug_report', page: 'settings', sublabel: 'Export or Clear Error Logs' },
   { id: 'iris_powersave', label: 'Power Save & Performance', icon: 'battery_saver', page: 'settings', sublabel: 'HIGH, MEDIUM, LOW & AUTO Tiers' },
   { id: 'iris_perm_auditor', label: 'App Permission Auditor', icon: 'admin_panel_settings', page: 'iris_tools', sublabel: 'Real PackageManager Risk Audit' },
-  { id: 'iris_wifi_insp', label: 'Wi-Fi & Gateway Inspector', icon: 'wifi_find', page: 'iris_tools', sublabel: 'Live Signal, DNS & Port Telemetry' },
+  { id: 'iris_wifi_insp', label: 'Wi-Fi & Gateway Inspector', icon: 'wifi_find', page: 'iris_tools', sublabel: 'Signal, DNS and router details' },
   { id: 'iris_dns_prober', label: 'DNS Prober & Network Tools', icon: 'dns', page: 'iris_tools', sublabel: 'Query Latency & Resolution' },
   { id: 'iris_qr_studio', label: 'QR Secret Studio', icon: 'qr_code_2', page: 'iris_tools', sublabel: 'Generate & Inspect QR Payloads' },
 ]
@@ -62,7 +62,7 @@ const IRIS_INTERNAL_NODES = [
 const SYSTEM_QUICK_SHORTCUTS = [
   { id: 'sc_torch', label: 'Toggle Flashlight / Torch', sublabel: 'Quick Hardware Action', icon: 'flashlight_on', run: () => toggleFlashlight() },
   { id: 'sc_ringer', label: 'Cycle Ringer Mode (Ring / Vibrate / Silent)', sublabel: 'Quick Audio Action', icon: 'vibration', run: () => cycleRingerMode() },
-  { id: 'sc_ram', label: 'Purge System RAM & Boost Memory', sublabel: 'Quick Kernel Action', icon: 'memory', run: () => optimizeMemory() },
+  { id: 'sc_ram', label: 'Free Up Memory', sublabel: 'Quick action', icon: 'memory', run: () => optimizeMemory() },
   { id: 'sc_camera', label: 'Launch Camera Instant Capture', sublabel: 'Quick App Action', icon: 'photo_camera', run: () => openCamera() },
 ]
 

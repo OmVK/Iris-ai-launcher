@@ -98,41 +98,21 @@ export async function fetchTopNewsHeadlines() {
     console.warn('[ZeroScreenData] News fetch error:', e)
   }
 
-  return [
-    { id: 1, title: 'AI models achieve human-level multimodal reasoning across benchmarks', url: 'https://news.google.com', score: 420 },
-    { id: 2, title: 'Quantum processors demonstrate real-time fault-tolerant error correction', url: 'https://news.google.com', score: 380 },
-    { id: 3, title: 'Next-generation solid-state battery technology enters mass production', url: 'https://news.google.com', score: 290 },
-    { id: 4, title: 'Global open-source web frameworks release major performance architecture updates', url: 'https://news.google.com', score: 215 },
-    { id: 5, title: 'Autonomous neural network agents optimize clean energy grid distribution', url: 'https://news.google.com', score: 195 }
-  ]
+  return []
 }
-
-const BRIEFING_HEADERS = [
-  "NEURAL LINK STABLE",
-  "QUANTUM TELEMETRY SYNCHRONIZED",
-  "CORE ENGINE OPERATIONAL",
-  "CYBERNETIC NODES ONLINE",
-  "TACTICAL METRICS ACTIVE",
-  "ORBITAL SYSTEM MATRIX"
-]
 
 export async function generateProceduralBriefing() {
   const hour = new Date().getHours()
-  const timeOfDay = hour < 5 ? 'NIGHT' : hour < 12 ? 'MORNING' : hour < 18 ? 'AFTERNOON' : 'EVENING'
-  const location = localStorage.getItem('iris_weather_city') || 'LOCAL NODE'
-
-  let statsStr = ''
+  const timeOfDay = hour < 5 ? 'night' : hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
+  const parts = [`Good ${timeOfDay}.`]
   try {
     const stats = await getSystemStats()
     if (stats && stats.memUsed && stats.memTotal) {
-      const u = stats.memUsed > 1073741824 ? (stats.memUsed / 1073741824).toFixed(1) : stats.memUsed
-      const t = stats.memTotal > 1073741824 ? (stats.memTotal / 1073741824).toFixed(1) : stats.memTotal
-      statsStr = ` // MEM: ${u}G/${t}G`
+      const toGb = (v) => (v > 1073741824 ? (v / 1073741824).toFixed(1) : v)
+      parts.push(`Memory in use: ${toGb(stats.memUsed)} of ${toGb(stats.memTotal)} GB.`)
     }
-  } catch (_) {}
-
-  const header = BRIEFING_HEADERS[Math.floor(Math.random() * BRIEFING_HEADERS.length)]
-  return `${header} // GOOD ${timeOfDay}. LOCATION: ${location.toUpperCase()}${statsStr}. INTELLIGENCE FEED SYNCHRONIZED.`
+  } catch {}
+  return parts.join(' ')
 }
 
 export async function fetchZeroScreenFeed() {
@@ -148,7 +128,7 @@ export async function fetchZeroScreenFeed() {
     if (geminiKey || groqKey) {
       const timeStr = new Date().toLocaleTimeString()
       const randSeed = Math.floor(Math.random() * 1000)
-      const prompt = `Write a futuristic 2-sentence daily briefing for an Android launcher zero screen. Current time: ${timeStr}. Random Seed: ${randSeed}. Keep it under 35 words.`
+      const prompt = `Write a friendly, plain 2-sentence daily greeting for a phone home screen. Do not invent news, events or facts. Current time: ${timeStr}. Random Seed: ${randSeed}. Keep it under 35 words.`
       try {
         const aiResponse = await queryIrisAI(prompt)
         if (aiResponse && aiResponse.trim().length > 0) {

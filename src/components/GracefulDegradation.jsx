@@ -158,7 +158,7 @@ export default function GracefulDegradation() {
             disabled={requesting || deniedFeatures.length === 0}
             className="flex-1 py-2 rounded-xl bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[10px] font-semibold font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)] transition-all disabled:opacity-50"
           >
-            {requesting ? '...' : coreDeniedCount > 0 ? `GRANT CORE (${coreDeniedCount})` : 'CORE GRANTED ✓'}
+            {requesting ? '...' : coreDeniedCount > 0 ? `ALLOW REQUIRED (${coreDeniedCount})` : 'REQUIRED ALLOWED'}
           </button>
           <button
             onClick={handleRequestOptional}

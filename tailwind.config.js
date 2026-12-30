@@ -70,13 +70,13 @@ export default {
         "margin": "16px"
       },
       fontFamily: {
-        "label-caps": ["JetBrains Mono", "monospace"],
-        "body-sm": ["Inter", "sans-serif"],
-        "mono-data": ["JetBrains Mono", "monospace"],
-        "headline-lg": ["JetBrains Mono", "monospace"],
-        "body-md": ["Inter", "sans-serif"],
-        "headline-sm": ["JetBrains Mono", "monospace"],
-        "display-iris": ["JetBrains Mono", "monospace"]
+        "label-caps": ["JetBrains Mono Variable", "monospace"],
+        "body-sm": ["Inter Variable", "sans-serif"],
+        "mono-data": ["JetBrains Mono Variable", "monospace"],
+        "headline-lg": ["JetBrains Mono Variable", "monospace"],
+        "body-md": ["Inter Variable", "sans-serif"],
+        "headline-sm": ["JetBrains Mono Variable", "monospace"],
+        "display-iris": ["JetBrains Mono Variable", "monospace"]
       }
     },
   },

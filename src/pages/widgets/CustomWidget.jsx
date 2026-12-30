@@ -13,13 +13,8 @@ const CustomWidget = memo(function CustomWidget({ widget }) {
         </div>
 
         <div className="bg-black/45 rounded-xl border border-white/5 p-3 flex-1 flex flex-col justify-center my-2 max-h-24 overflow-y-auto scroll-container font-mono-data text-[9.5px] leading-relaxed text-white/90">
-          <p className="text-on-surface-variant/70">&gt; NODE OPERATIONAL</p>
-          <p className="mt-1 font-bold text-primary-fixed-dim">&gt; {widget.content}</p>
+          <p className="mt-1 font-bold text-primary-fixed-dim">{widget.content}</p>
         </div>
-
-        <span className="text-[7px] text-on-surface-variant/40 uppercase text-center mt-auto font-mono-data">
-          CUSTOM PROTOCOL SYNAPSE
-        </span>
       </div>
     </section>
   )

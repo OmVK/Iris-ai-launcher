@@ -7,6 +7,7 @@ import { useAppsStore } from '../stores/appsStore'
 import { getIconContainerStyle } from '../utils/IconShapeMask'
 import { animateSpring, SPRING_PRESETS } from '../utils/springPhysics'
 import PowerSaveManager from '../utils/PowerSaveManager'
+import ThemedSelect from './ThemedSelect'
 
 function ArcAppIcon({ icon, label, size = 36, iconTheme = 'DEFAULT' }) {
   const isImage = icon && typeof icon === 'string' && (icon.startsWith('data:') || icon.startsWith('http') || icon.startsWith('/'))
@@ -136,9 +137,9 @@ function InteractiveUnitConverter({ initialValue = '', onClose }) {
            placeholder="Value" 
            className="flex-1 bg-black/20 border border-white/10 rounded-xl p-4 text-white text-xl font-mono-data focus:border-primary-fixed/50 focus:outline-none placeholder:text-white/30"
          />
-         <select value={fromUnit} onChange={e => setFromUnit(e.target.value)} className="bg-white/5 border border-white/10 rounded-xl p-4 text-primary-fixed font-mono-data text-lg outline-none appearance-none min-w-[80px] text-center cursor-pointer">
+         <ThemedSelect value={fromUnit} onChange={e => setFromUnit(e.target.value)} className="bg-white/5 border border-white/10 rounded-xl p-4 text-primary-fixed font-mono-data text-lg outline-none appearance-none min-w-[80px] text-center cursor-pointer">
            {units.map(u => <option key={u} value={u} className="bg-[#0a0e17]">{u}</option>)}
-         </select>
+         </ThemedSelect>
        </div>
        
        <div className="flex justify-center">
@@ -160,9 +161,9 @@ function InteractiveUnitConverter({ initialValue = '', onClose }) {
          <div className="flex-1 bg-black/20 border border-white/10 rounded-xl p-4 text-primary-fixed text-2xl font-mono-data overflow-x-auto min-h-[64px] flex items-center shadow-inner">
            {res || '0'}
          </div>
-         <select value={toUnit} onChange={e => setToUnit(e.target.value)} className="bg-white/5 border border-white/10 rounded-xl p-4 text-primary-fixed font-mono-data text-lg outline-none appearance-none min-w-[80px] text-center cursor-pointer">
+         <ThemedSelect value={toUnit} onChange={e => setToUnit(e.target.value)} className="bg-white/5 border border-white/10 rounded-xl p-4 text-primary-fixed font-mono-data text-lg outline-none appearance-none min-w-[80px] text-center cursor-pointer">
            {units.map(u => <option key={u} value={u} className="bg-[#0a0e17]">{u}</option>)}
-         </select>
+         </ThemedSelect>
        </div>
 
        <div className="mt-2 flex gap-2">

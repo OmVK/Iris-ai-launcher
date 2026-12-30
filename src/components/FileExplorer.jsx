@@ -3,33 +3,13 @@ import FileCreator from './FileCreator'
 
 const INITIAL_FS = {
   "/": { type: 'dir', children: ['documents', 'downloads', 'vault_private'] },
-  "/documents": { type: 'dir', children: ['welcome_agentic.md', 'tasks.txt', 'sector_sweep.sh'] },
-  "/documents/welcome_agentic.md": { 
-    type: 'file', 
-    content: "# IRIS SYSTEM OS\nWelcome to the Cybernetic OS interface. Operating System Kernel: STABLE v4.2.0.\n\nAI integration (Google Gemini, Groq, local Llama) active.\nAll operations are monitored and encrypted." 
-  },
-  "/documents/tasks.txt": { 
-    type: 'file', 
-    content: "1. Configure Gemini & Groq APIs in Settings\n2. Run simulated Sector Diagnostics in Assistant\n3. Execute 'hack live website' commands\n4. Synchronize mobile node telemetry link" 
-  },
-  "/documents/sector_sweep.sh": {
+  "/documents": { type: 'dir', children: ['welcome.md'] },
+  "/documents/welcome.md": {
     type: 'file',
-    content: "#!/bin/sh\n# Cybernetic Sector Sweep Macro\nclear\ndiagnostic\nweather London\nconsult oracle schema"
+    content: "# Welcome to IRIS\nKeep short notes and text files here. Tap the add button to create one."
   },
-  "/downloads": { type: 'dir', children: ['iris_schema.json'] },
-  "/downloads/iris_schema.json": { 
-    type: 'file', 
-    content: "{\n  \"model\": \"Llama-3-Instruct\",\n  \"vectorDB\": \"LanceDB-Embedded\",\n  \"chronopin\": \"ChronoPinLock-V2\",\n  \"active\": true\n}" 
-  },
-  "/vault_private": { type: 'dir', children: ['confidential_rag.db', 'gemini_encryption.key'], locked: true },
-  "/vault_private/confidential_rag.db": { 
-    type: 'file', 
-    content: "[Vector Embeddings: 482 vectors stored in LanceDB Local Table]" 
-  },
-  "/vault_private/gemini_encryption.key": { 
-    type: 'file', 
-    content: "AES_256_KEY=0x8842_A9F2_BC00_FF92" 
-  }
+  "/downloads": { type: 'dir', children: [] },
+  "/vault_private": { type: 'dir', children: [], locked: true }
 }
 
 export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock }) {
@@ -63,7 +43,7 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
   const navigateTo = (path) => {
     const target = fs[path]
     if (target && target.locked && !isVaultUnlocked) {
-      setAlertMsg("SECURITY WARNING: CHRONO-PASSKEY PIN SYNC REQUIRED TO UNLOCK VAULT.")
+      setAlertMsg("Unlock the vault with your PIN to open this folder.")
       if (onTriggerUnlock) onTriggerUnlock()
       return
     }
@@ -143,7 +123,7 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
           content: typeof content === 'string' ? content : "[Binary content parsed successfully]"
         }
       }))
-      setAlertMsg(`Smart Ingestion successful: ${sanitizedName} auto-indexed in RAG Vector DB!`)
+      setAlertMsg(`Added ${sanitizedName}`)
     }
 
     reader.readAsText(file)
@@ -190,7 +170,7 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
           {isDragOver && (
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-primary-fixed-dim">
               <span className="material-symbols-outlined text-4xl animate-bounce">download</span>
-              <span className="font-label-caps text-xs tracking-widest mt-2">INGEST FILE TO VAULT</span>
+              <span className="font-label-caps text-xs tracking-widest mt-2">ADD A FILE</span>
             </div>
           )}
 
@@ -248,14 +228,14 @@ export default function FileExplorer({ isVaultUnlocked = false, onTriggerUnlock 
             onCreated={(name, content) => {
               const sanitizedName = name.replace(/[/\s]/g, '_')
               const fullPath = currentPath === '/' ? `/${sanitizedName}` : `${currentPath}/${sanitizedName}`
-              if (fs[fullPath]) { setAlertMsg("Error: Object already exists."); return }
+              if (fs[fullPath]) { setAlertMsg("A file with this name already exists."); return }
               const updatedFs = {
                 ...fs,
                 [currentPath]: { ...fs[currentPath], children: [...fs[currentPath].children, sanitizedName] },
                 [fullPath]: { type: 'file', content }
               }
               setFs(updatedFs); setShowCreator(false)
-              setAlertMsg(`Created file: ${sanitizedName} & auto-indexed in RAG Vector DB!`)
+              setAlertMsg(`Created ${sanitizedName}`)
             }}
             onCancel={() => setShowCreator(false)}
           />

@@ -117,7 +117,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
     <SettingsSection title="ABOUT IRIS LAUNCHER" icon="info" sectionKey="about" expandedSections={expandedSections} toggleSection={toggleSection}>
       <div className="space-y-3 font-mono-data text-xs">
         <div className="flex flex-col gap-2">
-          <Row label="App" value="Stitch IRIS AI Launcher" />
+          <Row label="App" value="IRIS AI Launcher" />
           <div className="flex items-center justify-between gap-2 cursor-pointer select-none" onClick={handleVersionTap}>
             <span className="text-on-surface-variant/40 text-[9px] uppercase shrink-0">Version</span>
             <span className="text-on-surface-variant text-right text-[10px] break-all hover:text-cyan-400 transition-colors">v{APP_VERSION}</span>
@@ -196,7 +196,7 @@ export default function AboutSection({ expandedSections, toggleSection, onTrigge
 
         <div className="border-t border-white/5 pt-3">
           <p className="text-[9px] text-on-surface-variant/40 uppercase leading-relaxed border-l-2 border-primary-fixed-dim/30 pl-2">
-            IRIS is an AI-powered Android launcher with offline voice assistance, cybersecurity tools, and deep system integration.
+            IRIS is an AI-powered Android launcher with offline voice control, security tools and a private vault.
           </p>
         </div>
       </div>

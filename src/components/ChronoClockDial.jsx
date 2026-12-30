@@ -22,21 +22,21 @@ export default function ChronoClockDial({ statusState, onBiometricTap, onCapture
           </span>
         </div>
         <span className="text-[7.5px] font-label-caps tracking-widest text-primary-fixed-dim/70 bg-primary-fixed-dim/15 px-2.5 py-0.5 rounded-full border border-primary-fixed-dim/35 shadow-[0_0_8px_rgba(var(--primary-rgb),0.15)] uppercase">
-          TAP FOR BIOMETRIC VERIFICATION
+          TAP TO USE FINGERPRINT
         </span>
       </button>
 
       {statusState === 'GRANTED' && (
         <div className="absolute inset-0 bg-[#39ff14]/15 backdrop-blur-sm flex flex-col items-center justify-center font-bold text-[#39ff14] font-label-caps text-xs tracking-widest gap-1 z-20 animate-in fade-in duration-200">
           <span className="material-symbols-outlined text-3xl animate-bounce">lock_open</span>
-          <span>SECURE ACCESS GRANTED</span>
+          <span>UNLOCKED</span>
         </div>
       )}
 
       {statusState === 'DENIED' && (
         <div className="absolute inset-0 bg-error/15 backdrop-blur-sm flex flex-col items-center justify-center font-bold text-error font-label-caps text-xs tracking-widest gap-1 z-20 animate-in fade-in duration-100">
           <span className="material-symbols-outlined text-3xl animate-pulse">gpp_bad</span>
-          <span>ACCESS DENIED</span>
+          <span>TRY AGAIN</span>
         </div>
       )}
     </div>

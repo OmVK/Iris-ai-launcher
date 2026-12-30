@@ -4,7 +4,7 @@ export const TOOLS = [
     id: 'iris_vault', 
     name: 'Iris Vault Hub', 
     icon: 'database', 
-    desc: 'Chrono Key, Private Vault, Locked Apps & Secure Files', 
+    desc: 'Vault PIN, private media, locked apps and files', 
     color: 'rgba(234,179,8,0.15)', 
     borderColor: 'rgba(234,179,8,0.3)', 
     accent: '#eab308',
@@ -58,9 +58,9 @@ export const TOOLS = [
   // 5. THREAT MONITORING DASHBOARD
   { 
     id: 'threat_dashboard', 
-    name: 'Threat Dashboard', 
+    name: 'Security Check', 
     icon: 'shield', 
-    desc: 'Intruder photo alerts & real-time threat telemetry', 
+    desc: 'Intruder photo alerts & failed unlock attempts', 
     color: 'rgba(249,115,22,0.15)', 
     borderColor: 'rgba(249,115,22,0.3)', 
     accent: '#f97316',
@@ -100,7 +100,7 @@ export const TOOLS = [
   // 8. IRIS OPTICS VISION
   { 
     id: 'iris_optics', 
-    name: 'IRIS Optics Vision', 
+    name: 'IRIS Vision', 
     icon: 'center_focus_strong', 
     desc: 'Multimodal AI camera & screenshot intelligence', 
     color: 'rgba(0,242,255,0.15)', 

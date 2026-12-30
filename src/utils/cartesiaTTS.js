@@ -31,7 +31,7 @@ export async function testCartesiaKey(apiKey) {
       }
     })
     if (res.ok) {
-      return { success: true, message: 'Cartesia 3.5 Neural Key Verified!' }
+      return { success: true, message: 'Cartesia key works.' }
     } else {
       const txt = await res.text()
       let detail = `HTTP ${res.status}`

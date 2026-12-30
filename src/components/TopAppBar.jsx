@@ -1111,7 +1111,7 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
                     : 'text-white/45 hover:text-white/75'
                     }`}
                 >
-                  SYS TELEMETRY
+                  PHONE STATS
                 </button>
                 <button
                   type="button"

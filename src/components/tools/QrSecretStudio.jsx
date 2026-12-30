@@ -204,7 +204,7 @@ export default function QrSecretStudio({ glassBg }) {
                 className="w-44 h-44 rounded-lg object-contain"
               />
             </div>
-            <p className="text-[9px] text-white/40 font-mono tracking-wider">Scan with any camera or IRIS Optics Vision</p>
+            <p className="text-[9px] text-white/40 font-mono tracking-wider">Scan with any camera or IRIS Vision</p>
           </div>
         </div>
       )}

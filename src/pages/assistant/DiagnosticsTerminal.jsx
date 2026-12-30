@@ -35,9 +35,9 @@ export default function DiagnosticsTerminal({ onClose }) {
     setDiagRunning(true); setDiagLogs([]); setDiagMetrics({ ttft: 0, speed: 0, status: 'RUNNING' })
     const addLog = (msg) => setDiagLogs(prev => [...prev, msg])
 
-    addLog('[SYSTEM_CHECK] Initiating IRIS cognitive health diagnostic...')
+    addLog('[SYSTEM_CHECK] Starting health check...')
     await new Promise(r => setTimeout(r, 300))
-    addLog('[SYSTEM_CHECK] Checking all backend connectivity...')
+    addLog('[SYSTEM_CHECK] Checking AI services...')
 
     const results = await checkAllBackends(true)
     setBackendHealth(results)
@@ -101,9 +101,9 @@ export default function DiagnosticsTerminal({ onClose }) {
       else { addLog(`[ERROR] Backend returned HTTP ${testRes.status}`); setDiagMetrics({ ttft, speed: 0, status: 'DEGRADED' }) }
     } catch (e) { addLog(`[ERROR] Connectivity check failed: ${e.message}`); setDiagMetrics({ ttft: 0, speed: 0, status: 'OFFLINE' }) }
 
-    addLog('[SYSTEM_CHECK] Checking voice subsystem...')
+    addLog('[SYSTEM_CHECK] Checking voice...')
     addLog(`[SYSTEM_CHECK] SpeechSynthesis: ${window.speechSynthesis ? 'AVAILABLE' : 'UNAVAILABLE'}`)
-    addLog('[SYSTEM_CHECK] Diagnostic complete.')
+    addLog('[SYSTEM_CHECK] Check complete.')
     setDiagRunning(false)
   }
 
@@ -129,16 +129,16 @@ export default function DiagnosticsTerminal({ onClose }) {
         <div className="scan-line opacity-15" />
         <div className="flex justify-between items-center pb-1.5 border-b border-white/5">
           <span className="text-[#00f2ff] font-bold tracking-widest uppercase flex items-center gap-1.5">
-            <span className="material-symbols-outlined text-xs animate-spin">monitoring</span>NEURAL DIAGNOSTICS DECK // SYSTEM SELF-TEST
+            <span className="material-symbols-outlined text-xs animate-spin">monitoring</span>HEALTH CHECK
           </span>
           <button onClick={onClose} className="text-on-surface-variant/40 hover:text-white transition-colors">
             <span className="material-symbols-outlined text-xs">close</span>
           </button>
         </div>
         <div className="grid grid-cols-3 gap-2.5 text-center text-[9px] py-1 border-b border-white/5">
-          <div className="bg-black/30 p-2 rounded border border-white/5"><span className="text-on-surface-variant/40 block">GENERATION_THROUGHPUT</span><strong className="text-white text-xs block mt-0.5">{diagMetrics.speed} t/s</strong></div>
-          <div className="bg-black/30 p-2 rounded border border-white/5"><span className="text-on-surface-variant/40 block">FIRST_TOKEN_LATENCY</span><strong className="text-white text-xs block mt-0.5">{diagMetrics.ttft} ms</strong></div>
-          <div className="bg-black/30 p-2 rounded border border-white/5"><span className="text-on-surface-variant/40 block">SYS_STATUS_READOUT</span><strong className={`text-xs block mt-0.5 ${diagMetrics.status.includes('COMPROMISED') ? 'text-error' : 'text-[#00f2ff]'}`}>{diagMetrics.status.split(' / ')[0]}</strong></div>
+          <div className="bg-black/30 p-2 rounded border border-white/5"><span className="text-on-surface-variant/40 block">SPEED</span><strong className="text-white text-xs block mt-0.5">{diagMetrics.speed} t/s</strong></div>
+          <div className="bg-black/30 p-2 rounded border border-white/5"><span className="text-on-surface-variant/40 block">FIRST REPLY</span><strong className="text-white text-xs block mt-0.5">{diagMetrics.ttft} ms</strong></div>
+          <div className="bg-black/30 p-2 rounded border border-white/5"><span className="text-on-surface-variant/40 block">STATUS</span><strong className={`text-xs block mt-0.5 ${diagMetrics.status.includes('COMPROMISED') ? 'text-error' : 'text-[#00f2ff]'}`}>{diagMetrics.status.split(' / ')[0]}</strong></div>
         </div>
         {backendHealth && (
           <div className="grid grid-cols-5 gap-1.5 text-center text-[8px] py-1 border-b border-white/5">
@@ -153,7 +153,7 @@ export default function DiagnosticsTerminal({ onClose }) {
         )}
         <div className="bg-black/50 border border-white/5 rounded p-2.5 h-32 overflow-y-auto scroll-container font-mono text-[8px] text-[#dfe2ef]/80 space-y-1 whitespace-pre-wrap">
           {diagLogs.length === 0 && !diagRunning && (
-            <div className="text-white/30">Ready. Run health diagnostics or execute a native Android Linux shell command below.</div>
+            <div className="text-white/30">Run a health check, or type an Android shell command below.</div>
           )}
           {diagLogs.map((log, i) => (
             <div key={i} className={log.includes('[ERROR]') ? 'text-error font-bold' : log.includes('[METRIC]') || log.startsWith('\n$ ') ? 'text-[#00f2ff] font-bold' : log.includes('[SYSTEM_CHECK]') ? 'text-green-400 font-bold' : ''}>{log}</div>
@@ -194,7 +194,7 @@ export default function DiagnosticsTerminal({ onClose }) {
           </button>
         </form>
         <div className="flex gap-2">
-          <button onClick={runSelfDiagnostics} disabled={diagRunning} className="flex-grow py-1.5 bg-[#00f2ff]/10 border border-[#00f2ff]/30 text-[#00f2ff] font-bold rounded hover:bg-[#00f2ff]/20 active:scale-[0.98] transition-all">RE-RUN HEALTH DIAGNOSTIC</button>
+          <button onClick={runSelfDiagnostics} disabled={diagRunning} className="flex-grow py-1.5 bg-[#00f2ff]/10 border border-[#00f2ff]/30 text-[#00f2ff] font-bold rounded hover:bg-[#00f2ff]/20 active:scale-[0.98] transition-all">RUN HEALTH CHECK</button>
           <button onClick={() => setDiagLogs([])} className="px-2.5 py-1.5 bg-white/5 border border-white/10 text-white/60 hover:text-white rounded text-[9px] font-bold">CLEAR</button>
           <button onClick={onClose} className="px-3.5 py-1.5 bg-[#00f2ff]/5 border border-[#00f2ff]/15 text-[#00f2ff]/60 hover:text-[#00f2ff] rounded text-[9px] font-bold">CLOSE</button>
         </div>

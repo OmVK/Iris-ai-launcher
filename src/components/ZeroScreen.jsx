@@ -203,9 +203,12 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
               <div className="pt-4 border-t border-white/10">
                 <div className="flex items-center gap-2 mb-3">
                   <span className="material-symbols-outlined text-[#00f2ff] text-sm">trending_up</span>
-                  <h4 className="font-bold text-[9px] tracking-widest uppercase text-[#00f2ff] font-mono-data">5 POPULAR HOT NEWS TOPICS</h4>
+                  <h4 className="font-bold text-[9px] tracking-widest uppercase text-[#00f2ff] font-mono-data">TOP STORIES</h4>
                 </div>
                 <div className="space-y-2.5">
+                  {newsStories.length === 0 && (
+                    <p className="font-mono-data text-[10px] text-white/50">No news right now</p>
+                  )}
                   {newsStories.map((story, idx) => (
                     <a
                       key={story.id || idx}
@@ -243,7 +246,7 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
               <p className="font-mono-data text-[11px] text-white/80 italic leading-relaxed uppercase">{quote}</p>
             </div>
 
-            <p className="text-center text-[8px] text-white/20 font-mono-data tracking-widest">PULL DOWN TO REFRESH // SWIPE RIGHT TO RETURN</p>
+            <p className="text-center text-[8px] text-white/20 font-mono-data tracking-widest">PULL DOWN TO REFRESH • SWIPE RIGHT TO GO BACK</p>
           </>
         ) : (
           /* Persistent Notification History Section (Even If Deleted) */

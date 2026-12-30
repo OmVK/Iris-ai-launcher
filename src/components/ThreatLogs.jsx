@@ -68,12 +68,12 @@ export default function ThreatLogs() {
       <div className="flex justify-between items-center mb-3">
         <h2 className="font-label-caps text-[10px] text-error tracking-wider flex items-center gap-1.5 font-bold">
           <span className="material-symbols-outlined text-xs animate-pulse">security_update_warning</span>
-          SECURITY THREAT CAPTURES
+          FAILED UNLOCK PHOTOS
         </h2>
         {threats.length > 0 && (
           <button onClick={purgeAll} className="text-error hover:bg-error/20 px-2 py-0.5 rounded font-label-caps text-[9px] tracking-wider transition-colors border border-error/40 flex items-center gap-1">
             <span className="material-symbols-outlined text-[10px]">delete_sweep</span>
-            PURGE
+            DELETE ALL
           </button>
         )}
       </div>
@@ -81,12 +81,12 @@ export default function ThreatLogs() {
       <div className="flex-1 overflow-y-auto pr-1">
         {isLoading ? (
           <div className="h-full flex items-center justify-center text-error/50 font-mono-data text-[10px] animate-pulse">
-            SCANNING FILE SYSTEM...
+            LOADING...
           </div>
         ) : threats.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center text-error/40 italic">
             <span className="material-symbols-outlined text-xl mb-1 opacity-50">verified_user</span>
-            NO THREATS DETECTED.
+            NO FAILED ATTEMPTS.
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-3 pb-4">
@@ -100,12 +100,12 @@ export default function ThreatLogs() {
                 </div>
                 
                 <div className="aspect-[3/4] w-full bg-black relative">
-                  <img src={threat.image} alt="Threat Capture" className="w-full h-full object-cover opacity-90 grayscale-[20%] sepia-[20%] hue-rotate-[-50deg] contrast-125" />
+                  <img src={threat.image} alt="Failed unlock photo" className="w-full h-full object-cover opacity-90 grayscale-[20%] sepia-[20%] hue-rotate-[-50deg] contrast-125" />
                   <div className="absolute inset-0 bg-[repeating-linear-gradient(0deg,transparent,transparent_2px,rgba(0,0,0,0.1)_2px,rgba(0,0,0,0.1)_4px)] pointer-events-none mix-blend-overlay"></div>
                 </div>
 
                 <div className="bg-error/90 text-white text-center text-[8px] font-bold py-1 uppercase tracking-widest border-t border-error/50 flex justify-between items-center px-2">
-                  <span>ACCESS DENIED</span>
+                  <span>FAILED UNLOCK</span>
                   <span className="opacity-70">{threat.time.split('T')[0]}</span>
                 </div>
               </div>

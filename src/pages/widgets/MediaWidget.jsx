@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, memo } from 'react'
 import HapticFeedback from '../../utils/HapticFeedback'
+import ThemedSelect from '../../components/ThemedSelect'
 
 const MediaWidget = memo(function MediaWidget({
   audioMode,
@@ -87,9 +88,9 @@ const MediaWidget = memo(function MediaWidget({
       ? hasLiveMetadata
         ? activeMedia.title
         : isPlaying
-          ? `${activePlayerLabel.toUpperCase()} // PLAYING`
-          : `${activePlayerLabel.toUpperCase()} // READY`
-      : tracks[trackIndex]?.title || 'STREAM NODE'
+          ? `${activePlayerLabel.toUpperCase()} • PLAYING`
+          : `${activePlayerLabel.toUpperCase()} • READY`
+      : tracks[trackIndex]?.title || 'NOTHING PLAYING'
 
   const displaySubtitle =
     audioMode === 'SYSTEM'
@@ -97,8 +98,8 @@ const MediaWidget = memo(function MediaWidget({
         ? `${activeMedia.artist}${activeMedia.album ? ` • ${activeMedia.album}` : ''}`
         : installedPlayers.length > 0
           ? `${installedPlayers.length} PLAYER${installedPlayers.length > 1 ? 'S' : ''} DETECTED ON DEVICE`
-          : 'ANDROID MEDIA SESSION BRIDGE'
-      : `${tracks[trackIndex]?.freq || '432Hz'} // STREAM LOOP`
+          : 'NO MUSIC APP FOUND'
+      : `${tracks[trackIndex]?.freq || '432Hz'} • LOOP`
 
   return (
     <section className="iris-card border border-white/10 rounded-2xl p-4 relative flex flex-col justify-between w-full h-full overflow-hidden hover:border-primary-fixed-dim/40 transition-colors shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
@@ -113,7 +114,7 @@ const MediaWidget = memo(function MediaWidget({
               album
             </span>
             <h3 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold truncate">
-              MEDIA CORE
+              MEDIA
             </h3>
           </div>
 
@@ -154,7 +155,7 @@ const MediaWidget = memo(function MediaWidget({
 
         {audioMode === 'SYSTEM' && (
           <div className="flex items-center gap-1.5">
-            <select
+            <ThemedSelect
               value={systemPlayer}
               onChange={(e) => onSetSystemPlayer(e.target.value)}
               className="flex-1 min-w-0 bg-black/60 border border-white/10 rounded-lg px-2 py-1.5 text-[9px] font-mono-data text-primary-fixed-dim focus:outline-none cursor-pointer truncate"
@@ -166,7 +167,7 @@ const MediaWidget = memo(function MediaWidget({
                 </option>
               ))}
               <option value="default">System Default Music App</option>
-            </select>
+            </ThemedSelect>
             <button
               type="button"
               onClick={() => {

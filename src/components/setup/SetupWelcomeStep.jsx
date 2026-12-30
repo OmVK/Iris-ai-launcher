@@ -5,10 +5,10 @@ import { useThemeStore } from '../../stores/themeStore'
 const THEME_OPTIONS = [
   { id: 'cyan', label: 'Cyan', color: '#00dbe7' },
   { id: 'amber', label: 'Amber', color: '#ffaa00' },
-  { id: 'green', label: 'Acid', color: '#39ff14' },
+  { id: 'green', label: 'Green', color: '#39ff14' },
   { id: 'pink', label: 'Pink', color: '#ff007f' },
   { id: 'purple', label: 'Purple', color: '#9d4edf' },
-  { id: 'red', label: 'Rage', color: '#ff1744' },
+  { id: 'red', label: 'Red', color: '#ff1744' },
 ]
 
 export default function SetupWelcomeStep({ oemInfo, onNext }) {
@@ -16,7 +16,7 @@ export default function SetupWelcomeStep({ oemInfo, onNext }) {
 
   const hostDisplay = (oemInfo?.manufacturer && oemInfo.manufacturer !== 'unknown')
     ? `${oemInfo.manufacturer.toUpperCase()} ${oemInfo.model || ''}`.trim()
-    : 'SYSTEM HARDWARE'
+    : 'THIS DEVICE'
 
   return (
     <div className="text-center space-y-5 animate-fade-in">
@@ -32,31 +32,31 @@ export default function SetupWelcomeStep({ oemInfo, onNext }) {
 
       <div>
         <h1 className="text-2xl font-black tracking-[0.25em] text-primary-fixed-dim neon-glow uppercase">
-          IRIS OS
+          IRIS
         </h1>
         <p className="text-[10px] tracking-widest text-primary-fixed-dim/70 uppercase mt-1">
-          Cybernetic Neural Launcher v{APP_VERSION}
+          AI launcher v{APP_VERSION}
         </p>
       </div>
 
       <div className="p-3 bg-black/60 border border-primary-fixed-dim/20 rounded-xl text-left space-y-1.5 text-[10px] font-mono">
         <div className="flex justify-between text-on-surface-variant/60">
-          <span>HOST TERMINAL</span>
+          <span>PHONE</span>
           <span className="text-primary-fixed-dim font-bold">{hostDisplay}</span>
         </div>
         <div className="flex justify-between text-on-surface-variant/60">
-          <span>ARCHITECTURE</span>
-          <span className="text-white/80">{oemInfo?.sdkVersion ? `Android SDK ${oemInfo.sdkVersion}` : 'Linux Kernel'}</span>
+          <span>SYSTEM</span>
+          <span className="text-white/80">{oemInfo?.sdkVersion ? `Android SDK ${oemInfo.sdkVersion}` : 'Android'}</span>
         </div>
         <div className="flex justify-between text-on-surface-variant/60">
           <span>STATUS</span>
-          <span className="text-success font-bold">READY FOR INITIALIZATION</span>
+          <span className="text-success font-bold">READY TO SET UP</span>
         </div>
       </div>
 
       <div className="space-y-2">
         <p className="text-[9px] uppercase tracking-widest text-on-surface-variant/70 font-bold">
-          Select Cybernetic Hue
+          Choose a color
         </p>
         <div className="flex items-center justify-center gap-2">
           {THEME_OPTIONS.map(t => {
@@ -84,7 +84,7 @@ export default function SetupWelcomeStep({ oemInfo, onNext }) {
         onClick={onNext}
         className="w-full py-3 bg-primary-fixed-dim/20 border border-primary-fixed-dim/50 text-primary-fixed-dim font-bold rounded-xl hover:bg-primary-fixed-dim/30 transition-all active:scale-95 uppercase tracking-widest text-xs shadow-[0_0_20px_rgba(var(--primary-rgb),0.2)] mt-2"
       >
-        INITIALIZE BOOT
+        START
       </button>
     </div>
   )

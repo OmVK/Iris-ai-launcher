@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import SettingsSection from './SettingsSection'
 import { getInstalledIconPacks, loadIconPackFilter, getInstalledApps } from '../../components/LauncherPlugin'
 import { useAppsStore } from '../../stores/appsStore'
+import ThemedSelect from '../../components/ThemedSelect'
 
 const DEFAULT_APP_ICONS = {}
 
@@ -100,7 +101,7 @@ export default function AppIconsSection({ expandedSections, toggleSection, insta
   }
 
   return (
-    <SettingsSection title="APP ICON CUSTOMIZER & ICON PACKS" icon="settings_applications" sectionKey="appIcons" expandedSections={expandedSections} toggleSection={toggleSection}>
+    <SettingsSection title="APP ICONS & ICON PACKS" icon="settings_applications" sectionKey="appIcons" expandedSections={expandedSections} toggleSection={toggleSection}>
       <div className="space-y-4">
         {/* Installed Play Store Icon Packs Section */}
         <div className="space-y-2">
@@ -151,11 +152,11 @@ export default function AppIconsSection({ expandedSections, toggleSection, insta
 
         {/* Per-App Icon Customizer & ZIP Ingestion */}
         <div className="flex flex-col gap-1.5 pt-2 border-t border-white/5">
-          <label className="text-[9px] text-on-surface-variant font-mono-data uppercase">INDIVIDUAL APP GLYPH INGESTION</label>
-          <select value={selectedIconAppPkg} onChange={e => setSelectedIconAppPkg(e.target.value)} className="w-full bg-black/45 border border-outline-variant/30 rounded px-2.5 py-1.5 text-xs text-[#00f2ff] focus:outline-none cursor-pointer font-mono-data">
-            <option value="">-- Choose target app --</option>
+          <label className="text-[9px] text-on-surface-variant font-mono-data uppercase">CHANGE ONE APP ICON</label>
+          <ThemedSelect value={selectedIconAppPkg} onChange={e => setSelectedIconAppPkg(e.target.value)} className="w-full bg-black/45 border border-outline-variant/30 rounded px-2.5 py-1.5 text-xs text-[#00f2ff] focus:outline-none cursor-pointer font-mono-data">
+            <option value="">Choose an app</option>
             {Array.isArray(installedApps) && installedApps.map(app => <option key={app.packageId} value={app.packageId}>{app.label} ({app.packageId})</option>)}
-          </select>
+          </ThemedSelect>
         </div>
 
         {selectedIconApp && (
@@ -168,7 +169,7 @@ export default function AppIconsSection({ expandedSections, toggleSection, insta
             </div>
 
             <div className="space-y-1.5">
-              <p className="text-[7.5px] text-on-surface-variant/40 uppercase">CHOOSE CYBER SYSTEM GLYPH</p>
+              <p className="text-[7.5px] text-on-surface-variant/40 uppercase">OR PICK A SYMBOL</p>
               <div className="grid grid-cols-6 gap-1.5">
                 {ICON_GLYPHS.map(sym => (
                   <button key={sym} onClick={() => handleUpdateAppIcon(selectedIconAppPkg, sym)} className={`p-1.5 rounded border flex items-center justify-center transition-all active:scale-90 ${selectedIconApp.icon === sym ? 'bg-primary-fixed-dim/15 border-primary-fixed-dim text-primary-fixed-dim shadow-[0_0_6px_rgba(var(--primary-rgb),0.2)]' : 'bg-black/20 border-outline-variant/30 text-on-surface-variant/75 hover:text-white'}`} title={sym}>
@@ -179,7 +180,7 @@ export default function AppIconsSection({ expandedSections, toggleSection, insta
             </div>
 
             <div className="space-y-1.5 pt-1.5 border-t border-white/5">
-              <p className="text-[7.5px] text-on-surface-variant/40 uppercase">OR INGEST CUSTOM GLYPH FILE</p>
+              <p className="text-[7.5px] text-on-surface-variant/40 uppercase">OR CHOOSE AN IMAGE</p>
               <div className="flex gap-2">
                 <input type="file" accept="image/*" id="custom-app-icon-file-input" onChange={handleCustomIconUpload} className="hidden" />
                 <label htmlFor="custom-app-icon-file-input" className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-primary-fixed-dim/30 bg-primary-fixed-dim/10 text-primary-fixed-dim hover:bg-primary-fixed-dim/20 cursor-pointer font-bold text-[8.5px] uppercase active:scale-95 transition-transform">
@@ -191,9 +192,9 @@ export default function AppIconsSection({ expandedSections, toggleSection, insta
               </div>
 
               <div className="mt-4 pt-4 border-t border-white/5 space-y-2">
-                <p className="font-mono-data text-[9px] text-on-surface-variant uppercase tracking-wider">INGEST FULL ICON PACK (.ZIP)</p>
+                <p className="font-mono-data text-[9px] text-on-surface-variant uppercase tracking-wider">ADD AN ICON PACK (.ZIP)</p>
                 <label htmlFor="zip-icon-pack-upload" className="flex items-center justify-center gap-1.5 px-3 py-2 w-full rounded border border-secondary-fixed-dim/30 bg-secondary-fixed-dim/10 text-secondary-fixed-dim hover:bg-secondary-fixed-dim/20 font-bold text-[8.5px] uppercase active:scale-95 transition-transform cursor-pointer text-center">
-                  <span className="material-symbols-outlined text-xs">folder_zip</span>INGEST .ZIP ICON PACK
+                  <span className="material-symbols-outlined text-xs">folder_zip</span>CHOOSE .ZIP FILE
                 </label>
                 <input type="file" id="zip-icon-pack-upload" accept=".zip" className="hidden" onChange={handleIconPackUpload} />
                 <p className="text-[7.5px] text-on-surface-variant/40 leading-relaxed">Icon pack zip files should contain image files named after package IDs (e.g. <code>com.whatsapp.png</code>).</p>

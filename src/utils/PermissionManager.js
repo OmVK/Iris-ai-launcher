@@ -8,7 +8,7 @@ const PERMISSION_RATIONALES = {
   BIND_ACCESSIBILITY_SERVICE: 'IRIS uses accessibility services for gesture navigation and app usage tracking.',
   PACKAGE_USAGE_STATS: 'IRIS uses usage data to sort apps by frequency.',
   READ_CONTACTS: 'IRIS shows your contacts for quick dial and pinned contacts.',
-  CAMERA: 'IRIS uses the camera for silent threat capture and icon scanning.',
+  CAMERA: 'IRIS uses the camera for photos of failed unlock attempts and icon scanning.',
   RECORD_AUDIO: 'IRIS uses the microphone for voice commands and live conversation.',
   ACCESS_FINE_LOCATION: 'IRIS uses GPS for weather data and location-aware widgets.',
   ACCESS_COARSE_LOCATION: 'IRIS uses approximate location for weather and local services.',
@@ -267,7 +267,7 @@ export function shouldShowRationale(permission) {
 export function getDegradedFeatures(deniedPermissions) {
   const degraded = []
   const map = {
-    CAMERA: 'Threat photo capture',
+    CAMERA: 'Failed unlock photos',
     RECORD_AUDIO: 'Voice commands and live conversation',
     ACCESS_FINE_LOCATION: 'Precise GPS weather',
     ACCESS_COARSE_LOCATION: 'Location-aware widgets',

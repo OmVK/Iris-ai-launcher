@@ -11,7 +11,7 @@ export default function VaultExplorer({
         <div className="flex justify-between items-center pb-2 border-b border-white/5 mb-4">
           <div className="flex items-center gap-2 text-primary-fixed-dim">
             <span className="material-symbols-outlined text-sm">lock_open</span>
-            <span className="font-label-caps text-label-caps tracking-widest text-xs uppercase">COGNITIVE SYSTEM VAULT</span>
+            <span className="font-label-caps text-label-caps tracking-widest text-xs uppercase">IRIS VAULT</span>
           </div>
           <div className="flex gap-2 bg-black/40 border border-primary-fixed-dim/20 rounded px-1.5 py-0.5">
             {[['FILES', 'SECURE FILES'], ['APPS', 'LOCKED APPS'], ['THREATS', 'THREATS']].map(([key, label]) => (
@@ -26,8 +26,8 @@ export default function VaultExplorer({
               {!(Array.isArray(lockedApps) && lockedApps.length > 0) ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-center p-6 border border-dashed border-outline-variant/30 rounded-lg bg-black/20">
                   <span className="material-symbols-outlined text-3xl text-on-surface-variant/30 mb-2">lock_open</span>
-                  <p className="font-mono-data text-[10px] text-on-surface-variant/60 uppercase tracking-wider max-w-[320px]">NO SECURED COGNITIVE INTERFACES MOUNTED.</p>
-                  <p className="font-mono-data text-[8px] text-on-surface-variant/40 mt-1 uppercase max-w-[280px]">LONG-PRESS ANY APPLICATION IN HOME OR DRAWER AND SELECT &quot;SECURE LOCK&quot; TO ISOLATE.</p>
+                  <p className="font-mono-data text-[10px] text-on-surface-variant/60 uppercase tracking-wider max-w-[320px]">NO LOCKED APPS YET.</p>
+                  <p className="font-mono-data text-[8px] text-on-surface-variant/40 mt-1 uppercase max-w-[280px]">LONG-PRESS AN APP ON HOME OR IN THE DRAWER AND CHOOSE &quot;SECURE LOCK&quot;.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-2 overflow-y-auto pr-1">
@@ -52,9 +52,6 @@ export default function VaultExplorer({
               )}
             </div>
           )}
-        </div>
-        <div className="mt-3 text-[9px] text-on-surface-variant/40 font-mono-data uppercase flex justify-between">
-          <span>LANCEDB_VECTOR_SYNC: VERIFIED</span><span>AES_256_ACTIVE: ENCRYPTED</span>
         </div>
       </div>
     </div>

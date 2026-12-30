@@ -1,6 +1,6 @@
 import React from 'react'
 
-const CITY_PRESETS = ['Neo Tokyo', 'New York', 'London', 'Berlin', 'Singapore', 'Sydney']
+const CITY_PRESETS = ['Tokyo', 'New York', 'London', 'Berlin', 'Singapore', 'Sydney']
 
 export default function SetupNodeStep({
   city,
@@ -14,10 +14,10 @@ export default function SetupNodeStep({
     <div className="space-y-4 animate-fade-in text-center">
       <div className="border-b border-white/10 pb-3">
         <h2 className="text-base font-bold text-primary-fixed-dim uppercase tracking-widest">
-          Meteorological Link
+          Weather
         </h2>
         <p className="text-[9px] text-on-surface-variant/70 uppercase tracking-wider mt-0.5">
-          Satellite Telemetry & Orbital Sync
+          Choose your city
         </p>
       </div>
 
@@ -26,12 +26,12 @@ export default function SetupNodeStep({
       </div>
 
       <p className="text-[10px] text-on-surface-variant/80 uppercase leading-relaxed font-sans">
-        {locationGranted && city !== 'Neo Tokyo'
-          ? 'Primary node auto-detected via device GPS telemetry.'
-          : 'Acquire orbital coordinates or select your local telemetry station.'}
+        {locationGranted && city !== 'Tokyo'
+          ? 'We found your city from your location.'
+          : 'Use your location or pick a city for the weather.'}
       </p>
 
-      {locationGranted && city !== 'Neo Tokyo' ? (
+      {locationGranted && city !== 'Tokyo' ? (
         <div className="w-full bg-success/10 border border-success/40 rounded-xl px-4 py-3 text-xs text-success font-bold uppercase tracking-widest text-center shadow-[0_0_15px_rgba(0,255,100,0.1)] flex items-center justify-center gap-2">
           <span className="material-symbols-outlined text-sm">my_location</span>
           <span>{city}</span>
@@ -48,13 +48,13 @@ export default function SetupNodeStep({
               <span className="material-symbols-outlined text-sm">
                 {detectingLocation ? 'refresh' : 'near_me'}
               </span>
-              <span>{detectingLocation ? 'ACQUIRING GPS FIX...' : 'DETECT CURRENT GPS LOCATION'}</span>
+              <span>{detectingLocation ? 'FINDING YOUR LOCATION...' : 'USE MY LOCATION'}</span>
             </button>
           )}
 
           <div className="flex items-center gap-2 my-1">
             <div className="h-px bg-white/10 flex-1" />
-            <span className="text-[8px] text-on-surface-variant/50 uppercase">OR CUSTOM NODE</span>
+            <span className="text-[8px] text-on-surface-variant/50 uppercase">OR TYPE A CITY</span>
             <div className="h-px bg-white/10 flex-1" />
           </div>
 
@@ -90,7 +90,7 @@ export default function SetupNodeStep({
         onClick={onNext}
         className="w-full py-3 bg-primary-fixed-dim/20 border border-primary-fixed-dim/50 text-primary-fixed-dim font-bold rounded-xl hover:bg-primary-fixed-dim/30 transition-all active:scale-95 uppercase tracking-widest text-xs shadow-[0_0_20px_rgba(var(--primary-rgb),0.2)] mt-1"
       >
-        CONFIRM TELEMETRY NODE
+        CONTINUE
       </button>
     </div>
   )

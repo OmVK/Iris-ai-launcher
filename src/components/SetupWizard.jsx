@@ -20,7 +20,7 @@ import {
 
 export default function SetupWizard({ onComplete }) {
   const [step, setStep] = useState(0)
-  const [city, setCity] = useState('Neo Tokyo')
+  const [city, setCity] = useState('Tokyo')
   const [oemInfo, setOemInfo] = useState({ manufacturer: 'unknown', model: 'unknown', sdkVersion: 0 })
   const [oemBatteryDone, setOemBatteryDone] = useState(false)
   const [detectingLocation, setDetectingLocation] = useState(false)
@@ -57,7 +57,7 @@ export default function SetupWizard({ onComplete }) {
         })
         setPermissionsGranted((p) => ({ ...p, ...permMap }))
       } catch (e) {
-        console.error('Failed to initialize device setup telemetry', e)
+        console.error('Could not read device details', e)
       }
     })()
   }, [])
@@ -209,22 +209,22 @@ export default function SetupWizard({ onComplete }) {
   )
 
   const permissionRows = [
-    { id: 'defaultLauncher', icon: 'home', label: 'Default Home OS', desc: 'Set IRIS as primary system launcher' },
-    { id: 'location', icon: 'my_location', label: 'GPS Telemetry', desc: 'Orbital weather synchronization' },
-    { id: 'mic', icon: 'mic', label: 'Audio Input', desc: 'Voice assistant & hands-free engine' },
-    { id: 'camera', icon: 'videocam', label: 'Optical Sensor', desc: 'Vision scanner & Vault intrusion alerts' },
-    { id: 'storage', icon: 'folder_open', label: 'Storage Access', desc: 'Secure files & custom wallpapers' },
+    { id: 'defaultLauncher', icon: 'home', label: 'Default home app', desc: 'Open IRIS when you press Home' },
+    { id: 'location', icon: 'my_location', label: 'Location', desc: 'Weather for where you are' },
+    { id: 'mic', icon: 'mic', label: 'Microphone', desc: 'Voice assistant and hands-free use' },
+    { id: 'camera', icon: 'videocam', label: 'Camera', desc: 'Visual search and vault break-in photos' },
+    { id: 'storage', icon: 'folder_open', label: 'Files', desc: 'Private files and your own wallpapers' },
   ]
   if (oemInfo.sdkVersion >= 33) {
     permissionRows.push({
       id: 'notifications',
       icon: 'notifications',
       label: 'Notifications',
-      desc: 'Task reminders & launcher badges',
+      desc: 'Task reminders and app badges',
     })
   }
 
-  const stepLabels = ['BOOT', 'AUTH', 'OEM', 'NODE', 'VAULT', 'READY']
+  const stepLabels = ['WELCOME', 'PERMISSIONS', 'BATTERY', 'WEATHER', 'VAULT', 'READY']
 
   return (
     <div className="fixed inset-0 z-[9999] bg-[#03060a] text-white flex flex-col justify-center items-center overflow-hidden font-mono-data select-none px-4">
@@ -232,7 +232,7 @@ export default function SetupWizard({ onComplete }) {
 
       <div className="relative z-10 max-w-sm w-full p-5 glass-surface border border-primary-fixed-dim/30 rounded-2xl shadow-[0_0_60px_rgba(var(--primary-rgb),0.15)] backdrop-blur-xl">
         <div className="flex items-center justify-between pb-3 mb-2 border-b border-white/10 text-[9px] text-primary-fixed-dim font-bold tracking-widest">
-          <span>PROTOCOL // 0{step + 1}</span>
+          <span>STEP {step + 1}</span>
           <div className="flex gap-1.5 items-center">
             {stepLabels.map((lbl, idx) => {
               if (idx === 2 && !needsOemStep) return null
@@ -253,7 +253,7 @@ export default function SetupWizard({ onComplete }) {
               )
             })}
           </div>
-          <span>INIT</span>
+          <span>SETUP</span>
         </div>
 
         {step === 0 && <SetupWelcomeStep oemInfo={oemInfo} onNext={handleNext} />}

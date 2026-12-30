@@ -26,10 +26,10 @@ const WeatherWidget = memo(function WeatherWidget({
         <div className="flex justify-between items-center pb-2 border-b border-white/10">
           <div>
             <h3 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold">
-              METEO STATION
+              WEATHER
             </h3>
             <p className="text-[8px] font-mono-data text-on-surface-variant/70 uppercase">
-              SECTOR CLOCK: {weatherLocalTime}
+              TIME: {weatherLocalTime}
             </p>
           </div>
           <button
@@ -47,7 +47,7 @@ const WeatherWidget = memo(function WeatherWidget({
 
         {isWeatherLoading ? (
           <div className="py-7 text-center text-primary-fixed-dim font-mono-data text-[9px] animate-pulse">
-            SYNCHRONIZING ORBITAL METEOROLOGICAL DATA...
+            LOADING WEATHER...
           </div>
         ) : !weatherData ? (
           <div className="py-7 text-center text-on-surface-variant/60 font-mono-data text-[9px]">

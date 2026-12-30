@@ -28,7 +28,7 @@ export default function WifiInspector({ glassBg }) {
     try {
       const data = await getWifiDiagnostics()
       if (!data?.supported) {
-        setError(data?.error || 'Live Wi-Fi diagnostics require the Android app (IRIS APK).')
+        setError(data?.error || 'Live Wi-Fi details need the Android app (IRIS APK).')
         return
       }
       const openPorts = (data.portsScanned || []).filter(p => p.status === 'OPEN')
@@ -45,7 +45,7 @@ export default function WifiInspector({ glassBg }) {
         securityRating,
       })
     } catch (e) {
-      setError(e?.message || 'Unable to read network diagnostics.')
+      setError(e?.message || 'Could not read network details.')
     } finally {
       setScanning(false)
     }
@@ -56,7 +56,7 @@ export default function WifiInspector({ glassBg }) {
       <div className="flex items-center justify-between p-3 rounded-xl border border-emerald-500/20" style={{ backgroundColor: glassBg }}>
         <div>
           <h3 className="font-bold text-emerald-400 text-xs tracking-wider uppercase">WI-FI &amp; GATEWAY INSPECTOR</h3>
-          <p className="text-[10px] text-on-surface-variant/55 mt-0.5">Live Android WifiManager, DNS &amp; router port telemetry</p>
+          <p className="text-[10px] text-on-surface-variant/55 mt-0.5">Live Wi-Fi, DNS and router details</p>
         </div>
 
         <button

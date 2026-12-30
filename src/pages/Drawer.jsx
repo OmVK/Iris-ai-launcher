@@ -15,6 +15,7 @@ import { useThemeStore } from '../stores/themeStore'
 import { useAppsStore } from '../stores/appsStore'
 import { settleDrawerSheet } from '../utils/drawerSheet'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
+import ThemedSelect from '../components/ThemedSelect'
 
 const CATEGORY_PATTERNS = {
   COMMUNICATION: ['whatsapp', 'telegram', 'discord', 'signal', 'messaging', 'message', 'mail', 'slack', 'teams', 'zoom', 'skype', 'snapchat', 'instagram', 'facebook', 'twitter', 'reddit'],
@@ -423,7 +424,7 @@ function Drawer({
               )
             })}
 
-            <select
+            <ThemedSelect
               value={sortBy}
               aria-label="Sort apps"
               onChange={(e) => setSortBy(e.target.value)}
@@ -433,7 +434,7 @@ function Drawer({
               <option value="Z-A" className="bg-[#020617]">SORT: Z-A</option>
               <option value="SIZE" className="bg-[#020617]">SORT: SIZE</option>
               <option value="FREQUENCY" className="bg-[#020617]">SORT: FREQUENCY</option>
-            </select>
+            </ThemedSelect>
 
             <button
               onClick={() => setShowHidden(!showHidden)}

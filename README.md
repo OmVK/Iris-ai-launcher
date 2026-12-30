@@ -1,4 +1,4 @@
-# IRIS Cybernetic AI Launcher 🌐
+# IRIS AI Launcher
 
 A futuristic, highly customizable, and cybernetic Android launcher built with React, TailwindCSS, and Capacitor. IRIS brings an immersive sci-fi desktop experience to your mobile device, heavily integrated with local and cloud-based AI.
 
@@ -28,7 +28,7 @@ A futuristic, highly customizable, and cybernetic Android launcher built with Re
 
 ## 📱 App Info
 
-- **Version**: 1.0.1
+- **Version**: 1.0.2
 - **App ID**: `com.stitch.iris.launcher`
 - **Platform**: Android (Capacitor 8)
 - **Target SDK**: 36 (Android 14+)

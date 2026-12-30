@@ -1,4 +1,5 @@
 import ProviderBadge from '../../components/ProviderBadge'
+import ThemedSelect from '../../components/ThemedSelect'
 
 const PERSONAS = [
   { id: 'CHAT', label: '💬 Chat', desc: 'Natural everyday chat' },
@@ -40,7 +41,7 @@ export default function EngineModelBar({
       {/* Engine Selector */}
       <div className="flex items-center bg-white/5 rounded-full px-2 py-0.5 border border-white/5 shrink-0">
         <ProviderBadge backend={activeBackend} showLabel={false} />
-        <select
+        <ThemedSelect
           value={activeBackend}
           onChange={e => { onSetBackend(e.target.value); if (e.target.value === 'OLLAMA') onFetchOllamaModels() }}
           className="appearance-none bg-transparent text-white/90 text-[10.5px] font-semibold px-1.5 py-0.5 focus:outline-none cursor-pointer"
@@ -50,14 +51,14 @@ export default function EngineModelBar({
           <option value="OLLAMA" className="bg-[#0f172a]">Local Ollama</option>
           <option value="ONDEVICE" className="bg-[#0f172a]">Gemini Nano</option>
           <option value="NVIDIA" className="bg-[#0f172a]">NVIDIA NIM</option>
-        </select>
+        </ThemedSelect>
         <span className="material-symbols-outlined text-[13px] text-white/50 pointer-events-none -ml-1">expand_more</span>
       </div>
 
       {/* Ollama model selector only when Ollama is active; Cloud engines use Auto-Sync badge */}
       {activeBackend === 'OLLAMA' ? (
         <div className="relative flex items-center text-[10px] font-mono text-[var(--primary-color)] shrink-0">
-          <select
+          <ThemedSelect
             value={selectedOllamaModel}
             onChange={e => { onSetOllamaModel(e.target.value); localStorage.setItem('ollama_model', e.target.value) }}
             className="appearance-none bg-transparent pr-4 focus:outline-none cursor-pointer"
@@ -68,7 +69,7 @@ export default function EngineModelBar({
             ) : (
               ollamaModels.map(m => <option key={m.name} value={m.name} className="bg-[#0f172a]">{m.name}</option>)
             )}
-          </select>
+          </ThemedSelect>
           <span className="material-symbols-outlined absolute right-0 text-[13px] pointer-events-none">expand_more</span>
         </div>
       ) : (
@@ -83,7 +84,7 @@ export default function EngineModelBar({
 
       {/* Persona Selector (Defaults to 💬 Chat) */}
       <div className="relative flex items-center bg-white/5 rounded-full px-2 py-0.5 border border-white/5 shrink-0">
-        <select
+        <ThemedSelect
           value={assistantPersona}
           onChange={e => onSetPersona && onSetPersona(e.target.value)}
           className="appearance-none bg-transparent text-[var(--primary-color)] text-[10.5px] font-semibold pr-3.5 py-0.5 focus:outline-none cursor-pointer"
@@ -94,7 +95,7 @@ export default function EngineModelBar({
               {p.label}
             </option>
           ))}
-        </select>
+        </ThemedSelect>
         <span className="material-symbols-outlined absolute right-1 text-[13px] text-[var(--primary-color)]/70 pointer-events-none">expand_more</span>
       </div>
 

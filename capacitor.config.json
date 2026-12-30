@@ -1,6 +1,6 @@
 {
   "appId": "com.stitch.iris.launcher",
-  "appName": "IRIS Cybernetic Launcher",
+  "appName": "IRIS AI Launcher",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

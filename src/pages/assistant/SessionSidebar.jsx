@@ -26,7 +26,7 @@ export default function SessionSidebar({
         <div className="p-3.5 border-b border-white/10 flex items-center justify-between relative z-10">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-[var(--primary-color)] text-base">history</span>
-            <span className="font-mono text-[11px] font-bold tracking-widest uppercase text-white/90">NEURAL SESSIONS</span>
+            <span className="font-mono text-[11px] font-bold tracking-widest uppercase text-white/90">CHATS</span>
           </div>
           {onClose && (
             <button

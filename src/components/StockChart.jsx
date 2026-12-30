@@ -1,6 +1,7 @@
 import React, { useState, useRef, useCallback, memo } from 'react'
 import { STOCK_DB } from '../data/stockData'
 import useStockData from '../hooks/useStockData'
+import ThemedSelect from './ThemedSelect'
 
 const StockChart = memo(function StockChart() {
   const [ticker1, setTicker1] = useState('BTC')
@@ -28,7 +29,7 @@ const StockChart = memo(function StockChart() {
 
   const tickerSelectors = (
     <>
-      <select
+      <ThemedSelect
         value={ticker1}
         onChange={(e) => setTicker1(e.target.value)}
         className="bg-black/50 border border-white/10 rounded px-1.5 py-0.5 text-[9px] text-primary-fixed-dim focus:outline-none cursor-pointer"
@@ -38,9 +39,9 @@ const StockChart = memo(function StockChart() {
             {tk}
           </option>
         ))}
-      </select>
+      </ThemedSelect>
       <span className="text-on-surface-variant/40 text-[9px]">vs</span>
-      <select
+      <ThemedSelect
         value={ticker2}
         onChange={(e) => setTicker2(e.target.value)}
         className="bg-black/50 border border-white/10 rounded px-1.5 py-0.5 text-[9px] text-primary-fixed-dim focus:outline-none cursor-pointer"
@@ -50,7 +51,7 @@ const StockChart = memo(function StockChart() {
             {tk}
           </option>
         ))}
-      </select>
+      </ThemedSelect>
     </>
   )
 
@@ -60,7 +61,7 @@ const StockChart = memo(function StockChart() {
       <div className="space-y-3.5 font-mono-data text-xs text-[#dfe2ef] w-full">
         <div className="flex justify-between items-center">
           <h3 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold">
-            REAL MARKET FEEDS
+            STOCKS & CRYPTO
           </h3>
           <div className="flex items-center gap-1.5">{tickerSelectors}</div>
         </div>
@@ -126,7 +127,7 @@ const StockChart = memo(function StockChart() {
       <div className="flex flex-col gap-2 pb-2 border-b border-white/10">
         <div className="flex justify-between items-center">
           <h3 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold">
-            REAL MARKET FEEDS
+            STOCKS & CRYPTO
           </h3>
 
           <div className="flex border border-white/10 rounded-md overflow-hidden bg-black/50 text-[8px] font-bold p-0.5">
@@ -157,7 +158,7 @@ const StockChart = memo(function StockChart() {
 
         <div className="flex justify-between items-center">
           <span className="text-[7.5px] text-on-surface-variant/60 uppercase">
-            {isLoading ? 'REFRESHING MARKET FEEDS...' : 'LIVE TICKER SYNCED'}
+            {isLoading ? 'UPDATING PRICES...' : 'PRICES UPDATED'}
           </span>
           <div className="flex items-center gap-1.5">
             {tickerSelectors}
@@ -301,7 +302,7 @@ const StockChart = memo(function StockChart() {
             )
           ) : (
             <span className="w-full text-center text-on-surface-variant/45 italic">
-              TOUCH OR HOVER MATRIX TO INSPECT
+              TOUCH THE CHART TO SEE PRICES
             </span>
           )}
         </div>

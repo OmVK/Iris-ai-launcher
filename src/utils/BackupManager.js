@@ -145,7 +145,7 @@ export async function importBackup(filePathOrJson, options = {}) {
       })
       json = result.data
     } else {
-      throw new Error('Invalid backup payload')
+      throw new Error('This backup file is not valid')
     }
 
     let bundle = JSON.parse(json)

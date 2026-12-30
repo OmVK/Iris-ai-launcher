@@ -16,14 +16,19 @@ function codeToCondition(code) {
   return WEATHER_CODE_MAP[code] || 'UNKNOWN'
 }
 
-const DEFAULT_CITY = 'Neo Tokyo'
+const DEFAULT_CITY = 'Tokyo'
 const CITY_COORDS = {
-  'Neo Tokyo': { lat: 35.6764, lon: 139.6500 },
+  'Tokyo': { lat: 35.6764, lon: 139.6500 },
   'New York': { lat: 40.7128, lon: -74.0060 },
   'London': { lat: 51.5072, lon: -0.1276 },
   'Berlin': { lat: 52.5200, lon: 13.4050 },
   'Singapore': { lat: 1.3521, lon: 103.8198 },
   'Sydney': { lat: -33.8688, lon: 151.2093 },
+}
+
+function getSavedCity() {
+  const city = localStorage.getItem('iris_weather_city')
+  return city === 'Neo Tokyo' ? DEFAULT_CITY : city
 }
 
 function getSavedCoords() {
@@ -33,11 +38,11 @@ function getSavedCoords() {
 }
 
 function getCoords() {
-  return getSavedCoords() || CITY_COORDS[localStorage.getItem('iris_weather_city')] || CITY_COORDS[DEFAULT_CITY]
+  return getSavedCoords() || CITY_COORDS[getSavedCity()] || CITY_COORDS[DEFAULT_CITY]
 }
 
 export function getWeatherLocationName() {
-  const city = localStorage.getItem('iris_weather_city')
+  const city = getSavedCity()
   if (getSavedCoords()) return city && city !== DEFAULT_CITY ? city : 'My location'
   return city in CITY_COORDS ? city : DEFAULT_CITY
 }

@@ -276,10 +276,10 @@ export default function IrisAssistantHubSection({
             <div className="p-2.5 rounded-xl bg-black/35 border border-white/10 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[8px] text-cyan-400 font-bold uppercase font-mono-data tracking-wider">
-                  UNIFIED IRIS AI ARCHITECTURE
+                  FLOATING ASSISTANT
                 </p>
                 <p className="text-[7.5px] font-mono text-white/50 leading-relaxed mt-0.5">
-                  Voice HUD overlay across the launcher with 1-tap expansion to full workspace
+                  Talk to IRIS from any screen. Tap to open the full chat.
                 </p>
               </div>
               <button
@@ -346,9 +346,9 @@ export default function IrisAssistantHubSection({
             </div>
 
             <div className="pt-2 border-t border-white/10 space-y-2 font-mono-data text-xs">
-              <SettingToggle label="Spoken Voice Replies (Home & Iris AI)" sublabel="UNIFIED_TTS_AUDIO_OUTPUT" icon="volume_up" value={voiceEnabled} onChange={handleToggleVoice} />
-              <SettingToggle label="Haptic Vibration Feedback" sublabel="VIBRATE_ON_ASSISTANT_AND_TOUCH" icon="sensors" value={haptics} onChange={handleHapticsChange} />
-              <SettingToggle label="Show App Drawer Search Bar" sublabel="SHOW_SEARCH_IN_DRAWER" icon="search" value={showDrawerSearch} onChange={setShowDrawerSearch} />
+              <SettingToggle label="Spoken Voice Replies (Home & Iris AI)" sublabel="Read answers aloud" icon="volume_up" value={voiceEnabled} onChange={handleToggleVoice} />
+              <SettingToggle label="Haptic Vibration Feedback" sublabel="Vibrate on touch and replies" icon="sensors" value={haptics} onChange={handleHapticsChange} />
+              <SettingToggle label="Show App Drawer Search Bar" sublabel="Search box at the top of the drawer" icon="search" value={showDrawerSearch} onChange={setShowDrawerSearch} />
             </div>
           </div>
         )}
@@ -360,11 +360,11 @@ export default function IrisAssistantHubSection({
               <SettingOptionGrid options={PERSONA_OPTIONS} value={assistantPersona || 'CHAT'} onChange={setAssistantPersona} columns={3} />
             </div>
             <div className="space-y-2 font-mono-data text-xs">
-              <SettingToggle label="Live Web Search Citations" sublabel="DUCKDUCKGO_AND_WIKIPEDIA_AUGMENTATION" icon="travel_explore" value={!!webSearchEnabled} onChange={setWebSearchEnabled} />
-              <SettingToggle label="Incognito Zero-Trace Mode" sublabel="DO_NOT_SAVE_VOICE_OR_CHAT_HISTORY" icon="visibility_off" value={!!isPrivateSession} onChange={() => togglePrivate()} />
+              <SettingToggle label="Live Web Search Citations" sublabel="Use DuckDuckGo and Wikipedia in answers" icon="travel_explore" value={!!webSearchEnabled} onChange={setWebSearchEnabled} />
+              <SettingToggle label="Incognito Zero-Trace Mode" sublabel="Do not save voice or chat history" icon="visibility_off" value={!!isPrivateSession} onChange={() => togglePrivate()} />
             </div>
             <div className="pt-2 border-t border-white/10">
-              <p className="text-[8px] text-primary-fixed-dim font-bold uppercase font-mono-data tracking-wider mb-2">SHARED HOME &amp; IRIS AI LLM ENGINE</p>
+              <p className="text-[8px] text-primary-fixed-dim font-bold uppercase font-mono-data tracking-wider mb-2">AI SERVICE FOR HOME &amp; CHAT</p>
               <LLMBackendSection embedded expandedSections={expandedSections} toggleSection={toggleSection} llmBackend={llmBackend} setLlmBackend={setLlmBackend} geminiModel={geminiModel} setGeminiModel={setGeminiModel} />
             </div>
           </div>

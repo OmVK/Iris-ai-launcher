@@ -1,7 +1,7 @@
 {
-  "name": "stitch_iris_ai_launcher",
+  "name": "iris-ai-launcher",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -34,6 +34,9 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.2",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@fontsource-variable/material-symbols-outlined": "^6.0.0",
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.19",
     "eslint": "^8.57.1",

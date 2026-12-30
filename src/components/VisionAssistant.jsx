@@ -94,7 +94,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
     try {
       const apiKey = await SecureStorage.getItem('gemini_api_key')
       if (!apiKey) {
-        setAnalysisResult("API KEY REQUIRED: Please configure your Gemini API Key in Core Settings -> API Keys.")
+        setAnalysisResult("Add your Gemini API key in Settings > API Keys first.")
         setAnalyzing(false)
         return
       }
@@ -156,7 +156,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined text-cyan-400 animate-pulse text-lg">center_focus_strong</span>
           <div>
-            <h3 className="font-bold text-cyan-300 text-xs tracking-widest uppercase">IRIS // OPTICS VISION ASSISTANT</h3>
+            <h3 className="font-bold text-cyan-300 text-xs tracking-widest uppercase">IRIS VISION</h3>
             <p className="text-[8px] text-on-surface-variant/40">Multimodal AI Camera & Screenshot Analysis Engine</p>
           </div>
         </div>
@@ -204,7 +204,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
               </div>
               <div className="text-center">
                 <span className="text-[8px] text-cyan-400/60 font-mono tracking-widest uppercase bg-black/60 px-2 py-0.5 rounded border border-cyan-500/20">
-                  SYSTEM_OPTICS_LIVE
+                  CAMERA ON
                 </span>
               </div>
               <div className="flex justify-between">
@@ -293,7 +293,7 @@ export default function VisionAssistant({ glassBg: _glassBg, onClose, speakTextF
           <div className="flex justify-between items-center border-b border-white/10 pb-1">
             <span className="text-[9px] text-cyan-400 font-bold tracking-wider uppercase flex items-center gap-1">
               <span className="material-symbols-outlined text-xs">psychology</span>
-              IRIS OPTICS ANALYSIS OUTPUT
+              WHAT IRIS SEES
             </span>
 
             {speakTextFn && (

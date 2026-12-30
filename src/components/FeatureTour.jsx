@@ -3,16 +3,16 @@ import { useState, useEffect, useCallback } from 'react'
 const STEPS = [
   {
     title: 'IRIS AI LAUNCHER',
-    subtitle: 'CYBERNETIC HOME OS',
-    description: 'Welcome to IRIS — an AI-powered Android launcher with offline voice assistance, cybersecurity tools, and deep system integration.',
+    subtitle: 'WELCOME',
+    description: 'Welcome to IRIS — an AI-powered Android launcher with offline voice control, security tools and a private vault.',
     icon: 'rocket_launch',
     color: '#00e5ff',
     highlight: 'home',
   },
   {
     title: 'HOME SCREEN',
-    subtitle: 'YOUR COMMAND CENTER',
-    description: 'Your home screen features the Dynamic Island top bar, live telemetry, and quick dock. Double-tap to search, swipe up for App Drawer, and swipe down for notifications.',
+    subtitle: 'YOUR STARTING POINT',
+    description: 'Your home screen features the Dynamic Island top bar, live phone stats, and quick dock. Double-tap to search, swipe up for App Drawer, and swipe down for notifications.',
     icon: 'home',
     color: '#00e5ff',
     highlight: 'home',
@@ -43,7 +43,7 @@ const STEPS = [
   },
   {
     title: 'IRIS TOOLS',
-    subtitle: 'CYBERSECURITY SUITE',
+    subtitle: 'SECURITY & NETWORK',
     description: '12 built-in tools: password generator, hash calculator, IP lookup, port scanner, whois, DNS lookup, SQLmap, and more — all accessible from the tools page.',
     icon: 'security',
     color: '#ff5252',
@@ -52,7 +52,7 @@ const STEPS = [
   {
     title: 'PRIVATE VAULT',
     subtitle: 'ENCRYPTED STORAGE',
-    description: 'Lock apps and files behind a personal PIN and biometric authentication. Failed attempts trigger silent threat photo capture.',
+    description: 'Lock apps and files behind a personal PIN and biometric authentication. Failed attempts silently take a photo with the front camera.',
     icon: 'lock',
     color: '#ffd740',
     highlight: 'vault',

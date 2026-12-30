@@ -3,7 +3,7 @@ import { SettingSlider } from './SettingControls'
 
 export default function TransitionsSection({ expandedSections, toggleSection, globalIconTheme, setGlobalIconTheme, pageTransitionEffect, setPageTransitionEffect, pageTransitionEasing, setPageTransitionEasing, pageTransitionSpeed, setPageTransitionSpeed }) {
   return (
-    <SettingsSection title="GLOBAL SKIN & SCREEN TRANSITIONS" icon="animation" sectionKey="transitions" expandedSections={expandedSections} toggleSection={toggleSection}>
+    <SettingsSection title="SCREEN TRANSITIONS" icon="animation" sectionKey="transitions" expandedSections={expandedSections} toggleSection={toggleSection}>
       <div className="space-y-2">
         <p className="text-[7.5px] text-on-surface-variant/40 uppercase">CHOOSE GLOBAL ICON STYLE PACK</p>
         <div className="grid grid-cols-2 gap-2">
@@ -40,7 +40,7 @@ export default function TransitionsSection({ expandedSections, toggleSection, gl
               ))}
             </div>
           </div>
-          <SettingSlider label="Transition Speed (Duration)" value={pageTransitionSpeed} onChange={setPageTransitionSpeed} min="100" max="800" step="50" unit="ms" description="CONTROLS THE TOTAL ANIMATION SWEEP TIME IN MILLISECONDS" />
+          <SettingSlider label="Transition Speed (Duration)" value={pageTransitionSpeed} onChange={setPageTransitionSpeed} min="100" max="800" step="50" unit="ms" description="HOW LONG EACH ANIMATION TAKES" />
         </>
       )}
     </SettingsSection>

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { fetchZeroScreenFeed } from '../utils/zeroScreenData'
 
 export default function CondensedZeroScreen({ onNavigate, onClose }) {
-  const [data, setData] = useState({ briefing: 'Loading telemetry briefing...', news: [], quote: '' })
+  const [data, setData] = useState({ briefing: 'Loading your briefing...', news: [], quote: '' })
   const [loading, setLoading] = useState(true)
 
   const loadFeed = useCallback(async () => {
@@ -30,7 +30,7 @@ export default function CondensedZeroScreen({ onNavigate, onClose }) {
         <div className="flex items-center gap-1.5">
           <span className="material-symbols-outlined text-[#ff007f] animate-pulse text-[14px]">memory</span>
           <span className="font-mono-data text-[9px] font-bold text-[#ff007f] tracking-widest uppercase">
-            ZERO // DAILY RADAR
+            DAILY BRIEFING
           </span>
         </div>
         <div className="flex items-center gap-1.5">

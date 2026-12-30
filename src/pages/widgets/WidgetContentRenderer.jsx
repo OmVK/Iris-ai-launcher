@@ -18,24 +18,24 @@ import {
 } from '../../components/widgets/BuiltInWidgets'
 
 export const WIDGET_CATALOG = {
-  performance: { label: 'Kernel Telemetry', icon: 'memory' },
-  screentime: { label: 'Screen Time HUD', icon: 'timelapse' },
-  weather: { label: 'Meteo Station', icon: 'cloud' },
-  stocks: { label: 'Market Feeds', icon: 'show_chart' },
-  media: { label: 'Media Core', icon: 'graphic_eq' },
-  tasks: { label: 'Task Protocol', icon: 'checklist' },
-  ping: { label: 'Network Latency', icon: 'network_ping' },
-  signal: { label: 'Signal Grid', icon: 'signal_cellular_alt' },
+  performance: { label: 'Performance', icon: 'memory' },
+  screentime: { label: 'Screen Time', icon: 'timelapse' },
+  weather: { label: 'Weather', icon: 'cloud' },
+  stocks: { label: 'Stocks', icon: 'show_chart' },
+  media: { label: 'Media', icon: 'graphic_eq' },
+  tasks: { label: 'Tasks', icon: 'checklist' },
+  ping: { label: 'Ping', icon: 'network_ping' },
+  signal: { label: 'Signal', icon: 'signal_cellular_alt' },
   clock: { label: 'Digital Clock', icon: 'schedule' },
   analog_clock: { label: 'Analog Clock', icon: 'watch' },
-  calendar: { label: 'Calendar Node', icon: 'calendar_month' },
-  battery: { label: 'Battery Cell', icon: 'battery_charging_full' },
+  calendar: { label: 'Calendar', icon: 'calendar_month' },
+  battery: { label: 'Battery', icon: 'battery_charging_full' },
   notes: { label: 'Quick Notes', icon: 'edit_note' },
 }
 
 export function getWidgetMeta(id, customWidgets) {
   if (id.startsWith('spacer_')) {
-    return { label: 'Grid Spacer', icon: 'space_bar' }
+    return { label: 'Empty Space', icon: 'space_bar' }
   }
   if (WIDGET_CATALOG[id]) return WIDGET_CATALOG[id]
   const custom = customWidgets.find((w) => w.id === id)
@@ -100,7 +100,7 @@ const WidgetContentRenderer = memo(function WidgetContentRenderer({
         <div className="flex items-center gap-2 text-cyan-400">
           <span className="material-symbols-outlined text-base">space_bar</span>
           <span className="text-[10px] font-mono-data uppercase tracking-widest font-bold">
-            EMPTY GRID SPACER
+            EMPTY SPACE
           </span>
         </div>
         <p className="text-[8px] font-mono text-white/40 text-center">

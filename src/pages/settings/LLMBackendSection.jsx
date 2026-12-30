@@ -61,7 +61,7 @@ export default function LLMBackendSection({ expandedSections, toggleSection, llm
     <>
       <div className="grid grid-cols-2 gap-2">
         {[
-          { id: 'OLLAMA', label: 'Ollama Engine (Local)', desc: 'Port 11434 LLM Services' },
+          { id: 'OLLAMA', label: 'Ollama Engine (Local)', desc: 'Runs on your own computer' },
           { id: 'ONDEVICE', label: 'Gemini Nano (On-Device)', desc: 'Zero-Cloud AI Inference', disabled: genAIAvailable === false },
           { id: 'GEMINI', label: 'Google Gemini', desc: 'Auto-Updated Live Models' },
           { id: 'GROQ', label: 'Groq Cloud (Online)', desc: 'Ultra-fast LPU Models' },
@@ -146,7 +146,7 @@ export default function LLMBackendSection({ expandedSections, toggleSection, llm
 
   return (
     <SettingsSection
-      title="SYSTEM-WIDE LLM BACKEND"
+      title="AI SERVICE"
       icon="neurology"
       sectionKey="llmBackend"
       expandedSections={expandedSections}

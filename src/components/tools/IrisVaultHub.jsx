@@ -8,10 +8,10 @@ export default function IrisVaultHub({ glassBg, onNavigate, onTriggerChronoLock,
     {
       id: 'iris_vault',
       name: 'IRIS Vault',
-      desc: 'Cognitive System Vault with Secure Files, Locked Apps & Threats',
+      desc: 'Private files, locked apps and failed unlock photos',
       icon: 'inventory_2',
       color: '#eab308',
-      badge: 'SYSTEM VAULT',
+      badge: 'FILES & APPS',
       locked: true,
       action: () => {
         if (onTriggerVault) onTriggerVault()
@@ -20,10 +20,10 @@ export default function IrisVaultHub({ glassBg, onNavigate, onTriggerChronoLock,
     {
       id: 'private_vault',
       name: 'Private Vault',
-      desc: 'Covert Media, Silent Photos, Video Captures & Audio Logs',
+      desc: 'Private photos, videos and audio recordings',
       icon: 'visibility_off',
       color: '#ef4444',
-      badge: 'COVERT MEDIA',
+      badge: 'MEDIA',
       locked: true,
       action: () => {
         if (!isVaultUnlocked) {
@@ -35,8 +35,8 @@ export default function IrisVaultHub({ glassBg, onNavigate, onTriggerChronoLock,
     },
     {
       id: 'chrono_key',
-      name: 'Chrono Key',
-      desc: 'Personal PIN Keypad & Biometric Authenticator',
+      name: 'Vault PIN',
+      desc: 'Unlock with your PIN or fingerprint',
       icon: 'password',
       color: '#a855f7',
       badge: 'PIN / BIOMETRIC',

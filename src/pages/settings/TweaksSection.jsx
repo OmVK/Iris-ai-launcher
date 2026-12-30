@@ -12,14 +12,14 @@ export default function TweaksSection({ expandedSections, toggleSection, glassOp
   }
 
   return (
-    <SettingsSection title="OPTICAL INTERFACE TWEAKS" icon="tune" sectionKey="tweaks" expandedSections={expandedSections} toggleSection={toggleSection}>
+    <SettingsSection title="DISPLAY" icon="tune" sectionKey="tweaks" expandedSections={expandedSections} toggleSection={toggleSection}>
       <SettingSlider label="Card Glass Opacity" value={glassOpacity} onChange={setGlassOpacity} min="0" max="100" unit="%" />
-      <SettingToggle label="Dark Glass Theme (High Contrast Transparency)" sublabel="DARK_MODE_TRANSPARENCY" icon="contrast" value={darkGlassTheme} onChange={setDarkGlassTheme} />
-      <SettingToggle label="Notch Notification Popups" sublabel="ARCHIVE_SILENTLY_WHEN_DISABLED" icon="notifications_paused" value={notifPopupsEnabled} onChange={setNotifPopupsEnabled} />
-      <SettingToggle label="Haptic Vibration Feedback" sublabel="VIBRATE_ON_TOUCH_GESTURES" icon="vibration" value={haptics} onChange={handleHapticsChange} />
-      <SettingToggle label="Show Application Labels" sublabel="SHOW_LABELS_ON_SCREENS" icon="label" value={showAppLabels} onChange={setShowAppLabels} />
-      <SettingToggle label="Use 24-Hour Clock" sublabel="SYSTEM_TIME_FORMAT_OVERRIDE" icon="schedule" value={use24HourClock} onChange={setUse24HourClock} />
-      <SettingToggle label="Hide Notification Panel (Fullscreen)" sublabel="IMMERSIVE_FULLSCREEN_MODE" icon="fullscreen" value={fullscreenActive} onChange={setFullscreenActive} />
+      <SettingToggle label="Dark Glass Theme (High Contrast Transparency)" sublabel="Darker panels with more contrast" icon="contrast" value={darkGlassTheme} onChange={setDarkGlassTheme} />
+      <SettingToggle label="Notch Notification Popups" sublabel="When off, notifications are saved quietly" icon="notifications_paused" value={notifPopupsEnabled} onChange={setNotifPopupsEnabled} />
+      <SettingToggle label="Haptic Vibration Feedback" sublabel="Vibrate on touch and gestures" icon="vibration" value={haptics} onChange={handleHapticsChange} />
+      <SettingToggle label="Show Application Labels" sublabel="App names under icons" icon="label" value={showAppLabels} onChange={setShowAppLabels} />
+      <SettingToggle label="Use 24-Hour Clock" sublabel="Show 18:00 instead of 6:00 PM" icon="schedule" value={use24HourClock} onChange={setUse24HourClock} />
+      <SettingToggle label="Hide Notification Panel (Fullscreen)" sublabel="Hide the status bar" icon="fullscreen" value={fullscreenActive} onChange={setFullscreenActive} />
     </SettingsSection>
   )
 }

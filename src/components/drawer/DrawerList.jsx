@@ -34,7 +34,7 @@ function DrawerList({ filteredApps, drawerIconSize, drawerTextSize, globalIconTh
         )
       })}
       {filteredApps.length === 0 && (
-        <div className="py-20 text-center text-xs text-on-surface-variant/40 italic">NO CORRESPONDING SYSTEM NODES INDEXED.</div>
+        <div className="py-20 text-center text-xs text-on-surface-variant/40 italic">No apps found</div>
       )}
     </div>
   )

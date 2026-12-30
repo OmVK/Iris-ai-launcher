@@ -245,7 +245,7 @@ export default function useDrawerMeshEngine({ filteredApps, showAppLabels: _show
       const isMinimal = activeTheme === 'GLYPH_ONLY'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.font = 'bold 16px "JetBrains Mono", monospace'
+      ctx.font = 'bold 16px "JetBrains Mono Variable", monospace'
 
       for (let i = 0; i < nodes.length; i++) {
         const node = nodes[i]

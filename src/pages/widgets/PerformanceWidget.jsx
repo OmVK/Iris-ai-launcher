@@ -21,10 +21,10 @@ const PerformanceWidget = memo(function PerformanceWidget({
       <div className="flex justify-between items-start mb-3">
         <div>
           <h2 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold">
-            {isDiagnosticRunning ? 'OPTIMIZING RAM & CORE SECTORS...' : 'System Telemetry'}
+            {isDiagnosticRunning ? 'Freeing memory...' : 'Performance'}
           </h2>
           <p className="font-mono-data text-on-surface-variant/70 text-[8.5px] uppercase mt-0.5 tracking-wider">
-            {isDiagnosticRunning ? 'KILLING IDLE PROCESSES // REFRESHING' : 'TAP TO SWEEP & OPTIMIZE RAM'}
+            {isDiagnosticRunning ? 'CLOSING IDLE APPS' : 'TAP TO FREE MEMORY'}
           </p>
         </div>
         <span
@@ -70,13 +70,13 @@ const PerformanceWidget = memo(function PerformanceWidget({
 
         <div className="sm:col-span-2 font-mono-data space-y-2 bg-black/45 p-3 rounded-xl border border-white/5">
           <div className="flex justify-between text-[10px]">
-            <span className="text-on-surface-variant/70">HOST ARCH:</span>
+            <span className="text-on-surface-variant/70">SYSTEM:</span>
             <span className="text-primary-fixed-dim font-bold truncate max-w-[140px]">{osVersion}</span>
           </div>
 
           <div className="space-y-1">
             <div className="flex justify-between text-[9px]">
-              <span className="text-on-surface-variant/70">SYS_RAM:</span>
+              <span className="text-on-surface-variant/70">MEMORY:</span>
               <span className="text-white font-bold">{usedMem}G / {totalMem}G</span>
             </div>
             <div className="w-full bg-white/10 h-1 rounded-full overflow-hidden">
@@ -93,9 +93,9 @@ const PerformanceWidget = memo(function PerformanceWidget({
           </div>
 
           <div className="flex justify-between items-center text-[10px]">
-            <span className="text-on-surface-variant/70">POWER LINE:</span>
+            <span className="text-on-surface-variant/70">POWER:</span>
             <span className={`font-bold ${isCharging ? 'text-green-400' : 'text-primary-fixed-dim'}`}>
-              {isCharging ? 'AC CONNECTED' : 'BATTERY DISCHARGE'}
+              {isCharging ? 'CHARGING' : 'ON BATTERY'}
             </span>
           </div>
         </div>

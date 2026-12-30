@@ -6,10 +6,10 @@ export default function SetupReadyStep({ city, onComplete }) {
     <div className="space-y-5 animate-fade-in text-center">
       <div className="border-b border-white/10 pb-3">
         <h2 className="text-base font-bold text-success uppercase tracking-widest neon-glow">
-          System Initialized
+          All set
         </h2>
         <p className="text-[9px] text-on-surface-variant/70 uppercase tracking-wider mt-0.5">
-          All Neural Bridges Operational
+          IRIS is ready to use
         </p>
       </div>
 
@@ -19,20 +19,20 @@ export default function SetupReadyStep({ city, onComplete }) {
 
       <div className="bg-black/60 border border-success/30 rounded-xl p-3 text-left space-y-2 text-[10px] font-mono">
         <div className="flex justify-between items-center text-white/90">
-          <span>NEURAL CORE</span>
-          <span className="text-success font-bold">[ONLINE v{APP_VERSION}]</span>
+          <span>VERSION</span>
+          <span className="text-success font-bold">{APP_VERSION}</span>
         </div>
         <div className="flex justify-between items-center text-white/90">
-          <span>TELEMETRY NODE</span>
+          <span>WEATHER</span>
           <span className="text-primary-fixed-dim font-bold">[{city.toUpperCase()}]</span>
         </div>
         <div className="flex justify-between items-center text-white/90">
-          <span>CHRONO VAULT</span>
-          <span className="text-success font-bold">[ARMED]</span>
+          <span>PRIVATE VAULT</span>
+          <span className="text-success font-bold">READY</span>
         </div>
         <div className="flex justify-between items-center text-white/90">
-          <span>GESTURE MATRIX</span>
-          <span className="text-primary-fixed-dim font-bold">[CALIBRATED]</span>
+          <span>GESTURES</span>
+          <span className="text-primary-fixed-dim font-bold">READY</span>
         </div>
       </div>
 
@@ -51,7 +51,7 @@ export default function SetupReadyStep({ city, onComplete }) {
           onClick={() => onComplete({ startTour: false })}
           className="w-full py-2.5 bg-white/5 border border-white/10 text-white/80 font-semibold rounded-xl hover:bg-white/10 transition-all active:scale-95 uppercase tracking-widest text-[10px]"
         >
-          ENTER COMMAND CENTER DIRECTLY
+          GO TO HOME SCREEN
         </button>
       </div>
     </div>

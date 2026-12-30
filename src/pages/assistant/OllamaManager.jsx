@@ -95,18 +95,18 @@ export default function OllamaManager({ ollamaModels, onSelectModel, onClose }) 
       </div>
 
       <div className="space-y-2 max-w-sm shrink-0">
-        <h3 className="font-headline-lg text-sm text-[var(--primary-color)] tracking-wider uppercase">OLLAMA NEURAL MATRIX</h3>
+        <h3 className="font-headline-lg text-sm text-[var(--primary-color)] tracking-wider uppercase">OLLAMA MODELS</h3>
         <p className="text-[9px] text-white/40 uppercase">
-          {pullStatus === 'pulling' ? `Downloading weights for model "${pullModelName}" to Ollama local server.` : "Model manager and diagnostic deck. Select a recommended model below to download."}
+          {pullStatus === 'pulling' ? `Downloading "${pullModelName}" to your Ollama server.` : "Choose a model below to download it."}
         </p>
       </div>
 
       {pullStatus === 'pulling' && (
         <div className="w-full max-w-xs bg-[#020617]/60 border border-[rgba(var(--primary-rgb),0.15)] rounded-xl p-3.5 space-y-2.5 text-[8.5px] text-left shrink-0">
-          <div className="flex justify-between"><span className="text-white/30">MODEL_TAG:</span><span className="text-[var(--primary-color)] font-bold select-all truncate pr-1" style={{ maxWidth: '170px' }}>{pullModelName}</span></div>
+          <div className="flex justify-between"><span className="text-white/30">MODEL:</span><span className="text-[var(--primary-color)] font-bold select-all truncate pr-1" style={{ maxWidth: '170px' }}>{pullModelName}</span></div>
           <div className="flex justify-between"><span className="text-white/30">STATUS:</span><span className="text-[var(--primary-color)] uppercase animate-pulse">{pullMessage || 'downloading...'}</span></div>
           <div className="space-y-1">
-            <div className="flex justify-between font-bold"><span className="text-white/30">INGESTION_SPEED:</span><span className="text-[var(--primary-color)]">{pullProgress}%</span></div>
+            <div className="flex justify-between font-bold"><span className="text-white/30">PROGRESS:</span><span className="text-[var(--primary-color)]">{pullProgress}%</span></div>
             <div className="w-full h-1.5 bg-[rgba(var(--primary-rgb),0.1)] rounded-full overflow-hidden">
               <div className="h-full bg-[var(--primary-color)] shadow-[0_0_8px_rgba(var(--primary-rgb),0.5)] transition-all duration-300" style={{ width: `${pullProgress}%` }} />
             </div>
@@ -117,7 +117,7 @@ export default function OllamaManager({ ollamaModels, onSelectModel, onClose }) 
       {pullStatus !== 'pulling' && (
         <div className="w-full max-w-lg space-y-3 shrink-0">
           <div className="text-[9px] text-[var(--primary-color)] font-bold tracking-widest uppercase flex items-center justify-center gap-2">
-            <span className="material-symbols-outlined text-[12px]">memory</span>HARDWARE-AWARE RECOMMENDATION DECK (DETECTED TIER: {tier.toUpperCase()})
+            <span className="material-symbols-outlined text-[12px]">memory</span>RECOMMENDED FOR THIS DEVICE ({tier.toUpperCase()})
           </div>
           <div className="grid grid-cols-2 gap-2 text-left">
             {OLLAMA_RECOMMENDED_MODELS.map(m => {

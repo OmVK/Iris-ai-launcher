@@ -93,8 +93,8 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
   }
 
   const ENGINE_PROVIDERS = [
-    { id: 'CARTESIA', label: 'Cartesia Neural API', desc: '100% Studio Human Voice', icon: 'graphic_eq' },
-    { id: 'PIPER', label: 'Piper Neural TTS', desc: 'On-Device Local Model', icon: 'record_voice_over' },
+    { id: 'CARTESIA', label: 'Cartesia (online)', desc: '100% Studio Human Voice', icon: 'graphic_eq' },
+    { id: 'PIPER', label: 'Piper', desc: 'On-Device Local Model', icon: 'record_voice_over' },
     { id: 'NATIVE', label: 'Android Google TTS', desc: 'On-Device Engine', icon: 'android' },
     { id: 'WEB', label: 'Browser Web Speech', desc: 'System Web Standard', icon: 'language' }
   ]
@@ -210,11 +210,11 @@ export default function VoiceSettingsSection({ expandedSections, toggleSection, 
 
       {!embedded && (
         <>
-          <SettingToggle label="Haptic Vibration Feedback" sublabel="VIBRATE_ON_TOUCH_GESTURES" icon="vibration" value={haptics} onChange={handleHapticsChange} />
+          <SettingToggle label="Haptic Vibration Feedback" sublabel="Vibrate on touch and gestures" icon="vibration" value={haptics} onChange={handleHapticsChange} />
 
           <SettingToggle
             label="Hands-Free Voice Wake"
-            sublabel="ZERO_IDLE_MIC_NO_24_7_GREEN_DOT"
+            sublabel="Listens for &quot;Hey Iris&quot; while IRIS is open"
             icon="sensors"
             value={wakeWordEnabled}
             onChange={(v) => setWakeWordEnabled(v)}

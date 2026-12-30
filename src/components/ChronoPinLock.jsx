@@ -10,11 +10,7 @@ import { saveThreatPhoto } from '../utils/vaultMedia'
 let lockoutUntil = 0
 
 const LOG_LIST_TEMPLATE = [
-  "SYS: [0.0s] CHRONO-PASSKEY NETWORK SYNCHRONIZER ONLINE...",
-  "SYS: [0.3s] PAGING SYSTEM REALTIME CLOCK MODULE...",
-  "SYS: [0.6s] PASSKEY VERIFIER READY",
-  "SYS: [0.9s] VAULT ENVELOPE ARMED. ENCRYPTED PASSCODE SYNCED.",
-  "SYS: [1.2s] AWAITING PIN ENTRY FOR SYSTEM VAULT..."
+  "Vault locked. Enter your PIN or use your fingerprint."
 ]
 
 export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
@@ -96,7 +92,7 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
       const prefix = source === 'private' ? 'Private_Threat_' : 'Threat_'
       await saveThreatPhoto(`${prefix}${timestamp}`, dataUri)
 
-      addLog(`SYS: [SECURITY] THREAT PHOTO CAPTURED AND STORED.`)
+      addLog(`Photo of the failed attempt saved.`)
 
     } catch(err) {
       addLog(`SYS: [WARNING] CAMERA SENSOR ACCESS DENIED OR FAILED.`)
@@ -179,7 +175,7 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
 
   const finishUnlock = () => {
     setStatusState('GRANTED')
-    addLog("SYS: ACCESS GRANTED. UNLOCKING VAULT MATRIX INDICES.")
+    addLog("Unlocked. Opening the vault.")
     biometricTimeoutRef.current = setTimeout(() => {
       if (mountedRef.current && onUnlockSuccessRef.current) onUnlockSuccessRef.current()
     }, 1200)
@@ -200,7 +196,7 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
   const denyAccess = async () => {
     setStatusState('DENIED')
     setIsShaking(true)
-    addLog("SYS: [WARNING] PASSKEY MISMATCH ENCOUNTERED.")
+    addLog("Wrong PIN.")
     logNotification('SECURITY', 'Access Denied: Unrecognized vault PIN.', 'warning')
     captureThreatPhoto()
     HapticFeedback.error()
@@ -239,7 +235,7 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
   const handleVerifyPin = async (input) => {
     if (mode !== 'UNLOCK') return handleNewPin(input)
     setStatusState('VALIDATING')
-    addLog("SYS: VERIFYING PASSKEY...")
+    addLog("Checking PIN...")
     const clockPins = getCorrectPins()
     try {
       const lockoutMs = await getVaultLockoutMs()
@@ -335,7 +331,7 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
         {/* Dynamic Chrono Lock Title */}
         <div className="text-center w-full select-none mt-2">
           <h2 className="font-label-caps text-label-caps text-primary-fixed-dim tracking-[0.25em] text-xs font-bold leading-none">
-            {mode === 'CREATE' ? 'CREATE YOUR VAULT PIN' : mode === 'CONFIRM' ? 'CONFIRM YOUR VAULT PIN' : 'SECURE AUTHENTICATION REQUIRED'}
+            {mode === 'CREATE' ? 'CREATE YOUR VAULT PIN' : mode === 'CONFIRM' ? 'CONFIRM YOUR VAULT PIN' : 'UNLOCK YOUR VAULT'}
           </h2>
           <p className="font-mono-data text-[7.5px] text-on-surface-variant/40 tracking-wider uppercase mt-1">
             {mode !== 'UNLOCK' ? 'CHOOSE 4 DIGITS. THIS REPLACES THE CLOCK CODE.' : usesClockCode ? 'FINGERPRINT, OR CURRENT TIME AS HHMM' : 'FINGERPRINT OR VAULT PIN'}
@@ -345,13 +341,13 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
         <ChronoClockDial
           statusState={statusState}
           onBiometricTap={async () => {
-            addLog("SYS: MANUAL BIOMETRIC OVERRIDE TRIGGERED...")
+            addLog("Checking fingerprint...")
             const res = await authenticateBiometric()
             if (res.success) {
-              addLog("SYS: BIOMETRIC MATCH CONFIRMED!")
+              addLog("Fingerprint matched.")
               await grantAccess('fingerprint')
             } else {
-              addLog(`SYS: MANUAL BIOMETRIC FAILED: ${res.error || 'No match'}`)
+              addLog(`Fingerprint check failed: ${res.error || 'No match'}`)
               if (!/cancel|dismiss|user/i.test(res.error || '')) {
                 captureThreatPhoto()
               }

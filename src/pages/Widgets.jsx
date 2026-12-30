@@ -169,10 +169,7 @@ export default function Widgets() {
       const saved = localStorage.getItem('iris_day_tasks')
       return saved
         ? JSON.parse(saved)
-        : [
-            { id: 1, text: 'DAILY SYSTEM SECURITY AUDIT', time: '14:00', done: false, alerted: false },
-            { id: 2, text: 'SYNC NEURAL CORE MODEL', time: '18:30', done: true, alerted: true },
-          ]
+        : []
     } catch {
       return []
     }

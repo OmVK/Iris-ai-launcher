@@ -44,10 +44,10 @@ const TasksWidget = memo(function TasksWidget({
         <div className="flex justify-between items-center border-b border-white/10 pb-2">
           <div>
             <h3 className="font-label-caps text-[10px] text-primary-fixed-dim tracking-widest uppercase font-bold">
-              TASK PROTOCOL
+              TASKS
             </h3>
             <p className="text-[8px] font-mono-data text-on-surface-variant/70 uppercase">
-              ACTIVE DIRECTIVES: {tasks.filter((t) => !t.done).length}
+              TO DO: {tasks.filter((t) => !t.done).length}
             </p>
           </div>
           {tasks.length > 0 && (
@@ -87,7 +87,7 @@ const TasksWidget = memo(function TasksWidget({
                   {task.text}
                 </p>
                 <p className="text-[8px] text-primary-fixed-dim/70 font-mono-data mt-0.5 truncate">
-                  {task.time || 'ALL-DAY // DIRECTIVE'}
+                  {!task.time || task.time === 'ALL_DAY // DIRECTIVE' ? 'ALL-DAY' : task.time}
                 </p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -115,7 +115,7 @@ const TasksWidget = memo(function TasksWidget({
 
           {tasks.length === 0 && (
             <div className="py-5 text-center text-on-surface-variant/40 font-mono-data text-[8.5px] uppercase border border-dashed border-white/10 rounded-xl bg-black/25">
-              ALL PROTOCOLS SATISFIED // 0 DIRECTIVES
+              NOTHING TO DO
             </div>
           )}
         </div>
@@ -125,7 +125,7 @@ const TasksWidget = memo(function TasksWidget({
             type="text"
             value={newTaskText}
             onChange={(e) => onSetNewTaskText(e.target.value)}
-            placeholder="ENTER DIRECTIVE..."
+            placeholder="ADD A TASK..."
             className="w-full bg-black/60 border border-white/10 rounded-lg px-2.5 py-1.5 text-[9.5px] font-mono-data text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim placeholder:text-on-surface-variant/40"
           />
 
@@ -150,7 +150,7 @@ const TasksWidget = memo(function TasksWidget({
             type="submit"
             className="w-full py-1.5 bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[9px] font-bold rounded-lg hover:bg-primary-fixed-dim/30 transition-colors active:scale-[0.98] uppercase tracking-wider"
           >
-            ESTABLISH TASK DIRECTIVE
+            ADD TASK
           </button>
         </form>
       </div>

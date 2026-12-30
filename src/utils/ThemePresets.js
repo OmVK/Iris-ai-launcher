@@ -34,7 +34,7 @@ const BUILT_IN_PRESETS = {
   CYBER: {
     id: 'CYBER',
     name: 'Cyber',
-    description: 'Tactical military interface',
+    description: 'Muted military green',
     themeColor: 'green',
     glassOpacity: 60,
     wallpaper: 'FIBER',

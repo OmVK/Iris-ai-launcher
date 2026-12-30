@@ -220,11 +220,11 @@ export default function CondensedTelemetry({
       <div className="pt-1.5 border-t border-white/5 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
           <div className="flex flex-col">
-            <span className="font-label-caps text-[7px] text-on-surface-variant/50 leading-none mb-0.5">SYS_MEM</span>
+            <span className="font-label-caps text-[7px] text-on-surface-variant/50 leading-none mb-0.5">MEMORY</span>
             <span className="font-mono-data text-[9px] text-primary-fixed-dim/80">{formatMemory(sysStats.memUsed)} / {formatMemory(sysStats.memTotal)}</span>
           </div>
           <div className="flex flex-col">
-            <span className="font-label-caps text-[7px] text-on-surface-variant/50 leading-none mb-0.5">CPU_TEMP</span>
+            <span className="font-label-caps text-[7px] text-on-surface-variant/50 leading-none mb-0.5">CPU TEMP</span>
             <span className="font-mono-data text-[9px] text-primary-fixed-dim/80">{sysStats.cpuTemp ? `${parseFloat(sysStats.cpuTemp).toFixed(1)}°C` : 'N/A'}</span>
           </div>
         </div>

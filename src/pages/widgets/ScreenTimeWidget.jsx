@@ -49,10 +49,10 @@ export default function ScreenTimeWidget({ isAppActive = true }) {
           <span className="material-symbols-outlined text-primary-fixed-dim text-base">timelapse</span>
           <div>
             <span className="font-label-caps text-[10px] font-bold text-primary-fixed-dim tracking-wider block">
-              DIGITAL WELLBEING // SCREEN TIME
+              SCREEN TIME
             </span>
             <span className="font-mono-data text-[8px] text-white/40 uppercase">
-              DAILY FOREGROUND TELEMETRY
+              TODAY
             </span>
           </div>
         </div>
@@ -78,10 +78,10 @@ export default function ScreenTimeWidget({ isAppActive = true }) {
         <div className="flex-1 flex flex-col items-center justify-center py-4 text-center gap-2">
           <span className="material-symbols-outlined text-amber-400 text-2xl">lock_clock</span>
           <p className="text-[9.5px] font-mono-data text-white/80 font-bold uppercase tracking-wider">
-            USAGE TELEMETRY ACCESS REQUIRED
+            USAGE ACCESS NEEDED
           </p>
           <p className="text-[8px] font-mono text-white/45 max-w-[230px]">
-            Grant Usage Access so IRIS can compute real-time screen time and app activity breakdown.
+            Allow usage access to see your screen time and most used apps.
           </p>
           <button
             type="button"

@@ -71,7 +71,7 @@ function DrawerGrid({
       ))}
       {filteredApps.length === 0 && (
         <div className="w-full py-20 text-center text-xs text-on-surface-variant/40 italic">
-          NO SYSTEM NODES INDEXED.
+          No apps found
         </div>
       )}
     </div>

@@ -17,11 +17,11 @@ export default function PermissionsStep({
     <div className="space-y-4 animate-fade-in">
       <div className="border-b border-white/10 pb-3 text-center">
         <h2 className="text-base font-bold text-primary-fixed-dim uppercase tracking-widest">
-          Hardware Bridging
+          Permissions
         </h2>
         <div className="flex items-center justify-center gap-2 mt-1">
           <span className="text-[9px] text-on-surface-variant/70 uppercase">
-            SECURED: {grantedCount} / {totalCount}
+            ALLOWED: {grantedCount} / {totalCount}
           </span>
           <div className="w-16 h-1 bg-white/10 rounded-full overflow-hidden">
             <div
@@ -79,7 +79,7 @@ export default function PermissionsStep({
                 </button>
               ) : (
                 <span className="text-[9px] text-success font-bold uppercase tracking-widest shrink-0 pr-1 flex items-center gap-1">
-                  SECURED
+                  ALLOWED
                 </span>
               )}
             </div>

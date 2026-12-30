@@ -30,7 +30,7 @@ const PingWidget = memo(function PingWidget({
     >
       <div className="flex items-center justify-between w-full pb-1 border-b border-white/5">
         <span className="text-on-surface-variant/70 text-[8.5px] font-mono-data uppercase tracking-wider font-bold">
-          NETWORK LATENCY PING
+          NETWORK PING
         </span>
         <div className="flex items-center gap-1.5">
           <span
@@ -45,7 +45,7 @@ const PingWidget = memo(function PingWidget({
       </div>
 
       <div className="flex items-center justify-between font-mono-data w-full my-2">
-        <span className="text-on-surface-variant/80 text-[9px] uppercase tracking-wide">GATEWAY RELAY</span>
+        <span className="text-on-surface-variant/80 text-[9px] uppercase tracking-wide">RESPONSE TIME</span>
         <span className="text-primary-fixed-dim text-xl font-bold">
           {pingResult} <span className="text-xs font-normal text-white/70">ms</span>
         </span>
@@ -68,7 +68,7 @@ const PingWidget = memo(function PingWidget({
       </div>
 
       <span className="text-[7.5px] text-on-surface-variant/50 uppercase mt-2 block text-center font-mono-data leading-none">
-        LOSS: {lossRate}% // TAP TO RAPID PING
+        LOSS: {lossRate}% • TAP TO TEST
       </span>
     </section>
   )

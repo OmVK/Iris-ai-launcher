@@ -205,7 +205,7 @@ export async function toggleFlashlight() {
 }
 
 export async function makeCall(number, speaker = false) {
-  logNotification('TELEPHONY', `Initiating dialer bridge for target node: ${number}`, 'info')
+  logNotification('TELEPHONY', `Opening the dialer for ${number}`, 'info')
   if (isNative) {
     try {
       await NativeLauncher.makeCall({ number, speaker })

@@ -5,6 +5,7 @@ import { useAppStore } from '../stores/appStore'
 import { useAppsStore, prewarmAppIcons } from '../stores/appsStore'
 import useBadgeStore from '../stores/badgeStore'
 import { useNotificationStore } from '../stores/notificationStore'
+import { closeOpenPicker } from '../utils/openPicker'
 import { normalizeCopilotSavedTask } from '../utils/copilotTaskSync'
 
 export default function useAppEffects({ isAppActive, setIsAppActive, setShowChronoLock, setShowVaultExplorer, setIsVaultUnlocked, setShowLiveConfigModal, setActivePage, loadNativeApps, lockedApps, fullscreenActive, isVaultUnlocked, powerSaveMode }) {
@@ -28,6 +29,7 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
       import('@capacitor/app').then(({ App: CapacitorApp }) => {
         if (!isMounted) return
         backHandle = CapacitorApp.addListener('backButton', () => {
+          if (closeOpenPicker()) return
           setShowChronoLock(false); setShowVaultExplorer(false); setIsVaultUnlocked(false); setShowLiveConfigModal(false)
           const cur = useAppStore.getState().activePage
           if (cur !== 'home') setActivePage('home')
@@ -46,6 +48,7 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
         })
       })
       const homeHandle = addHomePressedListener(() => {
+        closeOpenPicker()
         setShowChronoLock(false)
         setShowVaultExplorer(false)
         setShowLiveConfigModal(false)

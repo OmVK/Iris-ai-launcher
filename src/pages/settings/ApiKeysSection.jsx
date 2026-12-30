@@ -31,7 +31,7 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
     if (failures.length > 0) {
       setSaveStatus(`SAVED (${3 - failures.length}/3) — ${failures.length} FAILED`)
     } else {
-      setSaveStatus('CREDENTIALS ENCRYPTED & SYNCED TO HOME + IRIS AI')
+      setSaveStatus('KEYS SAVED')
     }
     setTimeout(() => setSaveStatus(''), 3500)
   }

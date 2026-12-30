@@ -1,19 +1,20 @@
 import { useState } from 'react'
+import ThemedSelect from '../../components/ThemedSelect'
 
 const DEFAULT_WIDGETS = [
-  { id: 'performance', label: 'Kernel Performance Metrics', icon: 'memory' },
-  { id: 'screentime', label: 'Screen Time & Wellbeing HUD', icon: 'timelapse' },
-  { id: 'weather', label: 'Weather Forecast Node', icon: 'cloud' },
-  { id: 'stocks', label: 'Stock & Crypto Candlestick Cores', icon: 'show_chart' },
-  { id: 'media', label: 'Third-Party & Stream Media Core', icon: 'graphic_eq' },
-  { id: 'tasks', label: 'Day Tasks Manager', icon: 'checklist' },
+  { id: 'performance', label: 'Performance', icon: 'memory' },
+  { id: 'screentime', label: 'Screen Time', icon: 'timelapse' },
+  { id: 'weather', label: 'Weather', icon: 'cloud' },
+  { id: 'stocks', label: 'Stocks & Crypto', icon: 'show_chart' },
+  { id: 'media', label: 'Media Player', icon: 'graphic_eq' },
+  { id: 'tasks', label: 'Tasks', icon: 'checklist' },
   { id: 'clock', label: 'Digital Clock', icon: 'schedule' },
   { id: 'analog_clock', label: 'Analog Clock', icon: 'watch' },
-  { id: 'calendar', label: 'Calendar Widget', icon: 'calendar_month' },
-  { id: 'battery', label: 'Battery Monitor', icon: 'battery_charging_full' },
+  { id: 'calendar', label: 'Calendar', icon: 'calendar_month' },
+  { id: 'battery', label: 'Battery', icon: 'battery_charging_full' },
   { id: 'notes', label: 'Quick Notes', icon: 'edit_note' },
-  { id: 'ping', label: 'Ping Network Speedometer', icon: 'network_ping' },
-  { id: 'signal', label: 'Dense Signal Telemetry', icon: 'signal_cellular_alt' }
+  { id: 'ping', label: 'Network Ping', icon: 'network_ping' },
+  { id: 'signal', label: 'Signal', icon: 'signal_cellular_alt' }
 ]
 
 export default function WidgetConfig({
@@ -44,7 +45,7 @@ export default function WidgetConfig({
       id: 'custom_' + Date.now(),
       label: customTitle.trim(),
       icon: customIcon || 'widgets',
-      content: customContent.trim() || 'Custom operational node loaded successfully.'
+      content: customContent.trim() || 'No text added'
     })
     setCustomTitle('')
     setCustomContent('')
@@ -61,7 +62,7 @@ export default function WidgetConfig({
         >
           <span className="material-symbols-outlined text-xs">space_dashboard</span>
           <span className="font-label-caps text-[9px] tracking-[0.1em] font-semibold">
-            {isConfigOpen ? 'CLOSE WORKSHOP' : 'WIDGET WORKSHOP'}
+            {isConfigOpen ? 'CLOSE' : 'ADD WIDGETS'}
           </span>
           <span className="material-symbols-outlined text-xs text-white/40 transition-transform duration-300" style={{ transform: isConfigOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>
             expand_more
@@ -97,7 +98,7 @@ export default function WidgetConfig({
       {isConfigOpen && (
         <div className="iris-card w-full rounded-2xl p-4 text-xs font-mono-data space-y-4 border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
-            <p className="text-[8px] font-bold text-primary-fixed-dim uppercase tracking-wider">MOUNT / UNMOUNT DASHBOARD NODES</p>
+            <p className="text-[8px] font-bold text-primary-fixed-dim uppercase tracking-wider">ADD OR REMOVE WIDGETS</p>
             <button
               onClick={onResetLayout}
               className="text-[8px] text-white/40 hover:text-red-400 font-mono tracking-wider flex items-center gap-1 transition-colors"
@@ -134,7 +135,7 @@ export default function WidgetConfig({
 
           <form onSubmit={handleCreate} className="bg-black/30 p-3 rounded-xl border border-white/5 space-y-2.5">
             <p className="text-[8px] font-bold text-primary-fixed-dim uppercase flex items-center gap-1">
-              <span className="material-symbols-outlined text-xs">rocket_launch</span>ESTABLISH NEW CUSTOM NODE
+              <span className="material-symbols-outlined text-xs">rocket_launch</span>MAKE YOUR OWN WIDGET
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
@@ -145,7 +146,7 @@ export default function WidgetConfig({
                 placeholder="WIDGET TITLE..."
                 className="bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 text-[10px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim placeholder:text-white/30 font-mono-data"
               />
-              <select
+              <ThemedSelect
                 value={customIcon}
                 onChange={e => setCustomIcon(e.target.value)}
                 className="bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 text-[10px] text-primary-fixed-dim pr-6 focus:outline-none cursor-pointer font-mono-data"
@@ -155,19 +156,19 @@ export default function WidgetConfig({
                 <option value="bolt">Power Bolt</option>
                 <option value="star">Glowing Star</option>
                 <option value="monitoring">Activity Heartbeat</option>
-              </select>
+              </ThemedSelect>
             </div>
             <textarea
               value={customContent}
               onChange={e => setCustomContent(e.target.value)}
-              placeholder="DYNAMIC TELEMETRY CONTENT LOGS..."
+              placeholder="WIDGET TEXT..."
               className="w-full h-12 bg-black/50 border border-white/10 rounded-lg p-2 text-[10px] text-primary-fixed-dim focus:outline-none focus:border-primary-fixed-dim placeholder:text-white/30 font-mono-data"
             />
             <button
               type="submit"
               className="w-full py-1.5 bg-primary-fixed-dim/20 border border-primary-fixed-dim/40 text-primary-fixed-dim text-[9.5px] font-bold rounded-lg hover:bg-primary-fixed-dim/30 transition-all active:scale-[0.98] uppercase"
             >
-              ESTABLISH CORE WIDGET
+              ADD WIDGET
             </button>
           </form>
         </div>

@@ -254,9 +254,9 @@ export default function Assistant({
     try {
       const avail = await NativeBiometric.isAvailable()
       if (avail.isAvailable) {
-        await NativeBiometric.verifyIdentity({ reason: "Authenticate to decrypt Iris session", title: "Session Locked", subtitle: "Biometric Authentication Required" })
+        await NativeBiometric.verifyIdentity({ reason: "Unlock to open your IRIS chats", title: "Session Locked", subtitle: "Biometric Authentication Required" })
         setChatUnlocked(true)
-        logNotification('BIOMETRIC', 'Session Decrypted Successfully', 'success')
+        logNotification('BIOMETRIC', 'Chats unlocked', 'success')
       } else {
         setShowPinFallback(true)
       }
@@ -448,7 +448,7 @@ export default function Assistant({
         const hrs = Math.floor((st?.totalScreenTimeMs || 0) / 3600000)
         const mins = Math.round(((st?.totalScreenTimeMs || 0) % 3600000) / 60000)
         const gb = (bytes) => bytes ? (bytes / 1024 ** 3).toFixed(1) : '?'
-        setTextPrompt(`Analyze my live device telemetry: RAM ${gb(stats?.memUsed)}/${gb(stats?.memTotal)} GB, CPU Temp ${stats?.cpuTemp || '?'}°C, Screen Time Today ${hrs}h ${mins}m. Give optimization tips.`)
+        setTextPrompt(`Check how my phone is doing: RAM ${gb(stats?.memUsed)}/${gb(stats?.memTotal)} GB, CPU Temp ${stats?.cpuTemp || '?'}°C, Screen Time Today ${hrs}h ${mins}m. Give optimization tips.`)
         inputBoxRef.current?.focus()
       } catch {}
     } else if (chipType === 'CLIPBOARD') {
@@ -641,7 +641,7 @@ export default function Assistant({
                       onClick={() => setShowPinFallback(true)}
                       className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-white text-[10px] font-mono uppercase"
                     >
-                      Use Chrono PIN
+                      Use vault PIN
                     </button>
                     <button
                       type="button"
