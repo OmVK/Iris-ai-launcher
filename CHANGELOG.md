@@ -2,6 +2,11 @@
 
 All notable changes to IRIS AI Launcher are documented here.
 
+## [1.0.4] - 2026-12-30
+- **Privacy**: QR codes are now drawn on your phone. Before, the text, including Wi-Fi passwords, was sent to an outside website to draw the code. QR codes also work offline now.
+- **QR codes**: Wi-Fi codes work with names and passwords that contain characters such as `;` or `:`, and with networks that have no password.
+- **Voice**: "Set timer 5 minutes" and "set alarm 07:30" work without saying "for", and short forms such as "5 mins" are understood.
+
 ## [1.0.3] - 2026-12-30
 - **Reminders**: They now arrive as Android notifications, also when another app is open. Before, they only appeared while IRIS was on screen.
 - **Reminders**: "Remind me to ... in 10 minutes" asked through the AI assistant now goes off. You can also say "at 6pm" or "tomorrow at 9".

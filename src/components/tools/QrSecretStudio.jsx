@@ -1,4 +1,5 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useMemo } from 'react'
+import { buildWifiQrContent, createQrPath } from '../../utils/qrCode'
 
 export default function QrSecretStudio({ glassBg }) {
   const [activeTab, setActiveTab] = useState('QR_GEN') // 'QR_GEN' | 'ENCRYPT' | 'DECRYPT'
@@ -9,7 +10,6 @@ export default function QrSecretStudio({ glassBg }) {
   const [wifiSsid, setWifiSsid] = useState('')
   const [wifiPass, setWifiPass] = useState('')
   const [wifiType, _setWifiType] = useState('WPA')
-  const qrImageRef = useRef(null)
 
   // Secret Text State
   const [plainText, setPlainText] = useState('')
@@ -22,14 +22,8 @@ export default function QrSecretStudio({ glassBg }) {
   const [errorMsg, setErrorMsg] = useState('')
 
   // Compute final QR content
-  const getQrContent = () => {
-    if (qrType === 'WIFI') {
-      return `WIFI:S:${wifiSsid};T:${wifiType};P:${wifiPass};;`
-    }
-    return qrText
-  }
-
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(getQrContent() || 'IRIS')}&color=00f2ff&bgcolor=020617`
+  const qrContent = qrType === 'WIFI' ? buildWifiQrContent(wifiSsid, wifiPass, wifiType) : qrText
+  const qr = useMemo(() => createQrPath(qrContent || 'IRIS'), [qrContent])
 
   // AES-GCM Encryption
   const handleEncrypt = async () => {
@@ -197,12 +191,21 @@ export default function QrSecretStudio({ glassBg }) {
           {/* QR Preview Box */}
           <div className="flex flex-col items-center justify-center p-4 bg-black/60 rounded-xl border border-cyan-500/30 gap-3">
             <div className="p-3 bg-[#020617] rounded-xl border border-cyan-400/40 shadow-2xl">
-              <img
-                ref={qrImageRef}
-                src={qrUrl}
-                alt="QR Code"
-                className="w-44 h-44 rounded-lg object-contain"
-              />
+              {qr ? (
+                <svg
+                  role="img"
+                  aria-label="QR Code"
+                  viewBox={`0 0 ${qr.size} ${qr.size}`}
+                  shapeRendering="crispEdges"
+                  className="w-44 h-44 rounded-lg"
+                >
+                  <path d={qr.path} fill="#00f2ff" />
+                </svg>
+              ) : (
+                <div className="w-44 h-44 flex items-center justify-center text-center text-[10px] text-red-300">
+                  This text is too long for a QR code.
+                </div>
+              )}
             </div>
             <p className="text-[9px] text-white/40 font-mono tracking-wider">Scan with any camera or IRIS Vision</p>
           </div>

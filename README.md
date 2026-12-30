@@ -125,7 +125,6 @@ IRIS has no account and no server of its own. Your tasks, notes and vault stay o
 | Web answers, news and daily quote | DuckDuckGo, Wikipedia, Hacker News, dummyjson.com, stoic-quotes.com |
 | Cartesia voice, if selected | Cartesia |
 | IP lookup | ipinfo.io, ip-api.com |
-| QR code generator | goqr.me (`api.qrserver.com`) draws the code, so it receives the text, **including a Wi-Fi password** |
 | Update check | GitHub |
 
 <details>

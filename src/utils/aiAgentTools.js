@@ -947,7 +947,7 @@ async function executeSingleStep(stepText, stepIndex, totalSteps) {
 
   // 6. ALARMS, TIMERS & REMINDERS
   const alarmMatch =
-    stepText.match(/\b(?:set\s+(?:an?\s+)?alarm\s+(?:for|at)|wake\s+me\s+up\s+at)\s+([0-9:]{1,5}(?:\s*(?:am|pm|a\.m\.|p\.m\.|in\s+the\s+morning|at\s+night|in\s+the\s+evening))?)/i)
+    stepText.match(/\b(?:set\s+(?:an?\s+)?alarm(?:\s+(?:for|at))?|wake\s+me\s+up\s+at)\s+([0-9:]{1,5}(?:\s*(?:am|pm|a\.m\.|p\.m\.|in\s+the\s+morning|at\s+night|in\s+the\s+evening))?)/i)
   if (alarmMatch && alarmMatch[1]) {
     const parsed = parseAlarmTime(alarmMatch[1])
     if (parsed) {
@@ -960,7 +960,7 @@ async function executeSingleStep(stepText, stepIndex, totalSteps) {
     }
   }
 
-  const timerMatch = stepText.match(/\b(?:set\s+(?:a\s+)?timer\s+for|start\s+(?:a\s+)?timer\s+for|timer\s+for)\s+(\d+)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/i)
+  const timerMatch = stepText.match(/\b(?:(?:set|start)\s+(?:a\s+)?timer(?:\s+for)?|timer\s+for)\s+(\d+)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/i)
   if (timerMatch && timerMatch[1]) {
     const val = parseInt(timerMatch[1], 10)
     const unit = (timerMatch[2] || 'minutes').toLowerCase()

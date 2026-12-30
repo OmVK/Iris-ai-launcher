@@ -1,5 +1,13 @@
+function timerUnit(amount, unit) {
+  const name = { s: 'second', m: 'minute', h: 'hour' }[unit[0].toLowerCase()]
+  return Number(amount) === 1 ? name : `${name}s`
+}
+
 // Pattern-based high-speed command matcher for local Android system controls
 const rules = [
+  // TIMERS (before app launching, which also matches "start ...")
+  { pattern: /^(?:(?:set|start)\s+)?(?:a\s+)?timer\s+(?:for\s+)?(\d+)\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)$/i, handler: (m) => ({ type: 'timer', duration: m[1], unit: timerUnit(m[1], m[2]) }) },
+
   // APP LAUNCHING (most specific first)
   { pattern: /^(?:please\s+|can\s+you\s+|could\s+you\s+|i\s+want\s+to\s+|would\s+you\s+)?(?:open|launch|start|run|open\s+up)\s+(?:the\s+)?(?:app\s+)?(.+?)(?:\s+app(?:lication)?)?$/i, handler: (m) => ({ type: 'open_app', app: m[1] }) },
 
@@ -64,9 +72,8 @@ const rules = [
   { pattern: /^remind\s+me$/i, handler: () => ({ type: 'context', context: 'WAITING_FOR_REMINDER_TEXT', response: 'What would you like me to remind you about?' }) },
   { pattern: /^set\s+a\s+reminder$/i, handler: () => ({ type: 'context', context: 'WAITING_FOR_REMINDER_TEXT', response: 'What would you like me to remind you about?' }) },
 
-  // TIMERS & ALARMS
-  { pattern: /^(?:set\s+)?a?\s*timer\s+for\s+(\d+)\s+(seconds?|minutes?|hours?)$/i, handler: (m) => ({ type: 'timer', duration: m[1], unit: m[2] }) },
-  { pattern: /^(?:set\s+)?alarm\s+(?:for|at)\s+(.+)$/i, handler: (m) => ({ type: 'alarm', time: m[1] }) },
+  // ALARMS
+  { pattern: /^(?:set\s+)?(?:an?\s+)?alarm\s+(?:(?:for|at)\s+(.+)|(\d.*))$/i, handler: (m) => ({ type: 'alarm', time: m[1] || m[2] }) },
   { pattern: /^wake\s+me\s+up\s+(?:at|for)\s+(.+)$/i, handler: (m) => ({ type: 'alarm', time: m[1] }) },
 
   // NOTIFICATIONS
