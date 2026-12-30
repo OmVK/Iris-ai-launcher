@@ -1,6 +1,5 @@
-import { animateSpring } from './springPhysics'
+import { runSpring } from './compositorSpring'
 import { surfaceStyle } from './motionMath'
-import { markMoving } from './drawerSheet'
 import { motionPace } from './motionOrigin'
 
 const OPEN = { stiffness: 230, damping: 22 }
@@ -30,21 +29,34 @@ export function measureSurface(el, origin) {
   return { origin: local, size: { width, height, travel: Math.max(1, (origin.x ? across : down) / zoom) } }
 }
 
-export function placeSurface(el, measured, p, { under, scrim } = {}) {
-  const { transform, opacity } = surfaceStyle(measured.origin, p, measured.size)
+function underStyle(p) {
   const shown = Math.max(0, Math.min(1, p))
+  const s = (1 - shown * 0.06).toFixed(4)
+  return { transform: `scale3d(${s}, ${s}, 1)`, opacity: (1 - shown).toFixed(3) }
+}
+
+function surfaceTracks(el, measured, { under, scrim } = {}) {
+  return [
+    { el, style: (p) => {
+      const { transform, opacity } = surfaceStyle(measured.origin, p, measured.size)
+      return { transform, opacity: opacity.toFixed(3) }
+    } },
+    { el: under, style: underStyle },
+    { el: scrim, style: (p) => ({ opacity: Math.max(0, Math.min(1, p)).toFixed(3) }) },
+  ]
+}
+
+export function placeSurface(el, measured, p, layers) {
   el.style.transformOrigin = measured.origin.kind === 'icon' ? '0 0' : ''
-  el.style.transform = transform
-  el.style.opacity = opacity.toFixed(3)
-  el.style.willChange = 'transform, opacity'
-  if (scrim) scrim.style.opacity = shown.toFixed(3)
-  if (under) {
-    const s = (1 - shown * 0.06).toFixed(4)
-    under.style.transform = `scale3d(${s}, ${s}, 1)`
-    under.style.opacity = (1 - shown).toFixed(3)
-    under.style.willChange = 'transform, opacity'
-  }
-  markMoving()
+  surfaceTracks(el, measured, layers).forEach((track) => {
+    if (!track.el) return
+    const { transform, opacity } = track.style(p)
+    if (transform !== undefined) {
+      track.el.style.transform = transform
+      track.el.style.willChange = 'transform, opacity'
+    }
+    track.el.style.opacity = opacity
+  })
 }
 
 export function clearSurface(el) {
@@ -55,18 +67,18 @@ export function clearSurface(el) {
   el.style.willChange = ''
 }
 
-export function springSurface({ from, open, velocity = 0, onUpdate, onDone }) {
+export function springSurface({ el, measured, layers, from, open, velocity = 0, onDone }) {
   const pace = motionPace()
   const preset = open ? OPEN : CLOSE
-  return animateSpring({
+  placeSurface(el, measured, from, layers)
+  const spring = {
     from,
     to: open ? 1 : 0,
     velocity,
     stiffness: preset.stiffness * pace * pace,
     damping: preset.damping * pace,
-    precision: 0.002,
-    velocityPrecision: 0.02,
-    onUpdate: (p, v) => onUpdate(open ? p : Math.max(0, p), v),
-    onComplete: onDone,
-  })
+    precision: 0.001,
+    velocityPrecision: 0.01,
+  }
+  return runSpring({ tracks: surfaceTracks(el, measured, layers), spring, reach: open ? undefined : (p) => p <= 0, onDone })
 }

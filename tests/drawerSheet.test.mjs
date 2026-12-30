@@ -61,11 +61,11 @@ test('the drawer reports when it is settling so other code leaves it alone', () 
 })
 
 test('the drawer position is relative to its own height so page zoom cannot leave it short', () => {
-  const sheet = element()
+  const sheet = { ...element(), offsetHeight: 1000 }
   positionDrawerSheet(sheet, element(), 844, 844)
-  assert.match(sheet.style.transform, /^translate3d\(0, 100\.000%, 0\)/)
+  assert.match(sheet.style.transform, /^translate3d\(0\.00px, 1000\.00px, 0\)/)
   positionDrawerSheet(sheet, element(), 422, 844)
-  assert.match(sheet.style.transform, /^translate3d\(0, 50\.000%, 0\)/)
+  assert.match(sheet.style.transform, /^translate3d\(0\.00px, 500\.00px, 0\)/)
 })
 
 test('a closing drawer finishes as soon as it reaches the bottom', () => {

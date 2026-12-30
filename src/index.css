@@ -210,6 +210,22 @@ body.dark-glass-theme .iris-card,
   background: rgba(2, 4, 12, 0.55);
 }
 
+html:not(.iris-moving) .arc-scrim {
+  transition: backdrop-filter 160ms ease-out;
+}
+
+html.iris-moving .arc-scrim,
+html.iris-moving .dock-glass,
+html.iris-moving .glass-surface,
+html.iris-moving .backdrop-blur-sm,
+html.iris-moving .backdrop-blur-md,
+html.iris-moving .backdrop-blur-xl,
+html.iris-moving .backdrop-blur-2xl,
+html.iris-moving .backdrop-blur-3xl {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 .power-save-mode .arc-scrim {
   background: rgba(2, 4, 12, 0.8);
 }

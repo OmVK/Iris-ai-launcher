@@ -426,7 +426,7 @@ export default function Assistant({
 
   return (
     <div className="h-full flex px-2.5 sm:px-4 pt-12 pb-24 gap-3 overflow-hidden relative z-10">
-      <section className={`flex-1 flex flex-col min-w-0 relative backdrop-blur-3xl rounded-2xl shadow-2xl overflow-hidden transition-colors duration-300 border ${
+      <section className={`flex-1 flex flex-col min-w-0 relative rounded-2xl shadow-2xl overflow-hidden transition-colors duration-300 border ${
         isPrivateSession
           ? 'bg-[#0b0618]/90 border-purple-500/35 shadow-[0_0_35px_rgba(168,85,247,0.18)]'
           : 'bg-[#050917]/80 border-white/10'

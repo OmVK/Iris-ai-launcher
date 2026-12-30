@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback, useMemo, useRef, useState } from 'react'
+import React, { memo, useEffect, useCallback, useMemo, useRef, useState } from 'react'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 import { launchApp } from '../components/LauncherPlugin'
 import HomeGrid, { homeRowHeight } from '../components/HomeGrid'
@@ -20,7 +20,7 @@ import { placeOnHome } from '../utils/homePlacement'
 import { routeAppClick } from '../utils/appClickRouter'
 import { useThemeStore } from '../stores/themeStore'
 
-export default function Home({
+function Home({
   onNavigate,
   onTriggerChronoLock,
   onTriggerVault,
@@ -207,3 +207,5 @@ export default function Home({
     </div>
   )
 }
+
+export default memo(Home)

@@ -1,27 +1,30 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
-import { clearSurface, measureSurface, placeSurface, springSurface } from '../utils/surfaceMotion'
+import { useCallback, useLayoutEffect, useRef } from 'react'
+import { clearSurface, measureSurface, springSurface } from '../utils/surfaceMotion'
 import { motionOn, readOrigin } from '../utils/motionOrigin'
 import { CENTER } from '../utils/motionMath'
 
-export default function useSurfaceMotion({ gesturesOnly = false } = {}) {
+export default function useSurfaceMotion() {
   const ref = useRef(null)
   const scrimRef = useRef(null)
   const state = useRef({ p: 1, v: 0, stop: null, origin: null, measured: null, closing: false })
 
   const run = useCallback((open, done) => {
     const s = state.current
-    if (s.stop) s.stop()
+    if (s.stop) {
+      const now = s.stop()
+      s.p = now.p
+      s.v = now.v
+    }
     s.stop = springSurface({
+      el: ref.current,
+      measured: s.measured,
+      layers: { scrim: scrimRef.current },
       from: s.p,
       open,
       velocity: s.v,
-      onUpdate: (p, v) => {
-        s.p = p
-        s.v = v
-        if (ref.current) placeSurface(ref.current, s.measured, p, { scrim: scrimRef.current })
-      },
       onDone: () => {
         s.stop = null
+        s.p = open ? 1 : 0
         s.v = 0
         if (open) clearSurface(ref.current)
         done?.()
@@ -31,21 +34,14 @@ export default function useSurfaceMotion({ gesturesOnly = false } = {}) {
 
   useLayoutEffect(() => {
     const s = state.current
-    const from = readOrigin()
-    s.origin = gesturesOnly && from?.kind === 'icon' ? CENTER : from || CENTER
+    s.origin = readOrigin() || CENTER
     s.closing = false
     if (!motionOn() || !ref.current) return undefined
     s.p = 0
     s.measured = measureSurface(ref.current, s.origin)
-    placeSurface(ref.current, s.measured, 0, { scrim: scrimRef.current })
     run(true)
     return () => { if (s.stop) s.stop() }
-  }, [run, gesturesOnly])
-
-  useEffect(() => {
-    const s = state.current
-    return () => { if (s.stop) s.stop() }
-  }, [])
+  }, [run])
 
   const close = useCallback((done) => {
     const s = state.current

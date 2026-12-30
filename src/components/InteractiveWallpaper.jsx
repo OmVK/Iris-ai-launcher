@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { memo, useEffect, useRef, useState } from 'react'
 import { isDrawerMoving } from '../utils/drawerSheet'
 import { useAppStore } from '../stores/appStore'
 import PowerSaveManager from '../utils/PowerSaveManager'
 
-export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home', isAppActive = true }) {
+function InteractiveWallpaper({ mode = 'NONE', activePage = 'home', isAppActive = true }) {
   const canvasRef = useRef(null)
   const mouseRef = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 })
   const [powerDisabled, setPowerDisabled] = useState(() => PowerSaveManager.shouldDisable('wallpaper'))
@@ -288,3 +288,5 @@ export default function InteractiveWallpaper({ mode = 'NONE', activePage = 'home
     />
   )
 }
+
+export default memo(InteractiveWallpaper)

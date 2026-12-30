@@ -1,13 +1,10 @@
-import { animateSpring, SPRING_PRESETS } from './springPhysics.js'
+import { isMoving, runSpring, setMoving } from './compositorSpring.js'
+import { SPRING_PRESETS } from './springPhysics.js'
 
 let cancelMotion = null
 let lastMoveAt = -Infinity
 
 const BELOW = { kind: 'slide', x: 0, y: 1 }
-
-export function markMoving() {
-  lastMoveAt = performance.now()
-}
 
 export function drawerTravel(from) {
   return from?.x ? window.innerWidth || 400 : window.innerHeight || 800
@@ -18,7 +15,7 @@ export function isDrawerSettling() {
 }
 
 export function isDrawerMoving() {
-  return performance.now() - lastMoveAt < 100
+  return isMoving() || performance.now() - lastMoveAt < 100
 }
 
 export function setDrawerTouchable(sheetEl, open) {
@@ -31,28 +28,45 @@ export function stopDrawerMotion() {
   cancelMotion = null
 }
 
-export function positionDrawerSheet(sheetEl, mainEl, y, vh, from = BELOW) {
-  const top = Math.max(0, Math.min(vh, y))
-  const p = 1 - top / vh
-  markMoving()
-  sheetEl.style.transition = 'none'
+function sheetStyle(y, vh, from, sheetEl) {
+  const p = 1 - Math.max(0, Math.min(vh, y)) / vh
   if (from.kind === 'zoom') {
     const s = (from.from + (1 - from.from) * p).toFixed(4)
-    sheetEl.style.transformOrigin = 'center'
-    sheetEl.style.transform = `scale3d(${s}, ${s}, 1)`
-    sheetEl.style.opacity = Math.min(1, p * 1.6).toFixed(3)
-  } else {
-    const left = (1 - p) * 100
-    sheetEl.style.transformOrigin = from.x ? (from.x > 0 ? 'center right' : 'center left') : (from.y > 0 ? 'bottom center' : 'top center')
-    sheetEl.style.transform = `translate3d(${from.x ? `${(from.x * left).toFixed(3)}%` : 0}, ${from.y ? `${(from.y * left).toFixed(3)}%` : 0}, 0) scale3d(${(0.9 + p * 0.1).toFixed(4)}, ${(0.92 + p * 0.08).toFixed(4)}, 1)`
-    sheetEl.style.opacity = ''
+    return { transform: `scale3d(${s}, ${s}, 1)`, opacity: Math.min(1, p * 1.6).toFixed(3) }
   }
+  const size = (from.x ? sheetEl.offsetWidth : sheetEl.offsetHeight) || vh
+  const left = (1 - p) * size
+  return {
+    transform: `translate3d(${(from.x * left).toFixed(2)}px, ${(from.y * left).toFixed(2)}px, 0) scale3d(${(0.9 + p * 0.1).toFixed(4)}, ${(0.92 + p * 0.08).toFixed(4)}, 1)`,
+    opacity: '1',
+  }
+}
+
+function homeStyle(y, vh) {
+  const p = 1 - Math.max(0, Math.min(vh, y)) / vh
+  const s = (1 - p * 0.06).toFixed(4)
+  return { transform: `scale3d(${s}, ${s}, 1)`, opacity: (1 - p).toFixed(3) }
+}
+
+function sheetOrigin(from) {
+  if (from.kind === 'zoom') return 'center'
+  if (from.x) return from.x > 0 ? 'center right' : 'center left'
+  return from.y > 0 ? 'bottom center' : 'top center'
+}
+
+export function positionDrawerSheet(sheetEl, mainEl, y, vh, from = BELOW) {
+  lastMoveAt = performance.now()
+  sheetEl.style.transition = 'none'
+  sheetEl.style.transformOrigin = sheetOrigin(from)
+  Object.assign(sheetEl.style, sheetStyle(y, vh, from, sheetEl))
   if (mainEl) {
-    const s = (1 - p * 0.06).toFixed(4)
     mainEl.style.transition = 'none'
-    mainEl.style.transform = `scale3d(${s}, ${s}, 1)`
-    mainEl.style.opacity = (1 - p).toFixed(3)
+    Object.assign(mainEl.style, homeStyle(y, vh))
   }
+}
+
+export function setDrawerDragging(on) {
+  setMoving('drawer-drag', on)
 }
 
 export function restDrawerSheet(sheetEl, mainEl, open) {
@@ -72,25 +86,19 @@ export function settleDrawerSheet(sheetEl, mainEl, { open, from, velocity = 0, v
   setDrawerTouchable(sheetEl, open)
   if (mainEl) mainEl.style.pointerEvents = open ? 'none' : 'auto'
 
-  let finished = false
-  let stop = null
+  positionDrawerSheet(sheetEl, mainEl, from, vh, origin)
   const finish = () => {
-    if (finished) return
-    finished = true
-    if (stop) stop()
     cancelMotion = null
     restDrawerSheet(sheetEl, mainEl, open)
   }
-  stop = animateSpring({
-    from,
-    to: open ? 0 : vh,
-    velocity,
-    ...SPRING_PRESETS.genie,
-    onUpdate: (y) => {
-      positionDrawerSheet(sheetEl, mainEl, y, vh, origin)
-      if (open ? y <= 0 : y >= vh) finish()
-    },
-    onComplete: finish,
+  if (open ? from <= 0 : from >= vh) return finish()
+  cancelMotion = runSpring({
+    tracks: [
+      { el: sheetEl, style: (y) => sheetStyle(y, vh, origin, sheetEl) },
+      { el: mainEl, style: (y) => homeStyle(y, vh) },
+    ],
+    spring: { from, to: open ? 0 : vh, velocity, ...SPRING_PRESETS.genie, precision: 0.4, velocityPrecision: 1.5 },
+    reach: (y) => (open ? y <= 0 : y >= vh),
+    onDone: finish,
   })
-  if (!finished) cancelMotion = stop
 }

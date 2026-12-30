@@ -1,5 +1,5 @@
 import { formatClock } from '../utils/clockFormat'
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { memo, useState, useEffect, useCallback, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import PowerSaveManager from '../utils/PowerSaveManager'
 import { fetchCurrentWeather } from '../utils/weather'
@@ -65,7 +65,7 @@ function KineticWords({ text }) {
   )
 }
 
-export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage, use24HourClock = true, isAppActive = true, powerSaveMode: _powerSaveMode, onNavigate }) {
+function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage, use24HourClock = true, isAppActive = true, powerSaveMode: _powerSaveMode, onNavigate }) {
   const [time, setTime] = useState("")
   const [battery, setBattery] = useState({ level: 100, charging: false })
   const [networkType, setNetworkType] = useState('ONLINE')
@@ -1175,3 +1175,5 @@ export default function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage
     </div>
   )
 }
+
+export default memo(TopAppBar)

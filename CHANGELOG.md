@@ -3,6 +3,7 @@
 All notable changes to IRIS AI Launcher are documented here.
 
 ## [1.4.0] - 2026-12-30
+- **Patch, build 298, smoother motion**: Search, the app drawer, pages and folders now move on the phone's graphics chip, so they stay smooth even when the phone is busy. Blur waits until things stop moving, and the drawer opens without a pause when you let go.
 - **Things open the way you swipe**: Swipe up and it rises, swipe down and it drops in, swipe sideways and it slides in from that side. The app drawer and search follow your finger and spring into place. Double tap, long press and pinch open from the middle.
 - **Icons and folders open from where they are**: IRIS pages and folders pour out of the icon you tap and go back into it when you close them. You can change your mind halfway.
 - **Other apps**: Apps open from their icon, and the icon gives a small bounce when you come back. An app opened with a gesture slides in from the side of your swipe.

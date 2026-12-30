@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { clearSurface, measureSurface, placeSurface, springSurface } from '../utils/surfaceMotion'
+import { clearSurface, measureSurface, springSurface } from '../utils/surfaceMotion'
 import { catchReturningApp, motionOn, readGestureOrigin, readOrigin, trackTaps } from '../utils/motionOrigin'
 import { CENTER, exitFor } from '../utils/motionMath'
 
@@ -37,7 +37,11 @@ export default function usePageMotion({ activePage, mainRef, isAppActive }) {
 
     const m = moving.current
     const find = (page) => main.querySelector(`[data-page="${page}"]`)
-    if (m.stop) m.stop()
+    if (m.stop) {
+      const now = m.stop()
+      m.p = now.p
+      m.v = now.v
+    }
     m.stop = null
     const reset = () => {
       main.querySelectorAll('[data-page]').forEach(clearSurface)
@@ -66,16 +70,13 @@ export default function usePageMotion({ activePage, mainRef, isAppActive }) {
       m.measured = measureSurface(el, origin)
     }
     const under = viaDrawer ? null : find(closing ? 'home' : from)
-    placeSurface(el, m.measured, m.p, { under })
     m.stop = springSurface({
+      el,
+      measured: m.measured,
+      layers: { under },
       from: m.p,
       open: !closing,
       velocity: m.v,
-      onUpdate: (p, v) => {
-        m.p = p
-        m.v = v
-        placeSurface(el, m.measured, p, { under })
-      },
       onDone: () => {
         m.stop = null
         m.v = 0

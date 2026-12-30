@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
+import { memo, useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useThemeStore } from '../stores/themeStore'
 import { useAssistantStore } from '../stores/assistantStore'
@@ -8,7 +8,7 @@ import HapticFeedback from '../utils/HapticFeedback'
 import { pickDockTabs } from '../utils/dockTabs'
 import { setGestureOrigin } from '../utils/motionOrigin'
 
-export default function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
+function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
   const { dockColumns, dockBackground, dockHoldAssistant } = useThemeStore(useShallow(s => ({ dockColumns: s.dockColumns, dockBackground: s.dockBackground, dockHoldAssistant: s.dockHoldAssistant })))
   const { isListening, isSpeaking, isGenerating, showVoiceOverlay } = useAssistantStore(useShallow(s => ({ isListening: s.isListening, isSpeaking: s.isSpeaking, isGenerating: s.isGenerating, showVoiceOverlay: s.showVoiceOverlay })))
   const activeGlow = useNotificationStore(s => s.activeGlow)
@@ -429,7 +429,7 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
         >
         <div
           ref={pillBgRef}
-          className={`pointer-events-none absolute bottom-0 left-0 right-0 overflow-hidden island-morph ${
+          className={`dock-glass pointer-events-none absolute bottom-0 left-0 right-0 overflow-hidden island-morph ${
             collapsed ? 'is-collapsed' : ''
           } ${isAiActive ? 'animate-aurora-dock-breathe' : ''}`}
           style={{
@@ -571,3 +571,5 @@ export default function BottomNavBar({ activePage, setActivePage, showAppLabels 
     </div>
   )
 }
+
+export default memo(BottomNavBar)

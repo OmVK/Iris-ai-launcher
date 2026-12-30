@@ -2,7 +2,7 @@ import { useRef, useCallback, useEffect } from 'react'
 import { expandNotificationPanel, performAccessibilityAction, openSystemSettings, logNotification } from '../components/LauncherPlugin'
 import HapticFeedback from '../utils/HapticFeedback'
 import { useAppStore } from '../stores/appStore'
-import { drawerTravel, positionDrawerSheet, settleDrawerSheet, stopDrawerMotion } from '../utils/drawerSheet'
+import { drawerTravel, positionDrawerSheet, setDrawerDragging, settleDrawerSheet, stopDrawerMotion } from '../utils/drawerSheet'
 import { beginSearchDrag, endSearchDrag, moveSearchDrag } from '../utils/searchSheet'
 import { dragAlong, dragOpens, GESTURE_ORIGINS } from '../utils/motionMath'
 import { motionOn, setGestureOrigin } from '../utils/motionOrigin'
@@ -79,6 +79,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
       if (!open) setShowArcSearch(false)
       return
     }
+    setDrawerDragging(false)
     if (!drawerSheetRef?.current) return
     settleDrawerSheet(drawerSheetRef.current, mainRef?.current, { open, from: drag.left, velocity: -velocity * (open ? 1000 : 600), vh: drag.size, origin: drag.origin })
   }, [drawerSheetRef, mainRef, setShowArcSearch])
@@ -102,6 +103,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
       setShowArcSearch(true)
     } else {
       stopDrawerMotion()
+      setDrawerDragging(true)
     }
   }, [setShowArcSearch])
 
@@ -341,7 +343,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
       releaseDrag(opening, velocity)
       if (opening) {
         HapticFeedback.light()
-        if (action === 'open_drawer') setActivePage('drawer')
+        if (action === 'open_drawer') requestAnimationFrame(() => setTimeout(() => setActivePage('drawer')))
       }
       touchStartX.current = null; touchEndX.current = null; touchStartY.current = null; touchEndY.current = null
       initialPinchDistRef.current = 0; currentPinchDistRef.current = 0

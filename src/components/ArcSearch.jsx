@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useState, useEffect, useRef, useMemo } from 'react'
+import React, { memo, useLayoutEffect, useState, useEffect, useRef, useMemo } from 'react'
 import { useSearchViewModel } from '../utils/SearchViewModel'
 import { safeEvaluate } from '../utils/safeMath'
 import { useThemeStore } from '../stores/themeStore'
@@ -147,7 +147,7 @@ function InteractiveUnitConverter({ initialValue = '', onClose }) {
   )
 }
 
-export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, activePage: _activePage, setActivePage, globalIconTheme: propGlobalIconTheme }) {
+function ArcSearch({ isOpen, onClose, installedApps, launchApp, activePage: _activePage, setActivePage, globalIconTheme: propGlobalIconTheme }) {
   const inputRef = useRef(null)
   const cardRef = useRef(null)
   const cancelSpringRef = useRef(null)
@@ -682,3 +682,5 @@ export default function ArcSearch({ isOpen, onClose, installedApps, launchApp, a
     </div>
   )
 }
+
+export default memo(ArcSearch)

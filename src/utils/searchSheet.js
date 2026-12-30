@@ -1,4 +1,5 @@
 import { clearSurface, measureSurface, placeSurface, springSurface } from './surfaceMotion'
+import { setMoving, springPath, timeToReach } from './compositorSpring'
 import { CENTER, exitFor } from './motionMath'
 import { readGestureOrigin, readOrigin } from './motionOrigin'
 
@@ -9,16 +10,22 @@ let progress = 0
 let speed = 0
 let stop = null
 let drag = null
+let readyTimer = null
 let release = 0
 
 function halt() {
-  if (stop) stop()
+  clearTimeout(readyTimer)
+  if (stop) {
+    const now = stop()
+    progress = now.p
+    speed = now.v
+  }
   stop = null
 }
 
-function place(p, v = 0) {
+function place(p) {
   progress = p
-  speed = v
+  speed = 0
   placeSurface(view.card, measured, p, { scrim: view.scrim })
 }
 
@@ -32,6 +39,7 @@ export function beginSearchDrag(from) {
   progress = 0
   release = 0
   drag = { origin: from, px: 0, raf: 0 }
+  setMoving('search-drag', true)
 }
 
 export function moveSearchDrag(px) {
@@ -47,27 +55,30 @@ export function endSearchDrag(velocity) {
   release = velocity
   drag = null
   if (view) openSearchSheet(view)
+  setMoving('search-drag', false)
 }
 
 function settle(open, onDone) {
-  let ready = !open
   const velocity = release ? (release * 1000) / measured.size.travel : speed
   release = 0
+  if (open) {
+    const wait = timeToReach(springPath({ from: progress, to: 1, velocity, stiffness: 230, damping: 22 }), 0.92)
+    readyTimer = setTimeout(() => view?.onReady?.(), wait)
+  }
   stop = springSurface({
+    el: view.card,
+    measured,
+    layers: { scrim: view.scrim },
     from: progress,
     open,
     velocity: open ? velocity : Math.min(0, velocity),
-    onUpdate: (p, v) => {
-      place(p, v)
-      if (!ready && p > 0.92) { ready = true; view.onReady?.() }
-    },
     onDone: () => {
       stop = null
       speed = 0
+      progress = open ? 1 : 0
       if (open) {
         clearSurface(view.card)
         view.scrim.style.opacity = ''
-        if (!ready) view.onReady?.()
       } else onDone?.()
     },
   })
@@ -103,6 +114,7 @@ export function closeSearchSheet(onDone) {
 
 export function dropSearchSheet() {
   halt()
+  setMoving('search-drag', false)
   view = null
   drag = null
   progress = 0

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react'
+import { useCallback, useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useShallow } from 'zustand/react/shallow'
 import TopAppBar from './components/TopAppBar'
@@ -345,13 +345,14 @@ export default function App() {
     setChronoTarget(null)
   }
 
+  const closeSearch = useCallback(() => setShowArcSearch(false), [setShowArcSearch])
   const isHomeOrDrawer = activePage === 'home' || activePage === 'drawer'
   const pageEffect = pageTransitionEffect === 'GESTURE' || PowerSaveManager.shouldDisable('pageTransitions') ? 'none' : pageTransitionEffect.toLowerCase()
   const pageEase = PAGE_EASINGS[pageTransitionEasing] || PAGE_EASINGS.SMOOTH
   const pageClass = (page) => {
-    const base = 'flex-1 flex flex-col min-h-0 w-full h-full overflow-hidden'
+    const base = 'absolute inset-0 flex flex-col min-h-0 overflow-hidden'
     if (page !== activePage && page !== leavingPage) return base
-    const layer = !leavingPage ? '' : page === leavingPage ? 'absolute inset-0 pointer-events-none' : 'absolute inset-0 z-10'
+    const layer = !leavingPage ? '' : page === leavingPage ? 'pointer-events-none' : 'z-10'
     return `${base} page-transition-container effect-${pageEffect} ${layer}`
   }
 
@@ -493,7 +494,7 @@ export default function App() {
       {hasOpenedArcSearch && (
         <ErrorBoundary scope="ArcSearch" compact onReset={() => setShowArcSearch(false)}>
           <Suspense fallback={null}>
-            <ArcSearch isOpen={showArcSearch} onClose={() => setShowArcSearch(false)} installedApps={installedApps} launchApp={handleLaunchApp} activePage={activePage} setActivePage={setActivePage} globalIconTheme={globalIconTheme} />
+            <ArcSearch isOpen={showArcSearch} onClose={closeSearch} installedApps={installedApps} launchApp={handleLaunchApp} activePage={activePage} setActivePage={setActivePage} globalIconTheme={globalIconTheme} />
           </Suspense>
         </ErrorBoundary>
       )}
@@ -502,8 +503,8 @@ export default function App() {
       <main ref={mainRef} className="flex-1 flex flex-col overflow-hidden min-h-0 relative z-10" style={{ willChange: 'transform', backfaceVisibility: 'hidden', transform: 'translate3d(0, 0, 0)' }}>
         <div
           data-page="home"
-          className="flex-1 flex flex-col min-h-0 w-full h-full overflow-hidden"
-          style={{ display: isHomeOrDrawer || leavingPage === 'home' ? 'flex' : 'none' }}
+          className="absolute inset-0 flex flex-col min-h-0 overflow-hidden"
+          style={isHomeOrDrawer || leavingPage === 'home' ? undefined : { contentVisibility: 'hidden', pointerEvents: 'none' }}
         >
           <Home
             onNavigate={setActivePage}
@@ -517,7 +518,7 @@ export default function App() {
             use24HourClock={use24HourClock}
             showAppLabels={showAppLabels}
             globalIconTheme={globalIconTheme}
-            isAppActive={isAppActive && activePage === 'home'}
+            isAppActive={isAppActive && activePage === 'home' && !leavingPage}
             powerSaveMode={powerSaveMode}
           />
         </div>
