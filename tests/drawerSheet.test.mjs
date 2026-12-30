@@ -1,0 +1,43 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+let queue = []
+let clock = 0
+globalThis.requestAnimationFrame = (cb) => { queue.push({ cb, id: queue.length + 1 }); return queue.length }
+globalThis.cancelAnimationFrame = () => {}
+const runFrames = (count) => {
+  for (let i = 0; i < count; i++) {
+    const current = queue
+    queue = []
+    clock += 16
+    current.forEach(({ cb }) => cb(clock))
+  }
+}
+const element = () => ({ style: {}, dataset: {} })
+const { settleDrawerSheet, positionDrawerSheet, stopDrawerMotion } = await import('../src/utils/drawerSheet.js')
+
+test('a released drawer always comes to rest fully open or fully closed', () => {
+  for (const open of [true, false]) {
+    const sheet = element()
+    const main = element()
+    positionDrawerSheet(sheet, main, 605, 850)
+    settleDrawerSheet(sheet, main, { open, from: 605, velocity: open ? -900 : 300, vh: 850 })
+    runFrames(300)
+    assert.equal(sheet.style.transform, open ? 'translate3d(0, 0, 0)' : 'translate3d(0, 100%, 0)')
+    assert.equal(sheet.style.pointerEvents, open ? 'auto' : 'none')
+    assert.equal(main.style.opacity, open ? '0' : '1')
+    assert.equal(main.style.transform, '')
+  }
+})
+
+test('a new drawer movement replaces the one in progress', () => {
+  const sheet = element()
+  const main = element()
+  settleDrawerSheet(sheet, main, { open: false, from: 0, velocity: 420, vh: 850 })
+  runFrames(4)
+  settleDrawerSheet(sheet, main, { open: true, from: 300, vh: 850 })
+  runFrames(300)
+  assert.equal(sheet.dataset.drawerOpen, 'true')
+  assert.equal(sheet.style.transform, 'translate3d(0, 0, 0)')
+  stopDrawerMotion()
+})

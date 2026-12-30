@@ -6,6 +6,7 @@ All notable changes to IRIS AI Launcher are documented here.
 - **Vault PIN**: A personal 4-digit PIN replaces the clock code. Wrong attempts lock the vault for 30 seconds up to 15 minutes, also after a restart.
 - **Vault Encryption**: Photos, videos, audio and threat captures are encrypted with a key held by the Android Keystore, including existing files.
 - **Real Readings**: App sizes and versions, CPU temperature, signal, weather, market prices and security scores show real values or "unavailable".
+- **App Drawer**: Scrolling right after opening no longer closes the drawer or leaves it stuck above the dock.
 - **Fixes**: AUTO power mode, `%` and `^` in the calculator, home apps beyond the last page, and weather for the city chosen in setup.
 - **Dependencies**: Updated Capacitor, Vite 7 and other packages with known vulnerabilities.
 - **Debug builds** install next to the release app as "IRIS Debug".

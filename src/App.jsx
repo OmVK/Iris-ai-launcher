@@ -8,6 +8,7 @@ import TaskAlarmOverlay from './components/TaskAlarmOverlay'
 import LiveVoiceFAB from './components/LiveVoiceFAB'
 import GracefulDegradation from './components/GracefulDegradation'
 import { ErrorBoundary } from './ErrorBoundary'
+import { stopDrawerMotion } from './utils/drawerSheet'
 import PowerSaveManager from './utils/PowerSaveManager'
 import WallpaperManager from './utils/WallpaperManager'
 import Home from './pages/Home'
@@ -241,7 +242,7 @@ export default function App() {
   useAppEffects({ isAppActive, setIsAppActive, setShowChronoLock, setShowVaultExplorer, setIsVaultUnlocked, setShowLiveConfigModal, setActivePage, loadNativeApps, lockedApps, fullscreenActive, isVaultUnlocked, powerSaveMode })
   const { handleLaunchApp, handleTriggerVault, handleTriggerChronoLock } = usePageRouter({ setActivePage, setChronoTarget, setShowChronoLock, isVaultUnlocked, setShowVaultExplorer })
 
-  const { handleTouchStart, handleTouchMove, handleTouchEnd } = useAppGestures({ activePage, setActivePage, setShowArcSearch, launchApp: handleLaunchApp, drawerSheetRef, mainRef })
+  const { handleTouchStart, handleTouchMove, handleTouchEnd, handleTouchCancel } = useAppGestures({ activePage, setActivePage, setShowArcSearch, launchApp: handleLaunchApp, drawerSheetRef, mainRef })
 
   useEffect(() => {
     loadNativeApps()
@@ -281,6 +282,9 @@ export default function App() {
     const speed = Number(pageTransitionSpeed) || 260
     if (activePage === 'drawer') {
       if (sheetEl.dataset.drawerOpen !== 'true') {
+        stopDrawerMotion()
+        if (mainEl) mainEl.style.transform = ''
+        sheetEl.style.transformOrigin = ''
         sheetEl.dataset.drawerOpen = 'true'
         sheetEl.style.transition = `transform ${speed}ms ${ease}`
         sheetEl.style.transform = 'translate3d(0, 0, 0)'
@@ -293,6 +297,9 @@ export default function App() {
       }
     } else {
       if (sheetEl.dataset.drawerOpen !== 'false') {
+        stopDrawerMotion()
+        if (mainEl) mainEl.style.transform = ''
+        sheetEl.style.transformOrigin = ''
         sheetEl.dataset.drawerOpen = 'false'
         sheetEl.style.transition = `transform ${Math.max(150, Math.round(speed * 0.85))}ms ${ease}`
         sheetEl.style.transform = 'translate3d(0, 100%, 0)'
@@ -450,7 +457,7 @@ export default function App() {
     <div
       style={scale === 1 ? { width: '100vw', height: '100lvh', background: wallpaper === 'SYSTEM' ? 'transparent' : '#020617' } : { zoom: scale, width: `${100 / scale}vw`, height: `${100 / scale}lvh`, background: wallpaper === 'SYSTEM' ? 'transparent' : '#020617' }}
       className={`relative flex flex-col overflow-hidden transition-colors duration-300 interactive-glass h-full w-full text-on-surface font-mono selection:bg-primary-fixed-dim/30 ${PowerSaveManager.isEnabled() ? 'power-save-mode' : ''} ${darkGlassTheme ? 'dark-glass-theme' : ''}`}
-      onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}
+      onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchCancel}
     >
       <div style={wallpaperOverlayStyle} />
       {!PowerSaveManager.shouldDisable('useWallpaper') && (

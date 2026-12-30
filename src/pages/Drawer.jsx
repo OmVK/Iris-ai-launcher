@@ -12,7 +12,7 @@ import { routeAppClick } from '../utils/appClickRouter'
 import { getPredictedApps } from '../utils/predictiveRanker'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppsStore } from '../stores/appsStore'
-import { animateSpring, SPRING_PRESETS } from '../utils/springPhysics'
+import { settleDrawerSheet } from '../utils/drawerSheet'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 
 const CATEGORY_PATTERNS = {
@@ -197,88 +197,14 @@ export default function Drawer({
 
   useEffect(() => {
     const rootEl = drawerRootRef.current
-    const sheetNode = drawerSheetRef?.current
     if (!rootEl) return
 
-    let cancelCloseSpring = null
-    const stopCloseSpring = () => {
-      if (cancelCloseSpring) {
-        cancelCloseSpring()
-        cancelCloseSpring = null
-      }
-      if (typeof window !== 'undefined' && window.__irisCancelDrawerClose === stopCloseSpring) {
-        window.__irisCancelDrawerClose = null
-      }
-    }
     const triggerSmoothClose = () => {
-      if (cancelCloseSpring) return
       swipeStartPos.current = null
       const sheetEl = drawerSheetRef?.current
-      const mainEl = mainRef?.current
-      const vh = window.innerHeight || 800
-      if (!sheetEl) {
-        onNavigateRef.current('home')
-        return
-      }
-      sheetEl.dataset.drawerOpen = 'false'
-      sheetEl.style.transition = 'none'
-      sheetEl.style.transformOrigin = 'bottom center'
-      sheetEl.style.pointerEvents = 'none'
-      if (mainEl) {
-        mainEl.dataset.fadedOnSwipe = 'false'
-        mainEl.style.transition = 'none'
-        mainEl.style.pointerEvents = 'auto'
-      }
-      let closedSync = false
-      if (typeof window !== 'undefined') {
-        window.__irisCancelDrawerClose = stopCloseSpring
-      }
-      const stop = animateSpring({
-        from: 0,
-        to: vh,
-        velocity: 420,
-        ...SPRING_PRESETS.genie,
-        onUpdate: (y) => {
-          if (sheetEl.dataset.drawerOpen === 'true') {
-            stopCloseSpring()
-            return
-          }
-          const clamped = Math.max(0, Math.min(vh, y))
-          const p = Math.max(0, Math.min(1, 1 - clamped / vh))
-          const sx = 0.9 + p * 0.1
-          const sy = 0.92 + p * 0.08
-          sheetEl.style.transform = `translate3d(0, ${clamped.toFixed(2)}px, 0) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`
-          if (mainEl) {
-            const ms = 0.94 + (1 - p) * 0.06
-            mainEl.style.transform = `scale3d(${ms.toFixed(4)}, ${ms.toFixed(4)}, 1)`
-            mainEl.style.opacity = Math.max(0, 1 - p).toFixed(3)
-          }
-        },
-        onComplete: () => {
-          closedSync = true
-          if (sheetEl.dataset.drawerOpen === 'true') {
-            cancelCloseSpring = null
-            if (typeof window !== 'undefined' && window.__irisCancelDrawerClose === stopCloseSpring) {
-              window.__irisCancelDrawerClose = null
-            }
-            return
-          }
-          sheetEl.style.transform = 'translate3d(0, 100%, 0)'
-          sheetEl.style.transformOrigin = ''
-          if (mainEl) {
-            mainEl.style.transform = ''
-            mainEl.style.opacity = '1'
-          }
-          cancelCloseSpring = null
-          if (typeof window !== 'undefined' && window.__irisCancelDrawerClose === stopCloseSpring) {
-            window.__irisCancelDrawerClose = null
-          }
-          onNavigateRef.current('home')
-        },
-      })
-      if (!closedSync) {
-        cancelCloseSpring = stop
-      }
+      if (sheetEl?.dataset.drawerOpen === 'false') return
+      if (sheetEl) settleDrawerSheet(sheetEl, mainRef?.current, { open: false, from: 0, velocity: 420, vh: window.innerHeight || 800 })
+      onNavigateRef.current('home')
     }
 
     const onTouchStart = (e) => {
@@ -337,19 +263,17 @@ export default function Drawer({
       }
     }
 
+    const onTouchCancel = () => { swipeStartPos.current = null }
+
     rootEl.addEventListener('touchstart', onTouchStart, { passive: true })
     rootEl.addEventListener('touchmove', onTouchMove, { passive: true })
     rootEl.addEventListener('touchend', onTouchEnd, { passive: true })
-    rootEl.addEventListener('touchcancel', onTouchEnd, { passive: true })
+    rootEl.addEventListener('touchcancel', onTouchCancel, { passive: true })
     return () => {
-      stopCloseSpring()
-      if (sheetNode) {
-        sheetNode.style.transformOrigin = ''
-      }
       rootEl.removeEventListener('touchstart', onTouchStart)
       rootEl.removeEventListener('touchmove', onTouchMove)
       rootEl.removeEventListener('touchend', onTouchEnd)
-      rootEl.removeEventListener('touchcancel', onTouchEnd)
+      rootEl.removeEventListener('touchcancel', onTouchCancel)
     }
   }, [drawerSheetRef, mainRef])
 
