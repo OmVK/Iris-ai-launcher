@@ -96,7 +96,6 @@ function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
     prevAiActive: isAiActive,
     prevActivePage: activePage,
     run: null,
-    previous: null,
   })
 
   const bounceDock = useCallback(() => {

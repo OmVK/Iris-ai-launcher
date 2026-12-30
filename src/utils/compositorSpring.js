@@ -31,83 +31,44 @@ export function springPath({ from, to, velocity = 0, stiffness, damping, mass = 
   return path
 }
 
-export function pathAt(path, ms) {
-  const at = Math.max(0, Math.min(path.length - 1, ms / (STEP * 1000)))
-  const i = Math.floor(at)
-  const a = path[i]
-  const b = path[Math.min(i + 1, path.length - 1)]
-  return { p: a.p + (b.p - a.p) * (at - i), v: a.v + (b.v - a.v) * (at - i) }
-}
-
-function reducedByUser() {
-  try { return localStorage.getItem('iris_reduce_motion') === 'true' } catch { return false }
-}
-
 function write({ el, style }, p) {
   const { transform, opacity } = style(p)
   if (transform !== undefined) el.style.transform = transform
   if (opacity !== undefined) el.style.opacity = opacity
 }
 
-export function runSpring({ tracks, spring, reach, onDone, byFrame = false }) {
+export function runSpring({ tracks, spring, reach, onDone }) {
   const key = {}
   const live = tracks.filter(t => t.el)
-  const lead = live[0]?.el
-  const finish = () => {
+  let state = { p: spring.from, v: spring.velocity || 0 }
+  let done = false
+  let cancel = null
+  const complete = () => {
+    if (done) return
+    done = true
+    cancel?.()
+    live.forEach(t => write(t, spring.to))
+    state = { p: spring.to, v: 0 }
     setMoving(key, false)
     onDone?.()
   }
-
-  if (byFrame || typeof lead?.animate !== 'function' || reducedByUser()) {
-    let state = { p: spring.from, v: spring.velocity || 0 }
-    setMoving(key, true)
-    let done = false
-    let cancel = null
-    const complete = () => {
-      if (done) return
-      done = true
-      cancel?.()
-      live.forEach(t => write(t, spring.to))
-      finish()
-    }
-    cancel = animateSpring({
-      ...spring,
-      onUpdate: (p, v) => {
-        if (done) return
-        state = { p, v }
-        live.forEach(t => write(t, p))
-        if (reach?.(p)) complete()
-      },
-      onComplete: complete,
-    })
-    return () => { cancel(); setMoving(key, false); return state }
-  }
-
-  let path = springPath(spring)
-  if (reach) {
-    const end = path.findIndex((s, i) => i > 0 && reach(s.p))
-    if (end > 0) path = [...path.slice(0, end), { p: spring.to, v: 0 }]
-  }
-  const timing = { duration: Math.max(1, (path.length - 1) * STEP * 1000), easing: 'linear', fill: 'both' }
-  const animations = live.map(t => t.el.animate(path.map(s => t.style(s.p)), timing))
-  let over = false
-  const end = (p) => {
-    over = true
-    live.forEach(t => write(t, p))
-    animations.forEach(a => a.cancel())
-  }
   setMoving(key, true)
-  animations[0].onfinish = () => {
-    if (over) return
-    end(spring.to)
-    finish()
-  }
-
+  cancel = animateSpring({
+    ...spring,
+    onUpdate: (p, v) => {
+      if (done) return
+      state = { p, v }
+      live.forEach(t => write(t, p))
+      if (reach?.(p)) complete()
+    },
+    onComplete: complete,
+  })
   return () => {
-    if (over) return { p: spring.to, v: 0 }
-    const state = pathAt(path, Number(animations[0].currentTime) || 0)
-    end(state.p)
-    setMoving(key, false)
+    if (!done) {
+      done = true
+      cancel()
+      setMoving(key, false)
+    }
     return state
   }
 }

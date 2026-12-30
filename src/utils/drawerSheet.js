@@ -107,7 +107,6 @@ export function settleDrawerSheet(sheetEl, mainEl, { open, from, velocity = 0, v
   if (open ? from <= 0 : from >= vh) return finish()
   if (open && onRest) opening = { sheetEl, mainEl, vh, origin }
   cancelMotion = runSpring({
-    byFrame: true,
     tracks: [
       { el: sheetEl, style: (y) => sheetStyle(y, vh, origin, sheetEl) },
       { el: mainEl, style: (y) => homeStyle(y, vh) },

@@ -65,39 +65,41 @@ export function dockStyles(s, full) {
 }
 
 export function pickUpDock(s) {
-  const run = s.run
+  const { run } = s
   if (!run) return
-  s.run = null
-  const at = (Number(run.animations[0]?.currentTime) || 0) / SAMPLE_MS
-  const now = run.path[Math.min(run.path.length - 1, Math.round(at))]
-  KEYS.forEach((key) => { s[key] = now[key] })
-  run.stop = () => run.animations.forEach(a => a.cancel())
-  s.previous = run
+  stopDock(s)
+  KEYS.forEach((key) => { s[key] = run.now[key] })
 }
 
 export function playDock(s, layers, full) {
   const path = dockPath(s)
-  const frames = path.map(state => dockStyles(state, full))
-  const last = frames[frames.length - 1]
   const resize = Math.abs(s.w - s.targetW) > 0.2 || Math.abs(s.h - s.targetH) > 0.2 || Math.abs(s.r - s.targetR) > 0.2
-  const timing = { duration: (path.length - 1) * SAMPLE_MS, easing: 'linear' }
   const parts = [['pill', layers.pill]]
   if (resize) parts.push(['corner', layers.pill], ['compact', layers.compact], ['expanded', layers.expanded])
-  const animations = []
-  parts.forEach(([name, el]) => {
-    if (!el) return
-    Object.assign(el.style, last[name])
-    if (typeof el.animate === 'function') animations.push(el.animate(frames.map(f => f[name]), timing))
-  })
-  s.previous?.stop()
-  s.previous = null
+  const write = (state) => {
+    const styles = dockStyles(state, full)
+    parts.forEach(([name, el]) => { if (el) Object.assign(el.style, styles[name]) })
+  }
+  stopDock(s)
+  const run = { now: path[0], raf: 0 }
+  let at = 0
+  let last = 0
+  write(path[0])
   rest(s)
-  const run = { path, animations }
-  s.run = animations.length ? run : null
-  if (s.run) animations[0].onfinish = () => { if (s.run === run) s.run = null }
+  s.run = run
+  const tick = (ts) => {
+    at += last ? Math.min(32, ts - last) : SAMPLE_MS
+    last = ts
+    const i = Math.round(at / SAMPLE_MS)
+    run.now = path[Math.min(path.length - 1, i)]
+    write(run.now)
+    if (i >= path.length - 1) s.run = null
+    else run.raf = requestAnimationFrame(tick)
+  }
+  run.raf = requestAnimationFrame(tick)
 }
 
 export function stopDock(s) {
-  s.run?.animations.forEach(a => a.cancel())
+  if (s.run) cancelAnimationFrame(s.run.raf)
   s.run = null
 }

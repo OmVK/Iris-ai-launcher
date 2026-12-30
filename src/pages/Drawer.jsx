@@ -209,6 +209,7 @@ function Drawer({
         drawerLayoutRef.current === 'MESH' ||
         e.target.closest('canvas') ||
         e.target.closest('[data-category-bar]') ||
+        e.target.closest('[data-folder-window]') ||
         e.target.closest('input') ||
         e.target.closest('select')
       ) {

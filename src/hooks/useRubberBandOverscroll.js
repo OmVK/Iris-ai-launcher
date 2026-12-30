@@ -12,17 +12,16 @@ export default function useRubberBandOverscroll(containerRef, enabled = true) {
     let isPulling = false
     let currentOffset = 0
     let cancelSpring = null
+    el.style.willChange = 'transform'
 
     const applyTransform = (offset) => {
       currentOffset = offset
       if (Math.abs(offset) < 0.25) {
         el.style.transform = ''
         el.style.transformOrigin = ''
-        el.style.willChange = ''
         return
       }
       const stretch = 1 + Math.min(0.045, Math.abs(offset) / 1400)
-      el.style.willChange = 'transform'
       el.style.transformOrigin = offset > 0 ? 'top center' : 'bottom center'
       el.style.transform = `translate3d(0, ${offset.toFixed(2)}px, 0) scaleY(${stretch.toFixed(4)})`
     }
@@ -84,6 +83,7 @@ export default function useRubberBandOverscroll(containerRef, enabled = true) {
     return () => {
       if (cancelSpring) cancelSpring()
       applyTransform(0)
+      el.style.willChange = ''
       el.removeEventListener('touchstart', onTouchStart)
       el.removeEventListener('touchmove', onTouchMove)
       el.removeEventListener('touchend', onTouchEnd)

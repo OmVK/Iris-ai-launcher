@@ -1,9 +1,10 @@
-import React, { useState, useMemo } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import useIconSrc from '../hooks/useIconSrc'
 import useSurfaceMotion from '../hooks/useSurfaceMotion'
 import { launchApp } from './LauncherPlugin'
 import { useAppStore } from '../stores/appStore'
 import { routeAppClick } from '../utils/appClickRouter'
+import { registerOpenPicker } from '../utils/openPicker'
 
 export default function FolderModal({ 
   folder, 
@@ -17,6 +18,9 @@ export default function FolderModal({
   const iconSrc = useIconSrc(globalIconTheme)
   const { ref, scrimRef, close: shrink } = useSurfaceMotion()
   const close = () => shrink(onClose)
+  const closeRef = useRef(close)
+  closeRef.current = close
+  useEffect(() => registerOpenPicker(() => closeRef.current()), [])
   const [isEditing, setIsEditing] = useState(false)
   const [editName, setEditName] = useState(folder.name || '')
   
@@ -70,6 +74,7 @@ export default function FolderModal({
 
   return (
     <div 
+      data-folder-window
       className="fixed inset-0 z-[100] flex items-center justify-center" 
       onClick={close}
     >
