@@ -128,7 +128,13 @@ function Drawer({
     })
   }, [categorizedApps, lockedApps, hiddenApps, showHidden, searchQuery, activeCategory, sortBy, activeLetter, freqDep])
 
-  const [activeFolder, setActiveFolder] = useState(null)
+  const [openFolders, setOpenFolders] = useState([])
+  const folderTurn = useRef(0)
+  const openFolder = useCallback((folder) => {
+    const turn = ++folderTurn.current
+    setOpenFolders(prev => [...prev, { turn, folder }])
+  }, [])
+  const closeFolder = (turn) => setOpenFolders(prev => prev.filter(f => f.turn !== turn))
   const [customFolders, setCustomFolders] = useState(() => {
     try {
       const cached = localStorage.getItem('iris_custom_folders')
@@ -276,7 +282,7 @@ function Drawer({
   }, [drawerSheetRef, mainRef])
 
   const handleCreateFolder = () => {
-    setActiveFolder({ id: Date.now().toString(), name: 'New Folder', apps: [], isFolder: true })
+    openFolder({ id: Date.now().toString(), name: 'New Folder', apps: [], isFolder: true })
   }
 
   const handleUpdateFolder = (updatedFolder) => {
@@ -285,17 +291,15 @@ function Drawer({
       if (exists) return prev.map(f => f.id === updatedFolder.id ? updatedFolder : f)
       return [...prev, updatedFolder]
     })
-    setActiveFolder(null)
   }
 
   const handleDeleteFolder = (folderId) => {
     setCustomFolders(prev => prev.filter(f => f.id !== folderId))
-    setActiveFolder(null)
   }
 
   const handleAppClick = useCallback((e, app) => {
     if (app.isFolder || app.isIrisFolder) {
-      setActiveFolder(app)
+      openFolder(app)
       return
     }
     if (activeContextMenuRef.current) {
@@ -309,7 +313,7 @@ function Drawer({
       recordAppLaunch(app.packageId)
     }
     routeAppClick(app, { onNavigate, launchApp, onTriggerChronoLock, lockedApps, isVaultUnlocked })
-  }, [onNavigate, recordAppLaunch, onTriggerChronoLock, lockedApps, isVaultUnlocked, setActiveContextMenu])
+  }, [onNavigate, recordAppLaunch, onTriggerChronoLock, lockedApps, isVaultUnlocked, setActiveContextMenu, openFolder])
 
   const handleToggleHomePlacement = useCallback((app) => {
     placeOnHome(app.packageId, !app.isHome)
@@ -529,12 +533,13 @@ function Drawer({
       />
       <AppMenuDialogs {...dialogProps} />
 
-      {activeFolder && (
+      {openFolders.map(({ turn, folder }) => (
         <FolderModal
-          folder={activeFolder}
-          onClose={() => setActiveFolder(null)}
-          onUpdateFolder={handleUpdateFolder}
-          onDeleteFolder={() => handleDeleteFolder(activeFolder.id)}
+          key={turn}
+          folder={folder}
+          onClose={() => closeFolder(turn)}
+          onUpdateFolder={(updated) => { handleUpdateFolder(updated); closeFolder(turn) }}
+          onDeleteFolder={() => { handleDeleteFolder(folder.id); closeFolder(turn) }}
           installedApps={installedApps}
           globalIconTheme={globalIconTheme}
           onTriggerChronoLock={onTriggerChronoLock}
@@ -542,7 +547,7 @@ function Drawer({
           activePage={null}
           setActivePage={onNavigate}
         />
-      )}
+      ))}
     </div>
   )
 }

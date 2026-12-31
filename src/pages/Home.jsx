@@ -48,6 +48,11 @@ function Home({
 }) {
   const homeScrollRef = useRef(null)
   const [openFolderId, setOpenFolderId] = useState(null)
+  const [folderTurn, setFolderTurn] = useState(0)
+  const showFolder = useCallback((id) => {
+    setOpenFolderId(id)
+    setFolderTurn(turn => turn + 1)
+  }, [])
   const hasWidgets = useHomeLayoutStore(s => s.widgets.some(w => !isPageWidget(w)))
   const { gridColumns, gridRows, homeIconSize, homeTextSize, layoutStyle, homePages, activeHomePage, setActiveHomePage, homeScreenFolders, iconShape } = useThemeStore()
 
@@ -89,7 +94,7 @@ function Home({
   }
 
   const homeGridProps = useMemo(() => ({
-    onOpenFolder: setOpenFolderId,
+    onOpenFolder: showFolder,
     globalIconTheme,
     showAppLabels,
     homeIconSize,
@@ -99,7 +104,7 @@ function Home({
     iconShape,
     handleAppClick,
     handleContextMenu
-  }), [globalIconTheme, showAppLabels, homeIconSize, homeTextSize, gridColumns, gridRows, iconShape, handleAppClick, handleContextMenu])
+  }), [showFolder, globalIconTheme, showAppLabels, homeIconSize, homeTextSize, gridColumns, gridRows, iconShape, handleAppClick, handleContextMenu])
 
   const pageCount = Array.isArray(homePages) ? Math.max(1, homePages.length) : Math.max(1, Number(homePages) || 1)
   const glassOpacity = useThemeStore(s => s.glassOpacity)
@@ -183,7 +188,7 @@ function Home({
 
       {openFolder && (
         <HomeFolderView
-          key={openFolder.folder.id}
+          key={`${openFolder.folder.id}:${folderTurn}`}
           folder={openFolder.folder}
           apps={openFolder.apps}
           onAppClick={(e, app) => { setOpenFolderId(null); handleAppClick(e, app) }}

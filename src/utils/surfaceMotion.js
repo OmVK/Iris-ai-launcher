@@ -54,6 +54,8 @@ export function placeSurface(el, measured, p, layers) {
     if (transform !== undefined) {
       track.el.style.transform = transform
       track.el.style.willChange = 'transform, opacity'
+    } else {
+      track.el.style.willChange = 'opacity'
     }
     track.el.style.opacity = opacity
   })

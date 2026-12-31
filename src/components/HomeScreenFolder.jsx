@@ -54,7 +54,7 @@ export function HomeFolderView({ folder, apps, onAppClick, onContextMenu, onClos
 
   return (
     <Overlay onClose={close} dimRef={scrimRef}>
-      <div ref={ref} role="dialog" aria-label={`Folder ${folder.name}`} className="absolute left-6 right-6 mx-auto top-[20vh] max-w-sm bg-[#020617]/95 border border-primary-fixed-dim/40 rounded-2xl p-4 font-mono-data shadow-[0_0_25px_rgba(var(--primary-rgb),0.35)]">
+      <div ref={ref} role="dialog" aria-label={`Folder ${folder.name}`} className="absolute left-6 right-6 mx-auto top-[20vh] max-w-sm bg-[#020617]/95 border border-primary-fixed-dim/40 rounded-2xl p-4 font-mono-data folder-flat">
         <div className="flex items-center gap-2 mb-4">
           <input
             aria-label="Folder name"

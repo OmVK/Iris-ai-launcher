@@ -527,7 +527,7 @@ export default function Assistant({
 
             {/* Missing API Key Banner */}
             {keysLoaded && (keyProblems[llmBackend] || (llmBackend === 'GEMINI' && !getGeminiKey()) || (llmBackend === 'GROQ' && !getGroqKey()) || (llmBackend === 'NVIDIA' && !hasNvidiaKey())) && (
-              <div className="mx-3 mt-2 z-30 px-3.5 py-2.5 bg-[rgb(2_6_23/calc(var(--glass-opacity)*1.20))] backdrop-blur-xl border border-red-500/35 rounded-xl flex flex-col gap-2 shadow-lg">
+              <div className="mx-3 mt-2 z-30 px-3.5 py-2.5 bg-[rgb(2_6_23/calc(var(--glass-opacity)*1.20))] border border-red-500/35 rounded-xl flex flex-col gap-2 shadow-lg">
                 <div className="flex justify-between items-center text-red-400 font-bold uppercase text-[11px]">
                   <span className="flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-[14px]">key_off</span>
@@ -943,7 +943,7 @@ export default function Assistant({
                 <input ref={docInputRef} type="file" accept=".txt,.md,.json,.csv,.js,.jsx,.ts,.tsx,.py,.java,.html,.css,.xml,.log,text/*,image/*" onChange={handleDocumentPick} className="hidden" />
 
                 {/* Main Input Bar */}
-                <div className={`backdrop-blur-xl rounded-2xl p-1.5 flex flex-col gap-1.5 shadow-[0_-8px_30px_rgba(0,0,0,0.5)] border transition-colors ${
+                <div className={`rounded-2xl p-1.5 flex flex-col gap-1.5 shadow-[0_-8px_30px_rgba(0,0,0,0.5)] border transition-colors ${
                   isPrivateSession
                     ? 'bg-[rgb(18_9_36/calc(var(--glass-opacity)*1.27))] border-purple-500/35'
                     : 'bg-[rgb(10_16_34/calc(var(--glass-opacity)*1.20))] border-white/15'

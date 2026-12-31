@@ -3,6 +3,7 @@
 All notable changes to IRIS AI Launcher are documented here.
 
 ## [1.4.0] - 2026-12-30
+- **Patch, build 304, smaller and faster folders**: Folders in the app drawer are smaller, three in a row, and drawn without glows or soft shadows, so they open and close faster, even with many apps inside. You can open another folder right away, while the last one is still closing. Iris AI and Widgets have less to draw while they open and close.
 - **Patch, build 303, smoother folders and pages**: Folders in the app drawer open and close without the pause of about a second, some page changes are smoother, and pulling the app list no longer freezes. Back inside a folder now closes only the folder.
 - **Patch, build 302, smooth drawer**: The app drawer no longer freezes for a moment when you let go, and it closes smoothly. The top bar and dock stay glass over the drawer instead of turning dark. The Home button closes the drawer and every other page again. IRIS now rests completely when nothing moves, which saves battery.
 - **Patch, build 301, keyboard fix**: Opening the keyboard in Settings, Iris AI, IRIS Tools or the Private Vault no longer leaves a blank gray area on the screen.

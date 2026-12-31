@@ -22,7 +22,7 @@ export default function EngineModelBar({
   const activeModelBadge = activeBackend === 'ONDEVICE' ? 'gemini-nano' : activeModel || 'automatic'
 
   return (
-    <div className="flex items-center gap-1.5 px-1 py-1 min-w-0 bg-black/30 backdrop-blur-xl border border-white/10 rounded-full shadow-lg">
+    <div className="flex items-center gap-1.5 px-1 py-1 min-w-0 bg-black/30 border border-white/10 rounded-full shadow-lg">
       {/* Engine Selector */}
       <div className="relative flex items-center min-w-0 bg-white/5 rounded-full border border-white/5">
         <span className="absolute left-2 flex pointer-events-none"><ProviderBadge backend={activeBackend} showLabel={false} /></span>

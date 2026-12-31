@@ -81,13 +81,13 @@ export default function FolderModal({
       <div ref={scrimRef} className="absolute inset-0 bg-black/70" />
       <div 
         ref={ref}
-        className="relative glass-surface border border-primary-fixed-dim/40 rounded-[2rem] w-full max-w-sm m-6 p-6 shadow-[0_0_40px_rgba(var(--primary-rgb),0.2)] max-h-[70vh] flex flex-col"
+        className="relative folder-flat glass-surface border border-primary-fixed-dim/40 rounded-[1.75rem] w-full max-w-[340px] m-6 p-5 max-h-[70vh] flex flex-col"
         onClick={e => e.stopPropagation()}
         onTouchStart={e => e.stopPropagation()}
         onTouchEnd={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-4">
           {isEditing ? (
             <input 
               value={editName}
@@ -156,16 +156,16 @@ export default function FolderModal({
           </div>
         ) : (
           /* View Grid (4-column dense grid) */
-          <div className="grid grid-cols-4 gap-y-6 gap-x-2 min-h-[10rem] content-start overflow-y-auto scroll-container flex-1 max-h-[50vh] pr-1">
+          <div className="grid grid-cols-4 gap-y-4 gap-x-2 min-h-[8rem] content-start overflow-y-auto scroll-container flex-1 max-h-[50vh] pr-1">
             {folderApps.length > 0 ? folderApps.map(app => (
               <div 
                 key={app.packageId}
                 onClick={() => handleAppClick(app)}
                 className="flex flex-col items-center gap-1.5 cursor-pointer active:scale-90 transition-transform group"
               >
-                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center bg-white/5 border border-white/10 group-hover:bg-white/10 transition-colors icon-theme-${globalIconTheme.toLowerCase()}`}>
+                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center bg-white/5 border border-white/10 group-hover:bg-white/10 transition-colors icon-theme-${globalIconTheme.toLowerCase()}`}>
                   {app.icon && (typeof app.icon === 'string') && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/')) ? (
-                    <img src={iconSrc(app.icon)} className="w-8 h-8 object-contain rounded-md drop-shadow-md" alt="" />
+                    <img src={iconSrc(app.icon)} className="w-8 h-8 object-contain rounded-md" alt="" />
                   ) : (
                     <span className="material-symbols-outlined text-white/80" style={{ fontSize: '24px' }}>{app.icon || 'rocket_launch'}</span>
                   )}

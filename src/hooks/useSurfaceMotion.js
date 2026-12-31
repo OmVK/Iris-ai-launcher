@@ -48,6 +48,7 @@ export default function useSurfaceMotion() {
     if (s.closing) return
     if (!motionOn() || !ref.current) return done()
     s.closing = true
+    ref.current.parentElement.style.pointerEvents = 'none'
     if (!s.stop) {
       s.p = 1
       s.measured = measureSurface(ref.current, s.origin)
