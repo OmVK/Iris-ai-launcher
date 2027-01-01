@@ -4,6 +4,7 @@ import { isAccessibilityServiceEnabled, openPermissionSettings } from '../../com
 import { useThemeStore } from '../../stores/themeStore'
 import { useAIStore } from '../../stores/aiStore'
 import { GESTURE_MAP_EVENT, loadGestureMap, saveGestureMap } from '../../utils/gestureMap'
+import { useSettingsOpen } from './settingsOpen'
 
 const GESTURE_SLOTS = [
   { id: 'swipe_up', label: 'Swipe Up', icon: 'swipe_up', surface: 'home' },
@@ -41,9 +42,11 @@ export default function GestureSettingsSection({ expandedSections, toggleSection
     return () => window.removeEventListener(GESTURE_MAP_EVENT, sync)
   }, [])
 
+  const isOpen = useSettingsOpen()
+
   useEffect(() => {
-    checkAccessibility()
-  }, [])
+    if (isOpen) checkAccessibility()
+  }, [isOpen])
 
   async function checkAccessibility() {
     const enabled = await isAccessibilityServiceEnabled()

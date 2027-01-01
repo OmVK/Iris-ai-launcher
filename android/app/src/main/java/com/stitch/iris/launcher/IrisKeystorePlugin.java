@@ -31,6 +31,11 @@ public class IrisKeystorePlugin extends Plugin {
     public static synchronized String encryptNative(String plaintext) {
         if (plaintext == null || plaintext.isEmpty()) return "";
         if (plaintext.startsWith(NATIVE_ENC_PREFIX)) return plaintext;
+        String encrypted = tryEncrypt(plaintext);
+        return encrypted.isEmpty() ? tryEncrypt(plaintext) : encrypted;
+    }
+
+    private static String tryEncrypt(String plaintext) {
         try {
             SecretKey key = getOrCreateKeyStatic();
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
@@ -42,6 +47,8 @@ public class IrisKeystorePlugin extends Plugin {
                     + "."
                     + Base64.getEncoder().encodeToString(ciphertext);
         } catch (Exception e) {
+            cachedSecretKey = null;
+            android.util.Log.w("IrisKeystore", "Key operation failed: " + e.getClass().getSimpleName());
             return "";
         }
     }
@@ -51,6 +58,11 @@ public class IrisKeystorePlugin extends Plugin {
         if (!stored.startsWith(NATIVE_ENC_PREFIX)) {
             return stored;
         }
+        String plain = tryDecrypt(stored);
+        return plain.isEmpty() ? tryDecrypt(stored) : plain;
+    }
+
+    private static String tryDecrypt(String stored) {
         try {
             String payload = stored.substring(NATIVE_ENC_PREFIX.length());
             String[] parts = payload.split("\\.", 2);
@@ -64,6 +76,8 @@ public class IrisKeystorePlugin extends Plugin {
             byte[] plaintext = cipher.doFinal(ciphertext);
             return new String(plaintext, "UTF-8");
         } catch (Exception e) {
+            cachedSecretKey = null;
+            android.util.Log.w("IrisKeystore", "Key operation failed: " + e.getClass().getSimpleName());
             return "";
         }
     }

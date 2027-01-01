@@ -34,10 +34,9 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
     const results = await Promise.allSettled([
       SecureStorage.setItem('gemini_api_key', cleanGemini),
       SecureStorage.setItem('groq_api_key', cleanGroq),
-      SecureStorage.setItem('nvidia_api_key', cleanNvidia),
+      useAIStore.getState().setNvidiaKey(cleanNvidia),
     ])
     if (cleanNvidia !== savedNvidia) {
-      setKeyProblem('NVIDIA', '')
       if (cleanNvidia) {
         verifyKey('NVIDIA', cleanNvidia)
           .then(() => refreshModels('NVIDIA', cleanNvidia, { force: true }))
@@ -62,10 +61,19 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
     setNvidiaKey('')
     setSavedNvidia('')
     ;['gemini_api_key', 'groq_api_key', 'nvidia_api_key'].forEach(k => SecureStorage.removeItem(k))
-    setKeyProblem('NVIDIA', '')
+    useAIStore.getState().setNvidiaKey('')
     setSaveStatus('API CREDENTIALS ERASED')
     setTestResult(null)
     setTimeout(() => setSaveStatus(''), 3000)
+  }
+
+  const saveVerifiedKey = async (id, key) => {
+    if (id === 'GEMINI') setGeminiKey(key)
+    else if (id === 'GROQ') setGroqKey(key)
+    else {
+      await useAIStore.getState().setNvidiaKey(key)
+      setSavedNvidia(key)
+    }
   }
 
   const runKeyTest = async (item) => {
@@ -77,11 +85,13 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
     setTestResult({ loading: true, label: item.label, text: `Verifying ${item.label}...` })
     try {
       const models = await verifyKey(item.id, val)
-      if (val === (item.saved || '').trim()) setKeyProblem(item.id, '')
+      const isNew = val !== (item.saved || '').trim()
+      if (isNew) await saveVerifiedKey(item.id, val)
+      else setKeyProblem(item.id, '')
       setTestResult({
         ok: true,
         label: item.label,
-        text: `This key works. Live models: ${models.slice(0, 3).join(', ')}`
+        text: `This key works${isNew ? ' and is saved' : ''}. Live models: ${models.slice(0, 3).join(', ')}`
       })
     } catch (e) {
       if (e.kind === 'key' && val === (item.saved || '').trim()) setKeyProblem(item.id, e.message)
@@ -159,7 +169,7 @@ export default function ApiKeysSection({ expandedSections, toggleSection, gemini
               onClick={() => runKeyTest(k)}
               className="tap-target px-2 py-0.5 rounded bg-primary-fixed-dim/15 border border-primary-fixed-dim/35 text-primary-fixed-dim font-mono text-[10px] font-bold active:scale-95"
             >
-              VERIFY KEY
+              {k.value?.trim() && k.value.trim() !== (k.saved || '').trim() ? 'VERIFY & SAVE' : 'VERIFY KEY'}
             </button>
           </div>
           <input

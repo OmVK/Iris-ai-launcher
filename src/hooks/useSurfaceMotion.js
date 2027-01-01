@@ -1,7 +1,8 @@
 import { useCallback, useLayoutEffect, useRef } from 'react'
-import { clearSurface, measureSurface, springSurface } from '../utils/surfaceMotion'
+import { clearSurface, measureSurface, placeSurface, springSurface } from '../utils/surfaceMotion'
 import { motionOn, readOrigin } from '../utils/motionOrigin'
 import { CENTER } from '../utils/motionMath'
+import { tapThrough } from '../utils/tapThrough'
 
 export default function useSurfaceMotion() {
   const ref = useRef(null)
@@ -39,8 +40,17 @@ export default function useSurfaceMotion() {
     if (!motionOn() || !ref.current) return undefined
     s.p = 0
     s.measured = measureSurface(ref.current, s.origin)
-    run(true)
-    return () => { if (s.stop) s.stop() }
+    placeSurface(ref.current, s.measured, 0, { scrim: scrimRef.current })
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        if (!s.closing) run(true)
+      })
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      if (s.stop) s.stop()
+      s.release?.()
+    }
   }, [run])
 
   const close = useCallback((done) => {
@@ -48,7 +58,7 @@ export default function useSurfaceMotion() {
     if (s.closing) return
     if (!motionOn() || !ref.current) return done()
     s.closing = true
-    ref.current.parentElement.style.pointerEvents = 'none'
+    s.release = tapThrough(ref.current.parentElement)
     if (!s.stop) {
       s.p = 1
       s.measured = measureSurface(ref.current, s.origin)

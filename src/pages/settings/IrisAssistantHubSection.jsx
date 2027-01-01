@@ -20,6 +20,7 @@ import {
   deleteLongTermMemoryFact,
   clearLongTermMemories,
 } from '../../utils/memoryVault'
+import { useSettingsOpen } from './settingsOpen'
 
 const HUB_TABS = [
   { id: 'HOME_ROLES', label: 'WAKE & ROLES', icon: 'sensors' },
@@ -116,7 +117,10 @@ export default function IrisAssistantHubSection({
     }
   }, [])
 
+  const isOpen = useSettingsOpen()
+
   useEffect(() => {
+    if (!isOpen) return undefined
     refreshRoleStatus()
     const onVis = () => { if (!document.hidden) refreshRoleStatus() }
     window.addEventListener('focus', refreshRoleStatus)
@@ -125,7 +129,7 @@ export default function IrisAssistantHubSection({
       window.removeEventListener('focus', refreshRoleStatus)
       document.removeEventListener('visibilitychange', onVis)
     }
-  }, [refreshRoleStatus])
+  }, [isOpen, refreshRoleStatus])
 
   const handleSelectActivationMode = (mode) => {
     HapticFeedback.light()

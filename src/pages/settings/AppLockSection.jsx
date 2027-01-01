@@ -3,6 +3,7 @@ import SettingsSection from './SettingsSection'
 import { useAppsStore } from '../../stores/appsStore'
 import { useAppStore } from '../../stores/appStore'
 import { isNotificationAccessGranted, requestNotificationAccess } from '../../components/LauncherPlugin'
+import { useSettingsOpen } from './settingsOpen'
 
 export default function AppLockSection({ expandedSections, toggleSection }) {
   const { installedApps: allApps } = useAppsStore()
@@ -11,14 +12,17 @@ export default function AppLockSection({ expandedSections, toggleSection }) {
   const [timeoutSetting, setTimeoutSetting] = useState('Immediate')
   const [hasNotifAccess, setHasNotifAccess] = useState(true)
 
+  const isOpen = useSettingsOpen()
+
   useEffect(() => {
+    if (!isOpen) return
     const saved = localStorage.getItem('iris_app_lock_timeout')
     if (saved) setTimeoutSetting(saved)
     
     isNotificationAccessGranted().then(granted => {
       setHasNotifAccess(granted)
     })
-  }, [])
+  }, [isOpen])
 
   const handleSetTimeout = (option) => {
     setTimeoutSetting(option)

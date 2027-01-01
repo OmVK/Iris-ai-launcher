@@ -96,8 +96,8 @@ const SignalWidget = memo(function SignalWidget({ isAppActive = true }) {
           </div>
           <div className="w-24 bg-white/10 h-1.5 rounded-full overflow-hidden mt-0.5 border border-white/5">
             <div
-              className="h-full rounded-full transition-[width] duration-500"
-              style={{ width: `${battery ?? 0}%`, backgroundColor: batteryColor }}
+              className="h-full w-full origin-left rounded-full transition-transform duration-500"
+              style={{ transform: `scaleX(${(battery ?? 0) / 100})`, backgroundColor: batteryColor }}
             />
           </div>
         </div>

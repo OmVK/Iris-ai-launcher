@@ -218,7 +218,7 @@ public class MainActivity extends BridgeActivity {
         super.onTrimMemory(level);
         if (level >= TRIM_MEMORY_UI_HIDDEN) {
             LauncherPlugin.trimMemoryCaches();
-            if (bridge != null && bridge.getWebView() != null) {
+            if (level >= TRIM_MEMORY_BACKGROUND && bridge != null && bridge.getWebView() != null) {
                 runOnUiThread(() -> {
                     try {
                         if (bridge != null && bridge.getWebView() != null) {

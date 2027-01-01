@@ -81,8 +81,8 @@ const PerformanceWidget = memo(function PerformanceWidget({
             </div>
             <div className="w-full bg-white/10 h-1 rounded-full overflow-hidden">
               <div
-                className="h-full bg-primary-fixed-dim transition-[width] duration-500"
-                style={{ width: `${memPct}%` }}
+                className="h-full w-full origin-left bg-primary-fixed-dim transition-transform duration-500"
+                style={{ transform: `scaleX(${(Number(memPct) || 0) / 100})` }}
               />
             </div>
           </div>

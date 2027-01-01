@@ -15,8 +15,8 @@ export default function ScreenTimeWidget({ isAppActive = true }) {
   const [stats, setStats] = useState({ granted: true, totalScreenTimeMs: 0, apps: [] })
   const [loading, setLoading] = useState(true)
 
-  const refreshStats = useCallback(async () => {
-    setLoading(true)
+  const refreshStats = useCallback(async (quiet) => {
+    if (quiet !== true) setLoading(true)
     try {
       const data = await getScreenTimeStats()
       if (data) setStats(data)
@@ -27,9 +27,9 @@ export default function ScreenTimeWidget({ isAppActive = true }) {
 
   useEffect(() => {
     if (!isAppActive) return
-    refreshStats()
+    refreshStats(true)
     const timer = setInterval(() => {
-      if (!document.hidden) refreshStats()
+      if (!document.hidden) refreshStats(true)
     }, 60000)
     return () => clearInterval(timer)
   }, [isAppActive, refreshStats])

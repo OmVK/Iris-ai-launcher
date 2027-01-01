@@ -43,7 +43,7 @@ final class CopilotModels {
 
     static boolean isKeyProblem(String error) {
         String e = lower(error);
-        return e.contains("http 401") || e.contains("api_key_invalid") || e.contains("invalid_api_key")
+        return e.contains("http 401") || e.startsWith("nvidia http 403") || e.contains("api_key_invalid") || e.contains("invalid_api_key")
                 || e.contains("api key not valid") || e.contains("invalid api key") || e.contains("api key expired")
                 || e.contains("reported as leaked");
     }
@@ -64,8 +64,8 @@ final class CopilotModels {
         if (error == null || error.isEmpty()) return "Something went wrong. Try again.";
         String e = lower(error);
         int http = e.indexOf(" http ");
-        if (http < 0 || !(e.startsWith("gemini") || e.startsWith("groq"))) return error;
-        String name = e.startsWith("groq") ? "Groq" : "Gemini";
+        if (http < 0 || !(e.startsWith("gemini") || e.startsWith("groq") || e.startsWith("nvidia"))) return error;
+        String name = e.startsWith("groq") ? "Groq" : e.startsWith("nvidia") ? "NVIDIA" : "Gemini";
         if (isKeyProblem(e)) {
             if (e.contains("expired")) return "Your " + name + " key has expired. Replace it with a new API key in IRIS Settings.";
             return name + " did not accept your API key. Check it or replace it in IRIS Settings.";

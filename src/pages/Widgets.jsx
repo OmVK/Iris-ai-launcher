@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import React, { memo, useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import {
   dispatchMediaKey,
   getActiveMediaSession,
@@ -7,7 +7,6 @@ import {
 } from '../components/LauncherPlugin'
 import PowerSaveManager from '../utils/PowerSaveManager'
 import HapticFeedback from '../utils/HapticFeedback'
-import { useAppStore } from '../stores/appStore'
 import { useAppsStore } from '../stores/appsStore'
 import { usePowerStore } from '../stores/powerStore'
 import useWidgetMetrics from '../hooks/useWidgetMetrics'
@@ -95,9 +94,8 @@ const MUSIC_KEYWORD_REGEX =
 const EXCLUDE_PACKAGE_REGEX =
   /\b(settings|systemui|permission|provider|telephony|contacts|calendar|calculator|camera|gallery|clock|weather|keyboard|inputmethod|gms|vending)\b/i
 
-export default function Widgets() {
-  const isAppActive = useAppStore((s) => s.isAppActive)
-  const activePage = useAppStore((s) => s.activePage)
+function Widgets({ isAppActive }) {
+  const activePage = isAppActive ? 'widgets' : null
   const powerSaveMode = usePowerStore((s) => s.powerSaveMode)
   const installedApps = useAppsStore((s) => s.installedApps)
 
@@ -736,3 +734,5 @@ export default function Widgets() {
     </div>
   )
 }
+
+export default memo(Widgets)

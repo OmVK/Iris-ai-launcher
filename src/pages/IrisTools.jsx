@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react'
+import React, { memo, useState, useCallback, useEffect } from 'react'
 import { TOOLS } from '../tools/irisToolsData'
 import ResultDisplay from '../components/ToolResultDisplay'
 import { useThemeStore } from '../stores/themeStore'
@@ -14,7 +14,7 @@ import DeviceSecurityScanner from '../components/tools/DeviceSecurityScanner'
 import DnsProber from '../components/tools/DnsProber'
 import QrSecretStudio from '../components/tools/QrSecretStudio'
 
-export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVault }) {
+function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVault, isOpen }) {
   const [activeTool, setActiveTool] = useState(null)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
@@ -64,11 +64,12 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
   }
 
   useEffect(() => {
+    if (!isOpen) return
     const target = TOOLS.find(t => t.id === pageTarget)
     if (!target) return
     useAppStore.getState().setPageTarget(null)
     handleToolClick(target)
-  }, [pageTarget])
+  }, [pageTarget, isOpen])
 
   const handleBack = useCallback(() => {
     setActiveTool(null)
@@ -96,7 +97,7 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
   if (tool) {
     return (
       <div className="flex-1 flex flex-col h-page min-h-0 overflow-hidden">
-        <div className="fixed inset-0 -z-10 bg-gradient-to-b from-black/35 via-transparent to-black/45 pointer-events-none" />
+        <div className="page-tint fixed inset-0 -z-10 bg-gradient-to-b from-black/35 via-transparent to-black/45 pointer-events-none" />
 
         <div className="flex-1 overflow-y-auto pt-12 px-margin pb-28 scroll-container select-none">
           <div className="max-w-xl mx-auto">
@@ -228,7 +229,7 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
   // ─── Grid View ───────────────────────────────────────────
   return (
     <div className="flex-1 flex flex-col h-page min-h-0 overflow-hidden">
-      <div className="fixed inset-0 -z-10 bg-gradient-to-b from-black/35 via-transparent to-black/45 pointer-events-none" />
+      <div className="page-tint fixed inset-0 -z-10 bg-gradient-to-b from-black/35 via-transparent to-black/45 pointer-events-none" />
 
       <div className="flex-1 overflow-y-auto pt-12 px-margin pb-28 scroll-container select-none">
         <div className="max-w-xl mx-auto mb-6">
@@ -267,3 +268,5 @@ export default function IrisTools({ onNavigate, onTriggerChronoLock, onTriggerVa
     </div>
   )
 }
+
+export default memo(IrisTools)

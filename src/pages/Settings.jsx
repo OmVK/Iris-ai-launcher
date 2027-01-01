@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
 import WallpaperThemeSection from './settings/WallpaperThemeSection'
 import IrisAssistantHubSection from './settings/IrisAssistantHubSection'
@@ -16,12 +16,13 @@ import GestureSettingsSection from './settings/GestureSettingsSection'
 import AppLockSection from './settings/AppLockSection'
 import AdvancedSection from './settings/AdvancedSection'
 import { SettingsSearchBox, SettingsSearchResults } from './settings/SettingsSearch'
+import { SettingsOpen } from './settings/settingsOpen'
 import { searchSettings } from '../utils/settingsIndex'
 import { revealSetting } from '../utils/revealSetting'
 import { useThemeStore } from '../stores/themeStore'
 import { useAppStore } from '../stores/appStore'
 
-export default function Settings({
+function Settings({
   geminiKey, setGeminiKey,
   groqKey, setGroqKey,
   isVaultUnlocked, onResetVault, onResetApps,
@@ -30,7 +31,8 @@ export default function Settings({
   voicePitch, setVoicePitch,
   voiceRate, setVoiceRate,
   powerSaveMode, setPowerSaveMode,
-  onTriggerFeatureTour
+  onTriggerFeatureTour,
+  isOpen
 }) {
   const { 
     dpiScale, setDpiScale, gridColumns, setGridColumns, gridRows, setGridRows,
@@ -69,7 +71,7 @@ export default function Settings({
 
   const pageTarget = useAppStore(s => s.pageTarget)
   useEffect(() => {
-    if (!pageTarget) return
+    if (!pageTarget || useAppStore.getState().activePage !== 'settings') return
     useAppStore.getState().setPageTarget(null)
     const [first] = searchSettings(pageTarget)
     if (first) openSetting(first)
@@ -82,6 +84,7 @@ export default function Settings({
   const toggleSection = (key) => setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }))
 
   return (
+    <SettingsOpen.Provider value={isOpen}>
     <div ref={settingsScrollRef} className="relative flex-1 flex flex-col pt-4 pb-28 px-margin z-10 select-none overflow-y-auto no-scrollbar space-y-4">
       <div className="mb-1">
         <h1 className="font-headline-lg text-headline-lg text-primary-fixed-dim neon-glow leading-none">SETTINGS</h1>
@@ -133,5 +136,8 @@ export default function Settings({
         </>
       )}
     </div>
+    </SettingsOpen.Provider>
   )
 }
+
+export default memo(Settings)

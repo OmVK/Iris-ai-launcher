@@ -5,6 +5,8 @@ let cancelMotion = null
 let lastMoveAt = -Infinity
 let opening = null
 
+export const HOME_UNSEEN = '0.002'
+
 const BELOW = { kind: 'slide', x: 0, y: 1 }
 
 export function drawerTravel(from) {
@@ -22,6 +24,11 @@ export function isDrawerMoving() {
 export function setDrawerTouchable(sheetEl, open) {
   const shield = sheetEl.querySelector('[data-drawer-shield]')
   if (shield) shield.style.pointerEvents = open ? 'none' : 'auto'
+}
+
+export function setHomeTouchable(mainEl, on) {
+  const shield = mainEl?.querySelector?.('[data-home-shield]')
+  if (shield) shield.style.pointerEvents = on ? 'none' : 'auto'
 }
 
 export function stopDrawerMotion() {
@@ -56,7 +63,7 @@ function sheetStyle(y, vh, from, sheetEl) {
 function homeStyle(y, vh) {
   const p = 1 - Math.max(0, Math.min(vh, y)) / vh
   const s = (1 - p * 0.06).toFixed(4)
-  return { transform: `scale3d(${s}, ${s}, 1)`, opacity: (1 - p).toFixed(3) }
+  return { transform: `scale3d(${s}, ${s}, 1)`, opacity: Math.max(HOME_UNSEEN, 1 - p).toFixed(3) }
 }
 
 function sheetOrigin(from) {
@@ -86,7 +93,7 @@ export function restDrawerSheet(sheetEl, mainEl, open) {
   sheetEl.style.opacity = ''
   if (mainEl) {
     mainEl.style.transform = ''
-    mainEl.style.opacity = open ? '0' : '1'
+    mainEl.style.opacity = open ? HOME_UNSEEN : '1'
   }
 }
 
@@ -95,7 +102,7 @@ export function settleDrawerSheet(sheetEl, mainEl, { open, from, velocity = 0, v
   const target = String(open)
   sheetEl.dataset.drawerOpen = target
   setDrawerTouchable(sheetEl, open)
-  if (mainEl) mainEl.style.pointerEvents = open ? 'none' : 'auto'
+  setHomeTouchable(mainEl, !open)
 
   positionDrawerSheet(sheetEl, mainEl, from, vh, origin)
   const finish = () => {

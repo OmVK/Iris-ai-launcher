@@ -234,6 +234,10 @@ body.dark-glass-theme .iris-card,
   text-shadow: none !important;
 }
 
+.folder-sheet {
+  will-change: transform, opacity;
+}
+
 /* Hidden backfaces split every icon into its own paint chunk */
 .drawer-app-item img,
 .folder-flat img {
@@ -304,9 +308,38 @@ html.no-glass-blur [class*="backdrop-blur"] {
   -webkit-backdrop-filter: none !important;
 }
 
+.dock-glass.island-morph:not(.animate-aurora-dock-breathe) {
+  transition: none;
+}
+
 .top-glass.island-morph,
-.dock-glass.island-morph {
+.dock-glass.animate-aurora-dock-breathe {
   transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease, backdrop-filter 240ms ease;
+}
+
+.page-standing {
+  will-change: transform, opacity;
+  contain: content;
+  backface-visibility: hidden;
+}
+
+.page-parked {
+  transform: translate3d(-100%, 0, 0);
+}
+
+.page-parked .page-tint {
+  visibility: hidden;
+}
+
+.page-parked .glass-surface,
+.page-parked [class*="backdrop-blur"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: none;
+}
+
+.page-parked [class*="animate-"] {
+  animation-play-state: paused !important;
 }
 
 html:not(.iris-moving) .glass-surface {
@@ -321,11 +354,6 @@ html.iris-moving .backdrop-blur-2xl,
 html.iris-moving .backdrop-blur-3xl {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-}
-
-html.iris-moving [data-page="widgets"] * {
-  animation-play-state: paused !important;
-  transition: none !important;
 }
 
 .power-save-mode .arc-scrim {

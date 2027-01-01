@@ -58,7 +58,7 @@ export function dockStyles(s, full) {
   const large = (0.92 + progress * 0.08).toFixed(3)
   return {
     pill: { transform: `translate3d(0, ${s.ty.toFixed(2)}px, 0) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)` },
-    corner: { borderRadius: `${Math.max(12, s.r).toFixed(2)}px` },
+    corner: { borderRadius: `${Math.max(12, Math.round(s.r / 2) * 2)}px` },
     compact: { opacity: clamp(1 - progress * 1.45, 0, 1).toFixed(3), transform: `scale3d(${small}, ${small}, 1)` },
     expanded: { opacity: clamp((progress - 0.15) / 0.85, 0, 1).toFixed(3), transform: `scale3d(${large}, ${large}, 1)` },
   }

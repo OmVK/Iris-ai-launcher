@@ -377,7 +377,7 @@ export async function getActiveNotifications() {
       }
       return []
     } catch (e) {
-      console.error("Failed to get active notifications", e)
+      console.warn("Failed to get active notifications", e)
       return []
     }
   } else {
@@ -1390,19 +1390,19 @@ export async function isFloatingCopilotEnabled() {
   }
 }
 
-export async function syncAIConfig(backend, apiKey, model, geminiKey, groqKey, groqModel) {
+export async function syncAIConfig(backend, apiKey, model, geminiKey, groqKey, groqModel, nvidiaKey, nvidiaModels) {
   if (!isNative) return { success: true }
   try {
-    return await NativeLauncher.syncAIConfig({ backend, apiKey, model, geminiKey, groqKey, groqModel })
+    return await NativeLauncher.syncAIConfig({ backend, apiKey, model, geminiKey, groqKey, groqModel, nvidiaKey, nvidiaModels })
   } catch (e) {
     return { success: false }
   }
 }
 
-export async function clearAIKeys({ gemini = false, groq = false }) {
+export async function clearAIKeys({ gemini = false, groq = false, nvidia = false }) {
   if (!isNative) return false
   try {
-    await NativeLauncher.clearAIKeys({ gemini, groq })
+    await NativeLauncher.clearAIKeys({ gemini, groq, nvidia })
     return true
   } catch {
     return false

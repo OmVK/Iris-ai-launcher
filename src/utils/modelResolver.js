@@ -40,6 +40,8 @@ export function getCachedModels(provider) {
 
 export const activeModel = (provider) => useAIStore.getState().models[provider] || ''
 
+export const spareModels = (provider) => tryOrder({ provider, ids: getCachedModels(provider), aside: readJson(ASIDE_KEY) })
+
 function restModels(provider, rests) {
   const now = Date.now()
   const aside = Object.fromEntries(Object.entries(readJson(ASIDE_KEY)).filter(([, until]) => until > now))

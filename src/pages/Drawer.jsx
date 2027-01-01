@@ -329,7 +329,8 @@ function Drawer({
   }, [setInstalledApps, setToastText])
 
   return (
-    <div ref={drawerRootRef} data-no-arc className="relative flex-1 flex flex-col h-full min-h-0 overflow-hidden bg-transparent rounded-t-[28px] border-t border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] select-none">
+    <div ref={drawerRootRef} data-no-arc className="relative flex-1 flex flex-col h-full min-h-0 bg-transparent pt-px select-none">
+      <div className="absolute inset-x-0 top-0 h-8 rounded-t-[28px] border-t border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] pointer-events-none" />
       <div className="shrink-0 flex justify-center pt-3 pb-1 pointer-events-none">
         <div className="w-10 h-1 rounded-full bg-white/25" />
       </div>

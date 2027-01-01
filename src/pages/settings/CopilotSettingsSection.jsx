@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import SettingsSection from './SettingsSection'
 import { SettingToggle, SettingSlider, SettingOptionGrid } from './SettingControls'
 import { getCopilotSettings, updateCopilotSettings, previewCopilotTrigger, openSystemSettings } from '../../components/LauncherPlugin'
+import { useSettingsOpen } from './settingsOpen'
 
 const PERSONA_MODE_OPTIONS = [
   { id: 'AUTO', label: 'AUTO SMART' },
@@ -56,13 +57,16 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
   })
   const [bioSaved, setBioSaved] = useState(false)
 
+  const isOpen = useSettingsOpen()
+
   useEffect(() => {
+    if (!isOpen) return
     getCopilotSettings().then((res) => {
       if (res) {
         setSettings((prev) => ({ ...prev, ...res }))
       }
     })
-  }, [])
+  }, [isOpen])
 
   const applySetting = async (patch) => {
     setSettings((prev) => ({ ...prev, ...patch }))
@@ -105,8 +109,8 @@ export default function CopilotSettingsSection({ expandedSections, toggleSection
           />
           <p className="text-[10px] text-on-surface-variant/60 leading-relaxed">
             {settings.autoReplies
-              ? 'Incoming messages with the sender’s name, and with the Keyboard Bar the open chat, go to Gemini or Groq without a tap. Your writing style, saved memories and notes about the contact can be sent with them.'
-              : 'Tap "Suggest replies" on the Keyboard Bar, or open Copilot, when you want ideas. Turn this on to get suggestions without a tap; your messages then go to Gemini or Groq by themselves.'}
+              ? 'Incoming messages with the sender’s name, and with the Keyboard Bar the open chat, go to Gemini, Groq or NVIDIA without a tap. Your writing style, saved memories and notes about the contact can be sent with them.'
+              : 'Tap "Suggest replies" on the Keyboard Bar, or open Copilot, when you want ideas. Turn this on to get suggestions without a tap; your messages then go to Gemini, Groq or NVIDIA by themselves.'}
           </p>
         </div>
 

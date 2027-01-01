@@ -45,7 +45,7 @@ const WeatherWidget = memo(function WeatherWidget({
           </button>
         </div>
 
-        {isWeatherLoading ? (
+        {isWeatherLoading && !weatherData ? (
           <div className="py-7 text-center text-primary-fixed-dim font-mono-data text-[10.5px] animate-pulse">
             LOADING WEATHER...
           </div>

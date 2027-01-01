@@ -94,7 +94,7 @@ export default function Assistant({
   isAppActive,
   onNavigate
 }) {
-  const { llmBackend, setLlmBackend, models, keyProblems, setKeyProblem, voiceEnabled, setVoiceEnabled, wakeWordEnabled, setWakeWordEnabled } = useAIStore()
+  const { llmBackend, setLlmBackend, models, keyProblems, voiceEnabled, setVoiceEnabled, wakeWordEnabled, setWakeWordEnabled } = useAIStore()
   const {
     chatLog, setChatLog, textPrompt, setTextPrompt,
     isListening, isSpeaking, isGenerating, isLiveVoice, isPrivateSession,
@@ -178,8 +178,7 @@ export default function Assistant({
         await SecureStorage.setItem('gemini_api_key', clean)
         useAIStore.getState().setGeminiKey(clean)
       } else if (llmBackend === 'NVIDIA') {
-        await SecureStorage.setItem('nvidia_api_key', clean)
-        setKeyProblem('NVIDIA', '')
+        await useAIStore.getState().setNvidiaKey(clean)
       } else {
         await SecureStorage.setItem('groq_api_key', clean)
         useAIStore.getState().setGroqKey(clean)
@@ -188,7 +187,7 @@ export default function Assistant({
       setShowKeyInput(false)
       logNotification('AUTH', `${PROVIDER_NAMES[llmBackend]} key saved`, 'success')
     }
-  }, [llmBackend, tempKeyVal, setKeyProblem])
+  }, [llmBackend, tempKeyVal])
 
   const testConnection = useCallback(async (provider, key) => {
     if (!key) {
@@ -199,12 +198,13 @@ export default function Assistant({
     try {
       await verifyKey(provider, key)
       logNotification('AUTH', `This ${PROVIDER_NAMES[provider]} key works`, 'success')
+      await saveApiKey()
     } catch (err) {
       logNotification('AUTH', err.kind ? err.message : 'The key could not be checked. Check your internet connection.', 'error')
     } finally {
       setTestingConnection(false)
     }
-  }, [])
+  }, [saveApiKey])
 
   const handleBiometricUnlock = useCallback(async () => {
     try {
@@ -548,7 +548,7 @@ export default function Assistant({
                       className="flex-1 bg-white/5 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white focus:outline-none"
                     />
                     <button type="button" onClick={() => testConnection(llmBackend, tempKeyVal.trim())} disabled={testingConnection || !tempKeyVal.trim()} className="min-h-[40px] px-3 bg-amber-500/20 text-amber-300 rounded-lg font-bold text-[11px]">
-                      {testingConnection ? '...' : 'TEST'}
+                      {testingConnection ? '...' : 'TEST & SAVE'}
                     </button>
                     <button type="button" onClick={saveApiKey} className="min-h-[40px] px-3 bg-[var(--primary-color)] text-[#020617] rounded-lg font-bold text-[11px]">
                       SAVE

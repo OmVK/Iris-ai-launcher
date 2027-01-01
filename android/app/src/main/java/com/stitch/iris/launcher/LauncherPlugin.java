@@ -3642,6 +3642,7 @@ public class LauncherPlugin extends Plugin {
         String groqModel = call.getString("groqModel", "");
 
         IrisFloatingCopilot.syncConfig(getContext(), backend, apiKey, geminiKey, groqKey, model, groqModel);
+        IrisFloatingCopilot.syncNvidia(getContext(), call.getString("nvidiaKey", ""), call.getString("nvidiaModels", ""));
         JSObject ret = new JSObject();
         ret.put("success", true);
         call.resolve(ret);
@@ -3649,7 +3650,7 @@ public class LauncherPlugin extends Plugin {
 
     @PluginMethod
     public void clearAIKeys(PluginCall call) {
-        IrisFloatingCopilot.clearKeys(getContext(), call.getBoolean("gemini", false), call.getBoolean("groq", false));
+        IrisFloatingCopilot.clearKeys(getContext(), call.getBoolean("gemini", false), call.getBoolean("groq", false), call.getBoolean("nvidia", false));
         call.resolve();
     }
 
@@ -3666,21 +3667,7 @@ public class LauncherPlugin extends Plugin {
         String rawGemini = prefs.getString("copilot_gemini_key", "");
         String rawGroq = prefs.getString("copilot_groq_key", "");
         String rawApi = prefs.getString("copilot_api_key", "");
-        if ((!rawGemini.isEmpty() && !rawGemini.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX))
-                || (!rawGroq.isEmpty() && !rawGroq.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX))
-                || (!rawApi.isEmpty() && !rawApi.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX))) {
-            android.content.SharedPreferences.Editor ed = prefs.edit();
-            if (!rawGemini.isEmpty() && !rawGemini.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX)) {
-                ed.putString("copilot_gemini_key", IrisKeystorePlugin.encryptNative(rawGemini));
-            }
-            if (!rawGroq.isEmpty() && !rawGroq.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX)) {
-                ed.putString("copilot_groq_key", IrisKeystorePlugin.encryptNative(rawGroq));
-            }
-            if (!rawApi.isEmpty() && !rawApi.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX)) {
-                ed.putString("copilot_api_key", IrisKeystorePlugin.encryptNative(rawApi));
-            }
-            ed.apply();
-        }
+        IrisFloatingCopilot.encryptPlainKeys(prefs);
         JSObject ret = new JSObject();
         ret.put("backend", prefs.getString("copilot_backend", "GEMINI"));
         ret.put("geminiKey", IrisKeystorePlugin.decryptNative(rawGemini));

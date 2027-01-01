@@ -639,7 +639,7 @@ export default function useVoiceEngine() {
     else if (liveSetupEngine === 'GROQ') await SecureStorage.setItem('groq_api_key', liveSetupKey.trim())
     else if (liveSetupEngine === 'NVIDIA') {
       const trimmed = liveSetupKey.trim()
-      await SecureStorage.setItem('nvidia_api_key', trimmed)
+      await useAIStore.getState().setNvidiaKey(trimmed)
       localStorage.setItem('iris_has_nvidia_key', trimmed ? 'true' : 'false')
     }
     if (liveSetupEngine === 'GEMINI') useAIStore.getState().setGeminiKey(liveSetupKey.trim())

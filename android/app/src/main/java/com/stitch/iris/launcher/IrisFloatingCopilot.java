@@ -105,6 +105,8 @@ public class IrisFloatingCopilot {
     private static final String KEY_API_KEY = "copilot_api_key";
     private static final String KEY_GEMINI_KEY = "copilot_gemini_key";
     private static final String KEY_GROQ_KEY = "copilot_groq_key";
+    private static final String KEY_NVIDIA_KEY = "copilot_nvidia_key";
+    private static final String KEY_NVIDIA_MODELS = "copilot_nvidia_models";
     private static final String KEY_MODEL = "copilot_model";
     private static final String KEY_GROQ_MODEL = "copilot_groq_model";
     public static final String KEY_MEMORY_VAULT = "copilot_long_term_memory_v1";
@@ -1284,18 +1286,44 @@ public class IrisFloatingCopilot {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         SharedPreferences.Editor editor = prefs.edit();
         if (backend != null) editor.putString(KEY_BACKEND, backend);
-        if (apiKey != null && !apiKey.isEmpty()) editor.putString(KEY_API_KEY, IrisKeystorePlugin.encryptNative(apiKey));
-        if (geminiKey != null && !geminiKey.isEmpty()) editor.putString(KEY_GEMINI_KEY, IrisKeystorePlugin.encryptNative(geminiKey));
-        if (groqKey != null && !groqKey.isEmpty()) editor.putString(KEY_GROQ_KEY, IrisKeystorePlugin.encryptNative(groqKey));
+        putKey(editor, KEY_API_KEY, apiKey);
+        putKey(editor, KEY_GEMINI_KEY, geminiKey);
+        putKey(editor, KEY_GROQ_KEY, groqKey);
         if (model != null && !model.isEmpty()) editor.putString(KEY_MODEL, model);
         if (groqModel != null && !groqModel.isEmpty()) editor.putString(KEY_GROQ_MODEL, groqModel);
         editor.apply();
     }
 
-    static void clearKeys(Context context, boolean gemini, boolean groq) {
+    static void syncNvidia(Context context, String key, String models) {
+        SharedPreferences.Editor editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit();
+        putKey(editor, KEY_NVIDIA_KEY, key);
+        if (models != null && !models.isEmpty()) editor.putString(KEY_NVIDIA_MODELS, models);
+        editor.apply();
+    }
+
+    private static void putKey(SharedPreferences.Editor editor, String name, String key) {
+        if (key == null || key.isEmpty()) return;
+        String encrypted = IrisKeystorePlugin.encryptNative(key);
+        if (encrypted.isEmpty()) Log.w(TAG, "Could not encrypt " + name + ", keeping the saved one");
+        else editor.putString(name, encrypted);
+    }
+
+    static void encryptPlainKeys(SharedPreferences prefs) {
+        SharedPreferences.Editor editor = null;
+        for (String name : new String[]{KEY_API_KEY, KEY_GEMINI_KEY, KEY_GROQ_KEY}) {
+            String saved = prefs.getString(name, "");
+            if (saved.isEmpty() || saved.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX)) continue;
+            if (editor == null) editor = prefs.edit();
+            putKey(editor, name, saved);
+        }
+        if (editor != null) editor.apply();
+    }
+
+    static void clearKeys(Context context, boolean gemini, boolean groq, boolean nvidia) {
         SharedPreferences.Editor editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit();
         if (gemini) editor.remove(KEY_GEMINI_KEY);
         if (groq) editor.remove(KEY_GROQ_KEY);
+        if (nvidia) editor.remove(KEY_NVIDIA_KEY);
         if (gemini || groq) editor.remove(KEY_API_KEY);
         editor.apply();
     }
@@ -6999,55 +7027,24 @@ public class IrisFloatingCopilot {
         String rawApiKey = prefs.getString(KEY_API_KEY, "");
         String rawGeminiKey = prefs.getString(KEY_GEMINI_KEY, "");
         String rawGroqKey = prefs.getString(KEY_GROQ_KEY, "");
-        if ((!rawApiKey.isEmpty() && !rawApiKey.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX))
-                || (!rawGeminiKey.isEmpty() && !rawGeminiKey.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX))
-                || (!rawGroqKey.isEmpty() && !rawGroqKey.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX))) {
-            SharedPreferences.Editor ed = prefs.edit();
-            if (!rawApiKey.isEmpty() && !rawApiKey.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX)) {
-                ed.putString(KEY_API_KEY, IrisKeystorePlugin.encryptNative(rawApiKey));
-            }
-            if (!rawGeminiKey.isEmpty() && !rawGeminiKey.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX)) {
-                ed.putString(KEY_GEMINI_KEY, IrisKeystorePlugin.encryptNative(rawGeminiKey));
-            }
-            if (!rawGroqKey.isEmpty() && !rawGroqKey.startsWith(IrisKeystorePlugin.NATIVE_ENC_PREFIX)) {
-                ed.putString(KEY_GROQ_KEY, IrisKeystorePlugin.encryptNative(rawGroqKey));
-            }
-            ed.apply();
-        }
-        String apiKey = IrisKeystorePlugin.decryptNative(rawApiKey);
-        String geminiKey = IrisKeystorePlugin.decryptNative(rawGeminiKey);
-        String groqKey = IrisKeystorePlugin.decryptNative(rawGroqKey);
+        String rawNvidiaKey = prefs.getString(KEY_NVIDIA_KEY, "");
+        encryptPlainKeys(prefs);
+        String nvidiaKey = IrisKeystorePlugin.decryptNative(rawNvidiaKey);
         String model = prefs.getString(KEY_MODEL, CopilotModels.GEMINI_LATEST);
 
-        // Never leak a Gemini key to Groq or a Groq key to Gemini — switch effectiveBackend if needed
-        String effectiveBackend = backend;
-        String effectiveKey = "";
-        if ("GROQ".equalsIgnoreCase(backend)) {
-            if (!groqKey.isEmpty()) {
-                effectiveKey = groqKey;
-            } else if (!apiKey.isEmpty() && apiKey.startsWith("gsk_")) {
-                effectiveKey = apiKey;
-            } else if (!geminiKey.isEmpty()) {
-                effectiveBackend = "GEMINI";
-                effectiveKey = geminiKey;
-            }
-        } else {
-            if (!geminiKey.isEmpty()) {
-                effectiveKey = geminiKey;
-            } else if (!apiKey.isEmpty() && !apiKey.startsWith("gsk_")) {
-                effectiveKey = apiKey;
-            } else if (!groqKey.isEmpty()) {
-                effectiveBackend = "GROQ";
-                effectiveKey = groqKey;
-            }
+        CopilotKeys.Choice choice = CopilotKeys.pick(backend, IrisKeystorePlugin.decryptNative(rawGeminiKey),
+                IrisKeystorePlugin.decryptNative(rawGroqKey), nvidiaKey, IrisKeystorePlugin.decryptNative(rawApiKey));
+        if (choice == null) {
+            boolean somethingSaved = !(rawApiKey + rawGeminiKey + rawGroqKey + rawNvidiaKey).isEmpty();
+            throw new Exception(CopilotKeys.whyMissing(backend, somethingSaved, !nvidiaKey.isEmpty()));
         }
-
-        if (effectiveKey == null || effectiveKey.trim().isEmpty()) {
-            throw new Exception("No API key configured in IRIS Settings");
-        }
+        String effectiveBackend = choice.backend;
+        String effectiveKey = choice.key;
 
         String rawResult;
-        if ("GROQ".equalsIgnoreCase(effectiveBackend)) {
+        if ("NVIDIA".equals(effectiveBackend)) {
+            rawResult = callNvidiaDirect(effectiveKey, CopilotKeys.models(prefs.getString(KEY_NVIDIA_MODELS, "")), enrichedSystemPrompt, userPrompt, effectiveMaxTokens, includeHistory);
+        } else if ("GROQ".equalsIgnoreCase(effectiveBackend)) {
             String groqModel = prefs.getString(KEY_GROQ_MODEL, "");
             if (groqModel.isEmpty()) {
                 String found = discoverActiveGroqModel(effectiveKey.trim(), "");
@@ -7117,15 +7114,35 @@ public class IrisFloatingCopilot {
     }
 
     private String callGroqDirect(String apiKey, String modelId, String systemPrompt, String userPrompt, int maxTokens, boolean includeHistory) throws Exception {
+        return callOpenAIStyle("Groq", "https://api.groq.com/openai/v1/chat/completions", 14000, apiKey, modelId, systemPrompt, userPrompt, maxTokens, includeHistory);
+    }
+
+    private String callNvidiaDirect(String apiKey, List<String> models, String systemPrompt, String userPrompt, int maxTokens, boolean includeHistory) throws Exception {
+        if (models.isEmpty()) {
+            throw new Exception("Copilot has no NVIDIA model yet. Open IRIS with internet on, then try again.");
+        }
+        Exception firstErr = null;
+        for (String model : models) {
+            try {
+                return callOpenAIStyle("NVIDIA", "https://integrate.api.nvidia.com/v1/chat/completions", 30000, apiKey, model, systemPrompt, userPrompt, maxTokens, includeHistory);
+            } catch (Exception err) {
+                if (firstErr == null) firstErr = err;
+                if (!CopilotModels.isModelGone(err.getMessage())) throw err;
+            }
+        }
+        throw firstErr;
+    }
+
+    private String callOpenAIStyle(String name, String address, int readTimeout, String apiKey, String modelId, String systemPrompt, String userPrompt, int maxTokens, boolean includeHistory) throws Exception {
         HttpURLConnection conn = null;
         try {
-            URL url = new URL("https://api.groq.com/openai/v1/chat/completions");
+            URL url = new URL(address);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setRequestProperty("Authorization", "Bearer " + apiKey);
             conn.setConnectTimeout(8000);
-            conn.setReadTimeout(14000);
+            conn.setReadTimeout(readTimeout);
             conn.setDoOutput(true);
 
             JSONObject body = new JSONObject();
@@ -7160,7 +7177,7 @@ public class IrisFloatingCopilot {
                 JSONObject json = new JSONObject(resp);
                 return CopilotModels.withoutThinking(json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", ""));
             } else {
-                throw new Exception("Groq HTTP " + code + ": " + readStream(conn.getErrorStream()));
+                throw new Exception(name + " HTTP " + code + ": " + readStream(conn.getErrorStream()));
             }
         } finally {
             if (conn != null) {

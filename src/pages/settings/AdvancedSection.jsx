@@ -16,6 +16,7 @@ import {
 import useHapticsSetting from '../../hooks/useHapticsSetting'
 import { useThemeStore } from '../../stores/themeStore'
 import { useNotificationStore } from '../../stores/notificationStore'
+import { useSettingsOpen } from './settingsOpen'
 
 export default function AdvancedSection({ expandedSections, toggleSection }) {
   const { notifPopupsEnabled, setNotifPopupsEnabled } = useThemeStore()
@@ -29,9 +30,11 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
     usageStatsEnabled: false,
   })
 
+  const isOpen = useSettingsOpen()
   const [exportStatus, setExportStatus] = useState('')
 
   useEffect(() => {
+    if (!isOpen) return undefined
     const checkPerms = async () => {
       const [a11y, usage, notif, overlay, dbg] = await Promise.all([
         isAccessibilityServiceEnabled(),
@@ -55,7 +58,7 @@ export default function AdvancedSection({ expandedSections, toggleSection }) {
     const onFocus = () => checkPerms()
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
-  }, [])
+  }, [isOpen])
 
   const handleToggle = async (key, value) => {
     if (key === 'debugMode') {

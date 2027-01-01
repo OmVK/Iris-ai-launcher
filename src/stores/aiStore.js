@@ -5,20 +5,17 @@ import { syncAIConfig, getAIConfig, syncActivationConfig, clearAIKeys } from '..
 import { currentBackend } from '../utils/backendChain'
 import { useThemeStore } from './themeStore'
 import { setAssistantGestureSlot } from '../utils/gestureMap'
-import { refreshModels } from '../utils/modelResolver'
+import { refreshModels, spareModels } from '../utils/modelResolver'
 
 const MODEL_KEYS = { GEMINI: 'gemini_model', GROQ: 'groq_model', NVIDIA: 'nvidia_model' }
 
 const readPins = () => { try { return JSON.parse(localStorage.getItem('iris_model_choice')) || {} } catch { return {} } }
 
-function syncToNative(backend, geminiKey, groqKey, model, groqModel) {
-  const key = backend === 'GROQ' ? groqKey : geminiKey
-  syncAIConfig(backend, key, model, geminiKey, groqKey, groqModel).catch(() => {})
-}
-
 function syncStore(get) {
-  const { llmBackend, geminiKey, groqKey, models } = get()
-  syncToNative(llmBackend, geminiKey, groqKey, models.GEMINI, models.GROQ)
+  const { llmBackend, geminiKey, groqKey, nvidiaKey, models } = get()
+  const key = llmBackend === 'GROQ' ? groqKey : geminiKey
+  const nvidiaModels = [models.NVIDIA, ...spareModels('NVIDIA')].filter(Boolean).slice(0, 5).join('\n')
+  syncAIConfig(llmBackend, key, models.GEMINI, geminiKey, groqKey, models.GROQ, nvidiaKey, nvidiaModels).catch(() => {})
 }
 
 function syncKeyChange(name, value, get) {
@@ -32,6 +29,7 @@ export const useAIStore = create((set, get) => ({
   llmBackend: currentBackend(getLS('system_llm_backend', 'GEMINI')),
   geminiKey: '',
   groqKey: '',
+  nvidiaKey: '',
   models: {
     GEMINI: getLS(MODEL_KEYS.GEMINI, 'gemini-flash-latest'),
     GROQ: getLS(MODEL_KEYS.GROQ, ''),
@@ -58,10 +56,12 @@ export const useAIStore = create((set, get) => ({
     } catch {}
     let geminiKey = ''
     let groqKey = ''
+    let nvidiaKey = ''
     let cartesiaKey = ''
     try {
       geminiKey = await SecureStorage.getItem('gemini_api_key') || localStorage.getItem('gemini_api_key') || ''
       groqKey = await SecureStorage.getItem('groq_api_key') || localStorage.getItem('groq_api_key') || ''
+      nvidiaKey = await SecureStorage.getItem('nvidia_api_key') || ''
       cartesiaKey = await SecureStorage.getItem('cartesia_api_key') || localStorage.getItem('cartesia_api_key') || ''
     } catch {}
 
@@ -79,12 +79,13 @@ export const useAIStore = create((set, get) => ({
       } catch {}
     }
 
-    set({ geminiKey, groqKey, cartesiaKey, _keysLoaded: true })
+    set({ geminiKey, groqKey, nvidiaKey, cartesiaKey, _keysLoaded: true })
     syncStore(get)
     syncActivationConfig(get().assistantActivationMode, get().shakeSensitivity).catch(() => {})
 
     refreshModels('GEMINI', geminiKey)
     refreshModels('GROQ', groqKey)
+    refreshModels('NVIDIA', nvidiaKey)
   },
 
   setLlmBackend: (saved) => {
@@ -112,6 +113,14 @@ export const useAIStore = create((set, get) => ({
     syncKeyChange('groq', v, get)
     get().setKeyProblem('GROQ', '')
     refreshModels('GROQ', v, { force: true })
+  },
+  setNvidiaKey: async (v) => {
+    const key = (v || '').trim()
+    set({ nvidiaKey: key })
+    get().setKeyProblem('NVIDIA', '')
+    syncKeyChange('nvidia', key, get)
+    await SecureStorage.setItem('nvidia_api_key', key)
+    refreshModels('NVIDIA', key, { force: true })
   },
   setCartesiaKey: (v) => {
     const trimmed = (v || '').trim()

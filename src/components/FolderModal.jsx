@@ -6,6 +6,8 @@ import { useAppStore } from '../stores/appStore'
 import { routeAppClick } from '../utils/appClickRouter'
 import { registerOpenPicker } from '../utils/openPicker'
 
+const FIRST_ICONS = 28
+
 export default function FolderModal({ 
   folder, 
   onClose, 
@@ -26,6 +28,12 @@ export default function FolderModal({
   
   // Create a local set of selected apps for editing
   const [selectedApps, setSelectedApps] = useState(() => new Set(folder.apps || []))
+
+  const [showAll, setShowAll] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setShowAll(true), 1000)
+    return () => clearTimeout(timer)
+  }, [])
 
   // Find actual app objects for the folder
   const folderApps = useMemo(() => {
@@ -81,9 +89,9 @@ export default function FolderModal({
       <div ref={scrimRef} className="absolute inset-0 bg-black/70" />
       <div 
         ref={ref}
-        className="relative folder-flat glass-surface border border-primary-fixed-dim/40 rounded-[1.75rem] w-full max-w-[340px] m-6 p-5 max-h-[70vh] flex flex-col"
+        className="relative folder-sheet folder-flat glass-surface border border-primary-fixed-dim/40 rounded-[1.75rem] w-full max-w-[340px] m-6 p-5 max-h-[70vh] flex flex-col"
         onClick={e => e.stopPropagation()}
-        onTouchStart={e => e.stopPropagation()}
+        onTouchStart={e => { e.stopPropagation(); setShowAll(true) }}
         onTouchEnd={e => e.stopPropagation()}
       >
         {/* Header */}
@@ -157,7 +165,7 @@ export default function FolderModal({
         ) : (
           /* View Grid (4-column dense grid) */
           <div className="grid grid-cols-4 gap-y-4 gap-x-2 min-h-[8rem] content-start overflow-y-auto scroll-container flex-1 max-h-[50vh] pr-1">
-            {folderApps.length > 0 ? folderApps.map(app => (
+            {folderApps.length > 0 ? (showAll ? folderApps : folderApps.slice(0, FIRST_ICONS)).map(app => (
               <div 
                 key={app.packageId}
                 onClick={() => handleAppClick(app)}

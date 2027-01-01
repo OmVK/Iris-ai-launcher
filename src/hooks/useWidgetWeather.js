@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Geolocation } from '@capacitor/geolocation'
 import { fetchDetailedWeather, getWeatherLocationName, isWeatherCityChosen } from '../utils/weather'
 import PowerSaveManager from '../utils/PowerSaveManager'
@@ -32,8 +32,10 @@ export default function useWidgetWeather({ isAppActive, activePage, powerSaveMod
     }
   }, [isAppActive, activePage, powerSaveMode, use24HourClock])
 
-  const fetchWeather = useCallback(async () => {
-    setIsWeatherLoading(true)
+  const hasWeather = useRef(false)
+
+  const fetchWeather = useCallback(async (quiet) => {
+    if (quiet !== true || !hasWeather.current) setIsWeatherLoading(true)
     if (!isWeatherCityChosen()) {
       try {
         const pos = await Geolocation.getCurrentPosition({ timeout: 6000, enableHighAccuracy: false })
@@ -46,7 +48,10 @@ export default function useWidgetWeather({ isAppActive, activePage, powerSaveMod
 
     try {
       const data = await fetchDetailedWeather()
-      if (data) setWeatherData(data)
+      if (data) {
+        hasWeather.current = true
+        setWeatherData(data)
+      }
       setIsWeatherStale(!data)
     } catch {
       setIsWeatherStale(true)
@@ -58,9 +63,9 @@ export default function useWidgetWeather({ isAppActive, activePage, powerSaveMod
   useEffect(() => {
     let timer
     if (isAppActive && activePage === 'widgets') {
-      fetchWeather()
+      fetchWeather(true)
       const pollMs = PowerSaveManager.getPollingInterval('weatherPollMs') || 60000
-      timer = setInterval(fetchWeather, pollMs)
+      timer = setInterval(() => fetchWeather(true), pollMs)
     }
     return () => {
       if (timer) clearInterval(timer)

@@ -125,7 +125,7 @@ IRIS has no account and no server of its own. Your vault stays on your phone, Se
 | Feature | Sent to |
 | --- | --- |
 | AI chat and vision | The AI provider you choose. If a question matches your tasks, voice notes, saved memories or recent notifications, short matching parts are sent with it; Incognito chat leaves them out. With Gemini Nano, these chats and photos stay on your phone; IRIS searches the web only if you turn on Web Search or choose Research. |
-| Copilot | Gemini or Groq, whichever key you saved. It gets the screen text, screenshots and messages needed for what you ask, and your saved memories can be sent with them |
+| Copilot | Gemini, Groq or NVIDIA: the one you chose if its key is saved, otherwise another one with a saved key. It gets the screen text, screenshots and messages needed for what you ask, and your saved memories can be sent with them |
 | Weather and city lookup | Open-Meteo; BigDataCloud if you use GPS during setup |
 | Stocks and crypto | Yahoo Finance, Binance |
 | Web answers, news and daily quote | DuckDuckGo, Wikipedia, Hacker News, dummyjson.com, stoic-quotes.com |
@@ -133,12 +133,12 @@ IRIS has no account and no server of its own. Your vault stays on your phone, Se
 | IP lookup | ipinfo.io, ipwho.is |
 | Update check | GitHub |
 
-**Automatic Reply Suggestions:** this Copilot setting is off by default, and Copilot then sends text only when you use it. If you turn it on and have saved a Gemini or Groq key, Copilot prepares replies without a tap:
+**Automatic Reply Suggestions:** this Copilot setting is off by default, and Copilot then sends text only when you use it. If you turn it on and have saved a Gemini, Groq or NVIDIA key, Copilot prepares replies without a tap:
 
 - When a message you can reply to arrives, its text and the sender's name are sent.
 - With the keyboard bar style, recent lines of the open chat are sent when the bar appears.
 
-Copilot does not support Gemini Nano. If you choose it but keep a Gemini or Groq key saved, Copilot still uses that key when you use it. To stop Copilot completely, turn it off in IRIS settings or remove the saved keys.
+Copilot does not support Gemini Nano. If you choose it but keep a Gemini or Groq key saved, Copilot still uses that key when you use it. It does not use an NVIDIA key while Gemini Nano is chosen. To stop Copilot completely, turn it off in IRIS settings or remove the saved keys.
 
 <details>
 <summary><b>Why IRIS asks for sensitive permissions</b></summary>

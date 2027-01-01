@@ -28,6 +28,7 @@ public class CopilotModelsTest {
         assertTrue(CopilotModels.isKeyProblem(expired));
         assertEquals("Your Gemini key has expired. Replace it with a new API key in IRIS Settings.", CopilotModels.explain(expired));
         assertTrue(CopilotModels.explain("Groq HTTP 401: {\"error\":{\"code\":\"invalid_api_key\"}}").startsWith("Groq did not accept your API key"));
+        assertTrue(CopilotModels.explain("NVIDIA HTTP 403: Authorization failed").startsWith("NVIDIA did not accept your API key"));
         assertTrue(CopilotModels.explain("Gemini HTTP 503: overloaded").contains("busy"));
         assertFalse(CopilotModels.isKeyProblem("Gemini HTTP 400: bad request"));
         assertEquals("No API key configured in IRIS Settings", CopilotModels.explain("No API key configured in IRIS Settings"));

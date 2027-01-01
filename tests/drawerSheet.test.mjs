@@ -17,7 +17,7 @@ const element = () => {
   const shield = { style: {} }
   return { style: {}, dataset: {}, shield, querySelector: () => shield }
 }
-const { settleDrawerSheet, positionDrawerSheet, stopDrawerMotion, isDrawerSettling, isDrawerMoving, abandonDrawerOpening } = await import('../src/utils/drawerSheet.js')
+const { settleDrawerSheet, positionDrawerSheet, stopDrawerMotion, isDrawerSettling, isDrawerMoving, abandonDrawerOpening, HOME_UNSEEN } = await import('../src/utils/drawerSheet.js')
 
 test('a released drawer always comes to rest fully open or fully closed', () => {
   for (const open of [true, false]) {
@@ -28,7 +28,7 @@ test('a released drawer always comes to rest fully open or fully closed', () => 
     runFrames(300)
     assert.equal(sheet.style.transform, open ? 'translate3d(0, 0, 0)' : 'translate3d(0, 100%, 0)')
     assert.equal(sheet.shield.style.pointerEvents, open ? 'none' : 'auto')
-    assert.equal(main.style.opacity, open ? '0' : '1')
+    assert.equal(main.style.opacity, open ? HOME_UNSEEN : '1')
     assert.equal(main.style.transform, '')
   }
 })

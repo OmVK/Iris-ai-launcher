@@ -8,7 +8,7 @@ import TaskAlarmOverlay from './components/TaskAlarmOverlay'
 import LiveVoiceFAB from './components/LiveVoiceFAB'
 import GracefulDegradation from './components/GracefulDegradation'
 import { ErrorBoundary } from './ErrorBoundary'
-import { drawerTravel, isDrawerSettling, setDrawerTouchable, settleDrawerSheet, stopDrawerMotion } from './utils/drawerSheet'
+import { HOME_UNSEEN, drawerTravel, isDrawerSettling, setDrawerTouchable, setHomeTouchable, settleDrawerSheet, stopDrawerMotion } from './utils/drawerSheet'
 import { connectMotionSettings, motionOn, readGestureOrigin } from './utils/motionOrigin'
 import PowerSaveManager from './utils/PowerSaveManager'
 import WallpaperManager from './utils/WallpaperManager'
@@ -22,10 +22,10 @@ const VaultExplorer = lazy(() => import('./components/VaultExplorer'))
 const LiveConfigModal = lazy(() => import('./components/LiveConfigModal'))
 const FeatureTour = lazy(() => import('./components/FeatureTour'))
 const IrisVoiceOverlay = lazy(() => import('./components/IrisVoiceOverlay'))
-const Widgets = lazy(() => import('./pages/Widgets'))
-const Assistant = lazy(() => import('./pages/Assistant'))
-const Settings = lazy(() => import('./pages/Settings'))
-const IrisTools = lazy(() => import('./pages/IrisTools'))
+const Widgets = lazy(LOADERS.widgets)
+const Assistant = lazy(LOADERS.assistant)
+const Settings = lazy(LOADERS.settings)
+const IrisTools = lazy(LOADERS.iris_tools)
 const PrivateVault = lazy(() => import('./pages/PrivateVault'))
 const ZeroScreen = lazy(() => import('./components/ZeroScreen'))
 
@@ -44,6 +44,8 @@ import useDailyJobs from './hooks/useDailyJobs'
 import useThemeVars from './hooks/useThemeVars'
 import usePageRouter from './hooks/usePageRouter'
 import usePageMotion from './hooks/usePageMotion'
+import usePageTouch from './hooks/usePageTouch'
+import useWarmPages, { LOADERS } from './hooks/useWarmPages'
 import { isNative, syncActivationConfig, consumePendingVoiceAssist, subscribeToVoiceAssistTrigger } from './components/LauncherPlugin'
 import { dataUriToBlob } from './utils/wallpaperBlobUrl'
 
@@ -52,7 +54,8 @@ connectMotionSettings(() => {
   return { effect: pageTransitionEffect, speed: pageTransitionSpeed, allowed: !PowerSaveManager.shouldDisable('pageTransitions') }
 })
 
-const STANDING_PAGES = ['home', 'drawer', 'widgets', 'assistant']
+const STANDING_PAGES = ['home', 'drawer', 'widgets', 'assistant', 'settings', 'iris_tools']
+const READY_PAGES = ['iris_tools', 'settings']
 const PAGE_EASINGS = {
   SMOOTH: 'cubic-bezier(0.25, 1, 0.5, 1)',
   CRISP: 'cubic-bezier(0, 0, 0.2, 1)',
@@ -70,7 +73,6 @@ export default function App() {
   const { powerSaveMode, setPowerSaveMode } = usePowerStore(useShallow(s => ({ powerSaveMode: s.powerSaveMode, setPowerSaveMode: s.setPowerSaveMode })))
   const [showFeatureTour, setShowFeatureTour] = useState(false)
   const [hasOpenedArcSearch, setHasOpenedArcSearch] = useState(false)
-  const [warmPages, setWarmPages] = useState({ widgets: false, assistant: false })
 
   useEffect(() => {
     if (showArcSearch) setHasOpenedArcSearch(true)
@@ -78,6 +80,9 @@ export default function App() {
   const drawerSheetRef = useRef(null)
   const mainRef = useRef(null)
   const leavingPage = usePageMotion({ activePage, mainRef, isAppActive })
+  const { warm: warmPages, visits } = useWarmPages({ activePage, leavingPage, isAppActive, powerSaveMode })
+  const handleResetVault = useCallback(() => { setIsVaultUnlocked(false); setShowVaultExplorer(false) }, [setIsVaultUnlocked, setShowVaultExplorer])
+  const handleFeatureTour = useCallback(() => setShowFeatureTour(true), [])
 
   useEffect(() => {
     const handler = (e) => {
@@ -210,31 +215,6 @@ export default function App() {
     }
   }, [assistantActivationMode, isAppActive, showVoiceOverlay, isListening, isLiveVoice, setShowVoiceOverlay])
 
-  useEffect(() => {
-    if (activePage === 'widgets' && !warmPages.widgets) {
-      setWarmPages(prev => ({ ...prev, widgets: true }))
-    } else if (activePage === 'assistant' && !warmPages.assistant) {
-      setWarmPages(prev => ({ ...prev, assistant: true }))
-    }
-  }, [activePage, warmPages.widgets, warmPages.assistant])
-
-  useEffect(() => {
-    const hibernateOffscreen = () => {
-      if (document.hidden || !useAppStore.getState().isAppActive) {
-        setWarmPages(prev => (prev.widgets || prev.assistant ? { widgets: false, assistant: false } : prev))
-      }
-    }
-    window.addEventListener('iris-memory-trim', hibernateOffscreen)
-    let timer = null
-    if (!isAppActive) {
-      timer = setTimeout(hibernateOffscreen, 15000)
-    }
-    return () => {
-      window.removeEventListener('iris-memory-trim', hibernateOffscreen)
-      if (timer) clearTimeout(timer)
-    }
-  }, [isAppActive])
-
   const voiceEngine = useVoiceEngine()
   const aiBackend = useAIBackend(voiceEngine.speakText)
   voiceEngine.setSubmitPrompt(aiBackend.submitPrompt, aiBackend.isGeneratingRef, aiBackend.abortControllerRef)
@@ -259,17 +239,14 @@ export default function App() {
   }, [activePage, showArcSearch])
 
   useEffect(() => {
-    if (PowerSaveManager.isEnabled()) return undefined
     const schedule = typeof requestIdleCallback === 'function'
       ? (cb) => requestIdleCallback(cb, { timeout: 6000 })
       : (cb) => setTimeout(cb, 2500)
     const cancel = typeof cancelIdleCallback === 'function' ? cancelIdleCallback : clearTimeout
     const id = schedule(() => {
-      import('./pages/Widgets')
-      import('./pages/Assistant')
-      import('./pages/Settings')
-      import('./pages/IrisTools')
-      import('./components/ArcSearch').then(() => setHasOpenedArcSearch(true))
+      Promise.all([import('./components/ArcSearch'), ...Object.values(LOADERS).map(load => load())])
+        .then(() => { if (!PowerSaveManager.isEnabled()) setHasOpenedArcSearch(true) })
+        .catch(() => {})
     })
     return () => cancel(id)
   }, [])
@@ -309,9 +286,9 @@ export default function App() {
       if (mainEl) {
         if (!isDrawerSettling()) {
           mainEl.style.transition = 'opacity 140ms ease-out'
-          mainEl.style.opacity = '0'
+          mainEl.style.opacity = HOME_UNSEEN
         }
-        mainEl.style.pointerEvents = 'none'
+        setHomeTouchable(mainEl, false)
       }
     } else {
       if (sheetEl.dataset.drawerOpen !== 'false') {
@@ -328,7 +305,7 @@ export default function App() {
           mainEl.style.transition = 'opacity 140ms ease-out'
           mainEl.style.opacity = '1'
         }
-        mainEl.style.pointerEvents = 'auto'
+        setHomeTouchable(mainEl, true)
       }
     }
   }, [activePage, pageTransitionEasing, pageTransitionSpeed])
@@ -345,14 +322,16 @@ export default function App() {
     setChronoTarget(null)
   }
 
+  usePageTouch(activePage, leavingPage)
+
   const closeSearch = useCallback(() => setShowArcSearch(false), [setShowArcSearch])
   const isHomeOrDrawer = activePage === 'home' || activePage === 'drawer'
   const pageEffect = pageTransitionEffect === 'GESTURE' || PowerSaveManager.shouldDisable('pageTransitions') ? 'none' : pageTransitionEffect.toLowerCase()
   const pageEase = PAGE_EASINGS[pageTransitionEasing] || PAGE_EASINGS.SMOOTH
   const pageClass = (page) => {
-    const base = 'absolute inset-0 flex flex-col min-h-0 overflow-hidden'
-    if (page !== activePage && page !== leavingPage) return base
-    const layer = !leavingPage ? '' : page === leavingPage ? 'pointer-events-none' : 'z-10'
+    const base = `absolute inset-0 flex flex-col min-h-0 overflow-hidden ${STANDING_PAGES.includes(page) ? 'page-standing' : ''}`
+    if (page !== activePage && page !== leavingPage) return `${base} page-parked`
+    const layer = leavingPage && page !== leavingPage ? 'z-10' : ''
     return `${base} page-transition-container effect-${pageEffect} ${layer}`
   }
 
@@ -365,7 +344,7 @@ export default function App() {
         return null
       case 'settings':
         return <Settings geminiKey={geminiKey} setGeminiKey={useAIStore.getState().setGeminiKey}
-          groqKey={groqKey} setGroqKey={useAIStore.getState().setGroqKey} isVaultUnlocked={isVaultUnlocked} onResetVault={() => { setIsVaultUnlocked(false); setShowVaultExplorer(false) }}
+          groqKey={groqKey} setGroqKey={useAIStore.getState().setGroqKey} isVaultUnlocked={isVaultUnlocked} onResetVault={handleResetVault}
           glassOpacity={glassOpacity} setGlassOpacity={setGlassOpacity} themeColor={themeColor} setThemeColor={setThemeColor}
           wallpaper={wallpaper} hasCustomWallpaper={hasCustomWallpaper}
           showAppLabels={showAppLabels}
@@ -380,9 +359,10 @@ export default function App() {
           voicePitch={voicePitch} setVoicePitch={useAIStore.getState().setVoicePitch}
           voiceRate={voiceRate} setVoiceRate={useAIStore.getState().setVoiceRate}
           powerSaveMode={powerSaveMode} setPowerSaveMode={setPowerSaveMode}
-          onTriggerFeatureTour={() => setShowFeatureTour(true)} />
+          onTriggerFeatureTour={handleFeatureTour}
+          isOpen={activePage === 'settings' && !leavingPage} />
       case 'iris_tools':
-        return <IrisTools onNavigate={setActivePage} onTriggerChronoLock={handleTriggerChronoLock} onTriggerVault={handleTriggerVault} />
+        return <IrisTools onNavigate={setActivePage} onTriggerChronoLock={handleTriggerChronoLock} onTriggerVault={handleTriggerVault} isOpen={activePage === 'iris_tools'} />
       case 'private':
         if (!isVaultUnlocked) {
           return (
@@ -526,16 +506,16 @@ export default function App() {
         {(warmPages.widgets || activePage === 'widgets' || leavingPage === 'widgets') && (
           <div
             data-page="widgets"
+            aria-hidden={activePage !== 'widgets'}
             className={pageClass('widgets')}
             style={{
-              display: activePage === 'widgets' || leavingPage === 'widgets' ? 'flex' : 'none',
               '--page-transition-duration': `${pageTransitionSpeed}ms`,
               '--page-transition-easing': pageEase
             }}
           >
             <ErrorBoundary scope="Widgets" compact onReset={() => setActivePage('home')}>
               <Suspense fallback={null}>
-                <Widgets isAppActive={isAppActive && activePage === 'widgets'} activePage={activePage} powerSaveMode={powerSaveMode} />
+                <Widgets isAppActive={isAppActive && activePage === 'widgets' && !leavingPage} />
               </Suspense>
             </ErrorBoundary>
           </div>
@@ -543,9 +523,9 @@ export default function App() {
         {(warmPages.assistant || activePage === 'assistant' || leavingPage === 'assistant') && (
           <div
             data-page="assistant"
+            aria-hidden={activePage !== 'assistant'}
             className={pageClass('assistant')}
             style={{
-              display: activePage === 'assistant' || leavingPage === 'assistant' ? 'flex' : 'none',
               '--page-transition-duration': `${pageTransitionSpeed}ms`,
               '--page-transition-easing': pageEase
             }}
@@ -566,12 +546,21 @@ export default function App() {
                   handleOpenLiveMode={voiceEngine.handleOpenLiveMode}
                   handleExitLiveModeOnly={voiceEngine.handleExitLiveModeOnly}
                   handleStopLiveModeCompletely={voiceEngine.handleStopLiveModeCompletely}
-                  isAppActive={isAppActive && activePage === 'assistant'}
+                  isAppActive={isAppActive && activePage === 'assistant' && !leavingPage}
                 />
               </Suspense>
             </ErrorBoundary>
           </div>
         )}
+        {READY_PAGES.filter(page => warmPages[page] || page === activePage || page === leavingPage).map(page => (
+          <div key={`${page}-${visits[page]}`} data-page={page} aria-hidden={activePage !== page} className={pageClass(page)} style={{ '--page-transition-duration': `${pageTransitionSpeed}ms`, '--page-transition-easing': pageEase }}>
+            <ErrorBoundary scope={page} compact onReset={() => setActivePage('home')}>
+              <Suspense fallback={null}>
+                {renderSecondaryPage(page)}
+              </Suspense>
+            </ErrorBoundary>
+          </div>
+        ))}
         {[leavingPage, activePage].filter((page, i, all) => page && !STANDING_PAGES.includes(page) && all.indexOf(page) === i).map(page => (
           <div key={page} data-page={page} className={pageClass(page)} style={{ '--page-transition-duration': `${pageTransitionSpeed}ms`, '--page-transition-easing': pageEase }}>
             <ErrorBoundary scope={page} compact onReset={() => setActivePage('home')}>
@@ -581,6 +570,7 @@ export default function App() {
             </ErrorBoundary>
           </div>
         ))}
+        <div data-home-shield className="absolute inset-0 z-[60] pointer-events-none" />
       </main>
       <div
         ref={drawerSheetRef}
