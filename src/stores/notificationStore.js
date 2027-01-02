@@ -96,7 +96,7 @@ export function detectScamRisk(str) {
 
 function formatRecord(notif, installedApps = []) {
   const pkg = notif.packageId || notif.packageName || ''
-  const matchedApp = installedApps.find(a => a.packageId === pkg || a.id === pkg)
+  const matchedApp = installedApps.find(a => a.packageId === notif.appKey) || installedApps.find(a => a.packageId === pkg || a.id === pkg)
   const resolvedAppName = matchedApp?.label || matchedApp?.name || notif.appName || ''
   const theme = getAppTheme(pkg, resolvedAppName)
   const ts = notif.timestamp || notif.postTime || Date.now()
@@ -110,6 +110,7 @@ function formatRecord(notif, installedApps = []) {
     id: notif.id || `${ts}_${Math.random().toString(36).substring(2, 7)}`,
     key: notif.key || String(ts),
     packageId: pkg,
+    appKey: notif.appKey || null,
     appName: resolvedAppName || theme.name,
     title: rawTitle || theme.name,
     text: rawText || 'New notification received',
@@ -135,6 +136,7 @@ function cloneUserOf(item) {
 }
 
 export function notificationAppId(item, installedApps = useAppsStore.getState().installedApps) {
+  if (item?.appKey) return item.appKey
   const pkg = item?.packageId || item?.packageName || ''
   const user = cloneUserOf(item)
   if (!user || !pkg || pkg.includes('__u')) return pkg
@@ -147,6 +149,7 @@ export function isNotificationHidden(item, lockedApps = useAppStore.getState().l
   if (!Array.isArray(lockedApps) || lockedApps.length === 0) return false
   const id = notificationAppId(item, installedApps)
   if (lockedApps.includes(id)) return true
+  if (item?.appKey) return false
   const pkg = item?.packageId || item?.packageName || ''
   return id === pkg && Boolean(cloneUserOf(item)) && lockedApps.some(locked => locked.startsWith(`${pkg}__u`))
 }

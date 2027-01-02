@@ -1,15 +1,11 @@
-import React, { useState, memo } from 'react'
+import React, { memo } from 'react'
 import HapticFeedback from '../../utils/HapticFeedback'
-
-function toLocalDateTimeIso(date) {
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
+import { QUICK_TIMES, quickTimeLabel } from '../../utils/taskReminders'
 
 const TasksWidget = memo(function TasksWidget({
   tasks,
   newTaskText,
-  _newTaskTime,
+  newTaskTime,
   onSetNewTaskText,
   onSetNewTaskTime,
   onAddTask,
@@ -17,27 +13,6 @@ const TasksWidget = memo(function TasksWidget({
   onDeleteTask,
   onClearAll,
 }) {
-  const [selectedQuickTime, setSelectedQuickTime] = useState('ALL-DAY')
-
-  const applyQuickTime = (label) => {
-    HapticFeedback.light()
-    setSelectedQuickTime(label)
-    const now = new Date()
-    if (label === 'ALL-DAY') {
-      onSetNewTaskTime('')
-    } else if (label === '+1 HR') {
-      now.setHours(now.getHours() + 1)
-      onSetNewTaskTime(toLocalDateTimeIso(now))
-    } else if (label === 'TODAY 18:00') {
-      now.setHours(18, 0, 0, 0)
-      onSetNewTaskTime(toLocalDateTimeIso(now))
-    } else if (label === 'TOMORROW') {
-      now.setDate(now.getDate() + 1)
-      now.setHours(9, 0, 0, 0)
-      onSetNewTaskTime(toLocalDateTimeIso(now))
-    }
-  }
-
   return (
     <section className="iris-card border border-white/10 rounded-2xl p-4 relative flex flex-col justify-between w-full h-full min-h-[250px] overflow-hidden hover:border-primary-fixed-dim/40 transition-colors shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
       <div className="flex flex-col gap-2 flex-1">
@@ -130,18 +105,22 @@ const TasksWidget = memo(function TasksWidget({
           />
 
           <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-            {['ALL-DAY', '+1 HR', 'TODAY 18:00', 'TOMORROW'].map((p) => (
+            {QUICK_TIMES.map((p) => (
               <button
                 key={p}
                 type="button"
-                onClick={() => applyQuickTime(p)}
+                aria-pressed={newTaskTime === p}
+                onClick={() => {
+                  HapticFeedback.light()
+                  onSetNewTaskTime(p)
+                }}
                 className={`px-1.5 py-0.5 text-[10px] font-mono rounded border transition-colors whitespace-nowrap ${
-                  selectedQuickTime === p
+                  newTaskTime === p
                     ? 'border-primary-fixed-dim/50 bg-primary-fixed-dim/20 text-primary-fixed-dim font-bold'
                     : 'border-white/10 bg-white/5 text-white/50 hover:text-white'
                 }`}
               >
-                {p}
+                {quickTimeLabel(p)}
               </button>
             ))}
           </div>

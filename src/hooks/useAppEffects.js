@@ -5,7 +5,7 @@ import PowerSaveManager from '../utils/PowerSaveManager'
 import { useAppStore } from '../stores/appStore'
 import { useAppsStore, prewarmAppIcons } from '../stores/appsStore'
 import useBadgeStore from '../stores/badgeStore'
-import { useNotificationStore } from '../stores/notificationStore'
+import { isNotificationHidden, notificationAppId, useNotificationStore } from '../stores/notificationStore'
 import { abandonDrawerOpening } from '../utils/drawerSheet'
 import { locksOnLeave, readLockSettings } from '../utils/lockPolicy'
 import { closeAllPickers, closeOpenPicker } from '../utils/openPicker'
@@ -220,13 +220,12 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
     const postedListener = addNotificationPostedListener((posted) => {
       try {
         if (!posted) return
-        const locked = useAppStore.getState().lockedApps || []
         const installed = useAppsStore?.getState?.()?.installedApps || []
-        const pkg = posted.packageId || posted.packageName
-        if (pkg && Array.isArray(locked) && locked.includes(pkg)) {
+        if (isNotificationHidden(posted)) {
           dismissNotification(posted.key || posted.id)
           return
         }
+        const pkg = notificationAppId(posted, installed)
         const matchedApp = installed.find(a => a.packageId === pkg || a.id === pkg)
         const appName = matchedApp?.label || matchedApp?.name || posted.appName || ''
         useNotificationStore.getState().recordNotification({ ...posted, appName }, { popBanner: true })

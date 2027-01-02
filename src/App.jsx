@@ -48,6 +48,7 @@ import usePageMotion from './hooks/usePageMotion'
 import usePageTouch from './hooks/usePageTouch'
 import useNativeDrawerShell from './hooks/useNativeDrawerShell'
 import { useNativeDrawerOn } from './utils/nativeDrawer'
+import { registerOpenPicker } from './utils/openPicker'
 import useWarmPages, { LOADERS } from './hooks/useWarmPages'
 import { isNative, syncActivationConfig, consumePendingVoiceAssist, subscribeToVoiceAssistTrigger } from './components/LauncherPlugin'
 import { dataUriToBlob } from './utils/wallpaperBlobUrl'
@@ -344,6 +345,7 @@ export default function App() {
   usePageTouch(activePage, leavingPage)
 
   const closeSearch = useCallback(() => setShowArcSearch(false), [setShowArcSearch])
+  useEffect(() => (showArcSearch ? registerOpenPicker(closeSearch) : undefined), [showArcSearch, closeSearch])
   const isHomeOrDrawer = activePage === 'home' || activePage === 'drawer'
   const pageEffect = pageTransitionEffect === 'GESTURE' || PowerSaveManager.shouldDisable('pageTransitions') ? 'none' : pageTransitionEffect.toLowerCase()
   const pageEase = PAGE_EASINGS[pageTransitionEasing] || PAGE_EASINGS.SMOOTH

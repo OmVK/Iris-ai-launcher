@@ -40,7 +40,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
         ? await exportEncryptedBackup(exportPassword)
         : await exportBackup()
       if (result.success) {
-        showTransientStatus(`EXPORTED${result.encrypted ? ' (ENCRYPTED)' : ''}: ${result.path} (${(result.size / 1024).toFixed(1)}KB)`)
+        showTransientStatus(`EXPORTED${result.encrypted ? ' (ENCRYPTED)' : ''}: ${result.path} (${(result.size / 1024).toFixed(1)}KB)${result.missing?.length > 0 ? ` — WITHOUT YOUR ${result.missing.join(' AND ').toUpperCase()}` : ''}`, result.missing?.length > 0 ? 9000 : 5000)
         if (encryptExport) setExportPassword('')
       } else {
         showTransientStatus(`EXPORT FAILED: ${result.error}`)
@@ -128,7 +128,7 @@ export default function BackupRestoreSection({ expandedSections, toggleSection, 
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs text-white/70 font-mono-data">EXPORT CONFIG</p>
-              <p className="text-[11px] text-white/30 font-mono-data">Save settings and layout. Turn on the password to also save tasks, notes, chats, memories and Secure Files. Private photos and videos are not included.</p>
+              <p className="text-[11px] text-white/30 font-mono-data">Save settings, layout, Copilot settings and your wallpaper photo. Turn on the password to also save tasks, notes, chats, memories, Secure Files and your Copilot name and bio. Automatic sending, API keys, private photos and videos are not included.</p>
             </div>
             <button type="button" onClick={handleExport} className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[rgba(var(--primary-rgb),0.15)] text-[var(--primary-color)] text-[11px] font-mono-data hover:bg-[rgba(var(--primary-rgb),0.25)]">
               {encryptExport ? 'ENCRYPT & EXPORT' : 'EXPORT'}

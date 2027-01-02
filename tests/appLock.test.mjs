@@ -38,6 +38,7 @@ const bundled = await build({
       export * from './src/utils/lockedLaunch.js'
       export * from './src/utils/appClickRouter.js'
       export * from './src/utils/lockMessage.js'
+      export * from './src/utils/searchExclusions.js'
       export * from './src/stores/notificationStore.js'
       export { useAppStore } from './src/stores/appStore.js'
       export { useAppsStore } from './src/stores/appsStore.js'
@@ -137,4 +138,22 @@ test('an app and its clone are hidden and opened separately', () => {
   useAppsStore.setState({ installedApps: [] })
   useAppStore.setState({ lockedApps: ['com.chat__u11'] })
   assert.deepEqual(texts(), ['main'])
+})
+
+test('the app key from Android keeps an app and its clone apart', () => {
+  useAppStore.setState({ lockedApps: ['com.whatsapp'] })
+  const isHidden = (appKey) => app.isNotificationHidden({ packageId: 'com.whatsapp', appKey, key: appKey.includes('__u') ? '95|x' : '0|x' })
+  assert.equal(isHidden('com.whatsapp'), true)
+  assert.equal(isHidden('com.whatsapp__u10'), false)
+  useAppStore.setState({ lockedApps: ['com.whatsapp__u10'] })
+  assert.equal(isHidden('com.whatsapp'), false)
+  assert.equal(isHidden('com.whatsapp__u10'), true)
+})
+
+test('search leaves out locked and hidden apps, also their App Info', () => {
+  store.set('iris_locked_apps', '["a.locked"]')
+  store.set('iris_hidden_apps', '["a.hidden"]')
+  assert.deepEqual([...app.appsKeptOutOfSearch()], ['a.locked', 'a.hidden'])
+  store.set('iris_locked_apps', 'broken')
+  assert.deepEqual([...app.appsKeptOutOfSearch()], ['a.hidden'])
 })

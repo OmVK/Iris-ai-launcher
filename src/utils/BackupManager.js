@@ -4,6 +4,8 @@ import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { APP_VERSION } from './constants'
 import { encryptBackupPayload, decryptBackupPayload } from './encryptedBackup'
 import { PERSONAL_DATA_KEYS, mergeSavedData } from './backupMerge'
+import { collectBackupExtras, restoreBackupExtras } from './backupExtras'
+import WallpaperManager from './WallpaperManager'
 import { SETTING_KEYS } from './settingKeys'
 import { isProtectedKey, secureDataReady, SecureStorage, VAULT_FILES_KEY } from './secureStorage'
 
@@ -76,17 +78,19 @@ async function createBackupBundle({ includePersonalData = false } = {}) {
     }
   }
 
-  return bundle
+  const { extras, missing } = await collectBackupExtras({ includePersonalData })
+  bundle.extras = extras
+  return { bundle, missing }
 }
 
 export async function createBackupText(password) {
-  const bundle = await createBackupBundle({ includePersonalData: Boolean(password) })
-  return JSON.stringify(password ? await encryptBackupPayload(bundle, password) : bundle)
+  const { bundle, missing } = await createBackupBundle({ includePersonalData: Boolean(password) })
+  return { text: JSON.stringify(password ? await encryptBackupPayload(bundle, password) : bundle), missing }
 }
 
 export async function exportBackup(filename) {
   try {
-    const bundle = await createBackupBundle()
+    const { bundle, missing } = await createBackupBundle()
     const json = JSON.stringify(bundle, null, 2)
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
     const name = filename || `iris-backup-${timestamp}.json`
@@ -98,7 +102,7 @@ export async function exportBackup(filename) {
         directory: Directory.Documents,
         encoding: Encoding.UTF8,
       })
-      return { success: true, path: `Documents/${name}`, size: json.length }
+      return { success: true, path: `Documents/${name}`, size: json.length, missing }
     } else {
       const blob = new Blob([json], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
@@ -109,7 +113,7 @@ export async function exportBackup(filename) {
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
-      return { success: true, path: name, size: json.length }
+      return { success: true, path: name, size: json.length, missing }
     }
   } catch (e) {
     console.error('Backup export failed:', e)
@@ -119,7 +123,7 @@ export async function exportBackup(filename) {
 
 export async function exportEncryptedBackup(password, filename) {
   try {
-    const bundle = await createBackupBundle({ includePersonalData: true })
+    const { bundle, missing } = await createBackupBundle({ includePersonalData: true })
     const envelope = await encryptBackupPayload(bundle, password)
     const json = JSON.stringify(envelope, null, 2)
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
@@ -132,7 +136,7 @@ export async function exportEncryptedBackup(password, filename) {
         directory: Directory.Documents,
         encoding: Encoding.UTF8,
       })
-      return { success: true, path: `Documents/${name}`, size: json.length, encrypted: true }
+      return { success: true, path: `Documents/${name}`, size: json.length, encrypted: true, missing }
     } else {
       const blob = new Blob([json], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
@@ -143,7 +147,7 @@ export async function exportEncryptedBackup(password, filename) {
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
-      return { success: true, path: name, size: json.length, encrypted: true }
+      return { success: true, path: name, size: json.length, encrypted: true, missing }
     }
   } catch (e) {
     console.error('Encrypted backup export failed:', e)
@@ -183,9 +187,14 @@ export async function importBackup(filePathOrJson, options = {}) {
     let migratedCount = 0
     let failedCount = 0
 
+    const extras = await restoreBackupExtras(bundle.extras)
+    migratedCount += extras.restored
+    failedCount += extras.failed
+
     for (const [key, value] of Object.entries(bundle.localStorage || {})) {
       try {
         if (staysOnThisPhone(key)) continue
+        if (key === 'wallpaper' && value === 'CUSTOM' && !WallpaperManager.getCustomWallpaper()) continue
         if (isProtectedKey(key)) {
           const merged = mergeSavedData(key, localStorage.getItem(key), value)
           localStorage.setItem(key, merged)

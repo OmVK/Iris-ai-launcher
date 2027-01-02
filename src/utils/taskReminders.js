@@ -50,6 +50,24 @@ export function createReminderTask(text, dueMs, now = Date.now()) {
   }
 }
 
+export const QUICK_TIMES = ['ALL_DAY', 'HOUR', 'EVENING', 'MORNING']
+
+export function quickTimeDue(id, now = Date.now()) {
+  if (id === 'HOUR') return now + 3600000
+  if (id !== 'EVENING' && id !== 'MORNING') return null
+  const due = new Date(now)
+  due.setHours(id === 'EVENING' ? 18 : 9, 0, 0, 0)
+  if (id === 'MORNING' || due.getTime() <= now) due.setDate(due.getDate() + 1)
+  return due.getTime()
+}
+
+export function quickTimeLabel(id, now = Date.now()) {
+  if (id === 'HOUR') return '+1 HR'
+  if (id === 'MORNING') return 'TOMORROW 09:00'
+  if (id !== 'EVENING') return 'ALL-DAY'
+  return new Date(quickTimeDue(id, now)).getDate() === new Date(now).getDate() ? 'TODAY 18:00' : 'TOMORROW 18:00'
+}
+
 export function snoozeTask(task, minutes = 15, now = Date.now()) {
   const dueMs = Math.max(now, taskDueMs(task) || 0) + minutes * 60000
   return {

@@ -1,15 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  buildReminderPlan,
-  collectDueTasks,
-  createReminderTask,
-  nextDueMs,
-  parseReminderRequest,
-  reminderIdFor,
-  snoozeTask,
-  taskDueMs,
-  toLocalIso,
+  buildReminderPlan, collectDueTasks, createReminderTask, nextDueMs, parseReminderRequest, reminderIdFor, snoozeTask, taskDueMs, toLocalIso, QUICK_TIMES, quickTimeDue, quickTimeLabel, toDisplayTime,
 } from '../src/utils/taskReminders.js'
 
 const NOW = new Date(2026, 11, 30, 17, 13, 40).getTime()
@@ -99,4 +91,21 @@ test('leaves unclear or combined requests alone', () => {
     assert.equal(parseReminderRequest(input, NOW), null, input)
   }
   assert.equal(parseReminderRequest('remind me to rest in 5 minutes and open YouTube', NOW).coversWholeInput, false)
+})
+
+test('quick times always lie ahead and say which day they mean', () => {
+  const at = (h, m = 0) => new Date(2027, 0, 2, h, m).getTime()
+  assert.equal(quickTimeDue('ALL_DAY', at(10)), null)
+  assert.equal(quickTimeDue('HOUR', at(23, 30)), at(24, 30))
+  assert.equal(quickTimeDue('EVENING', at(10)), at(18))
+  assert.equal(quickTimeLabel('EVENING', at(10)), 'TODAY 18:00')
+  for (const now of [at(18), at(20), at(23, 59)]) {
+    assert.equal(quickTimeDue('EVENING', now), at(18 + 24))
+    assert.equal(quickTimeLabel('EVENING', now), 'TOMORROW 18:00')
+  }
+  assert.equal(quickTimeDue('MORNING', at(0, 5)), at(9 + 24))
+  for (const id of QUICK_TIMES.slice(1)) {
+    const due = quickTimeDue(id, at(20))
+    assert.equal(taskDueMs({ id: at(20), time: toDisplayTime(due), rawTime: toLocalIso(due) }), due)
+  }
 })

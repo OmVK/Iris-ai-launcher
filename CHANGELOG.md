@@ -3,6 +3,10 @@
 All notable changes to IRIS AI Launcher are documented here.
 
 ## [1.4.0] - 2026-12-30
+- **Patch, build 309, tasks keep their time**: After you add a task, the time chips go back to ALL-DAY, so the lit chip is always the time the next task gets. The evening chip moves to tomorrow once 18:00 has passed, instead of setting a reminder that could never appear.
+- **Patch, build 309, search that behaves**: Back now closes the search window. Typing in the app drawer's search while you are in Folders shows the matching apps, and clearing it brings your folders back.
+- **Patch, build 309, fuller backups**: Backups now include your Copilot settings and your wallpaper photo. Your Copilot name and bio are saved only with a password. Automatic sending is not saved; turn it on yourself on a new phone.
+- **Patch, build 309, App Lock and cloned apps**: Locking an app no longer hides the notifications of its clone, and locking only the clone now hides the clone's. Search no longer shows App Info for locked or hidden apps.
 - **Patch, build 308, messages go to the right person**: Names are now matched as whole words, so "Om" no longer finds "Tom". If several contacts match, or one contact has several numbers and it is not clear which to use, IRIS asks or stops instead of guessing. Copilot presses Send in WhatsApp only when the chat name and the text both match, and it no longer sends to groups by itself.
 - **Patch, build 308, App Lock holds**: Removing a lock asks for your PIN. Messages, app shortcuts, Screen Time, the media player and voice commands no longer open a locked app without it, and IRIS hides that app's saved messages while it is locked. Settings warns you if you have not set a PIN yet.
 - **Patch, build 308, questions stay questions**: Asking about something no longer triggers it, and text from the clipboard, notifications or the screen is never run as a command.

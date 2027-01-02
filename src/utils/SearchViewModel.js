@@ -14,6 +14,7 @@ import {
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { safeEvaluate } from './safeMath'
 import { getLongTermMemories } from './memoryVault'
+import { appsKeptOutOfSearch } from './searchExclusions'
 
 const SEARCH_SOURCES = {
   apps: { label: 'Apps', icon: 'apps', enabled: true },
@@ -210,13 +211,7 @@ export function useSearchViewModel({ installedApps = [], onLaunchApp, onNavigate
   const searchApps = useCallback((q) => {
     if (!q) return []
     const qLower = q.toLowerCase()
-    let excluded = new Set()
-    try {
-      const locked = JSON.parse(localStorage.getItem('iris_locked_apps') || '[]')
-      const hidden = JSON.parse(localStorage.getItem('iris_hidden_apps') || '[]')
-      if (Array.isArray(locked)) locked.forEach(p => excluded.add(p))
-      if (Array.isArray(hidden)) hidden.forEach(p => excluded.add(p))
-    } catch {}
+    const excluded = appsKeptOutOfSearch()
     const scored = []
     for (let i = 0; i < indexedApps.length; i++) {
       const { app, labelLower, baseLower, pkgLower } = indexedApps[i]
@@ -307,8 +302,10 @@ export function useSearchViewModel({ installedApps = [], onLaunchApp, onNavigate
     const matchedAppShortcuts = []
     if (trimmed.length >= 2) {
       const qLower = trimmed.toLowerCase()
+      const excluded = appsKeptOutOfSearch()
       for (let i = 0; i < indexedApps.length && matchedAppShortcuts.length < 3; i++) {
         const { app, labelLower } = indexedApps[i]
+        if (excluded.has(app.packageId)) continue
         if (labelLower.includes(qLower) || qLower.includes(labelLower)) {
           matchedAppShortcuts.push({
             id: `app_info_${app.packageId}`,

@@ -7,6 +7,7 @@ import {
 import PowerSaveManager from '../utils/PowerSaveManager'
 import HapticFeedback from '../utils/HapticFeedback'
 import { openAppGuarded } from '../utils/lockedLaunch'
+import { quickTimeDue, toDisplayTime, toLocalIso } from '../utils/taskReminders'
 import { useAppsStore } from '../stores/appsStore'
 import { usePowerStore } from '../stores/powerStore'
 import useWidgetMetrics from '../hooks/useWidgetMetrics'
@@ -173,7 +174,7 @@ function Widgets({ isAppActive }) {
     }
   })
   const [newTaskText, setNewTaskText] = useState('')
-  const [newTaskTime, setNewTaskTime] = useState('')
+  const [newTaskTime, setNewTaskTime] = useState('ALL_DAY')
 
   const [activeWidgetIds, setActiveWidgetIds] = useState(() => {
     try {
@@ -567,11 +568,13 @@ function Widgets({ isAppActive }) {
     (e) => {
       e.preventDefault()
       if (!newTaskText.trim()) return
+      const now = Date.now()
+      const due = quickTimeDue(newTaskTime, now)
       const newTask = {
-        id: Date.now(),
+        id: now,
         text: newTaskText.toUpperCase(),
-        time: newTaskTime ? newTaskTime.replace('T', ' @ ') : 'ALL-DAY',
-        rawTime: newTaskTime || null,
+        time: due ? toDisplayTime(due) : 'ALL-DAY',
+        rawTime: due ? toLocalIso(due) : null,
         done: false,
         alerted: false,
       }
@@ -581,7 +584,7 @@ function Widgets({ isAppActive }) {
         return next
       })
       setNewTaskText('')
-      setNewTaskTime('')
+      setNewTaskTime('ALL_DAY')
     },
     [newTaskText, newTaskTime]
   )

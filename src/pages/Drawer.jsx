@@ -331,9 +331,10 @@ function Drawer({
     setToastText('ALL HOME APPS CLEARED')
   }, [setInstalledApps, setToastText])
 
+  const shownLayout = drawerLayout === 'CATEGORIES' && searchQuery.trim() ? 'GRID' : drawerLayout
   const nativeOn = useNativeDrawerOn()
   useNativeDrawerContent({
-    on: nativeOn, sheetRef: drawerRootRef, scrollRef, apps: filteredApps, layout: drawerLayout, folders: autoCategoriesItems, allApps: categorizedApps, gridColumns, showAppLabels, drawerIconSize, drawerTextSize, globalIconTheme,
+    on: nativeOn, sheetRef: drawerRootRef, scrollRef, apps: filteredApps, layout: shownLayout, folders: autoCategoriesItems, allApps: categorizedApps, gridColumns, showAppLabels, drawerIconSize, drawerTextSize, globalIconTheme,
     filterKey: `${searchQuery}|${activeCategory}|${sortBy}|${showHidden}`, onAppClick: handleAppClick, onContextMenu: handleContextMenu, setSearchQuery,
     onEditFolder: (folder) => openFolder(folder || newFolder(), true),
   })
@@ -485,7 +486,7 @@ function Drawer({
         className="flex-1 min-h-0 px-margin overflow-y-auto pb-20 scroll-container select-none"
       >
 
-      {drawerLayout === 'GRID' && !nativeOn && (
+      {shownLayout === 'GRID' && !nativeOn && (
         <DrawerGrid
           filteredApps={filteredApps} gridColumns={gridColumns} gridRows={gridRows}
           drawerIconSize={drawerIconSize} drawerTextSize={drawerTextSize}
@@ -495,11 +496,11 @@ function Drawer({
         />
       )}
 
-      {drawerLayout === 'LIST' && nativeOn && (
+      {shownLayout === 'LIST' && nativeOn && (
         <ListSample drawerIconSize={drawerIconSize} drawerTextSize={drawerTextSize} globalIconTheme={globalIconTheme} iconShape={iconShape} />
       )}
 
-      {drawerLayout === 'LIST' && !nativeOn && (
+      {shownLayout === 'LIST' && !nativeOn && (
         <DrawerList
           filteredApps={filteredApps} drawerIconSize={drawerIconSize} drawerTextSize={drawerTextSize}
           globalIconTheme={globalIconTheme}
@@ -508,7 +509,7 @@ function Drawer({
         />
       )}
 
-      {drawerLayout === 'CATEGORIES' && (
+      {shownLayout === 'CATEGORIES' && (
         <DrawerCategories
           autoCategoriesItems={autoCategoriesItems} installedApps={categorizedApps}
           drawerIconSize={drawerIconSize} drawerTextSize={drawerTextSize}
@@ -518,7 +519,7 @@ function Drawer({
         />
       )}
 
-      {drawerLayout === 'MESH' && (
+      {shownLayout === 'MESH' && (
         <DrawerMesh
           filteredApps={filteredApps}
           showAppLabels={showAppLabels} drawerIconSize={drawerIconSize}
@@ -542,7 +543,7 @@ function Drawer({
       />
       <AppMenuDialogs {...dialogProps} />
 
-      {nativeOn && drawerLayout === 'CATEGORIES' && <FolderSample theme={globalIconTheme || 'DEFAULT'} />}
+      {nativeOn && shownLayout === 'CATEGORIES' && <FolderSample theme={globalIconTheme || 'DEFAULT'} />}
 
       {openFolders.map(({ turn, folder, editing }) => (
         <FolderModal

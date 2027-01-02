@@ -170,7 +170,7 @@ const WidgetContentRenderer = memo(function WidgetContentRenderer({
         <TasksWidget
           tasks={tasks}
           newTaskText={newTaskText}
-          _newTaskTime={newTaskTime}
+          newTaskTime={newTaskTime}
           onSetNewTaskText={setNewTaskText}
           onSetNewTaskTime={setNewTaskTime}
           onAddTask={addTask}

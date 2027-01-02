@@ -65,10 +65,9 @@ public class IrisNotificationListenerService extends NotificationListenerService
         }
     }
 
-    private boolean isPackageLocked(String pkg) {
-        if (pkg == null) return false;
-        Set<String> locked = getLockedPackages();
-        return locked != null && locked.contains(pkg);
+    private boolean isLocked(StatusBarNotification sbn, Set<String> locked) {
+        if (sbn.getPackageName() == null || locked == null || locked.isEmpty()) return false;
+        return locked.contains(LauncherPlugin.appKeyFor(this, sbn.getPackageName(), sbn.getUser()));
     }
 
     @Override
@@ -76,11 +75,8 @@ public class IrisNotificationListenerService extends NotificationListenerService
         try {
             if (sbn == null) return;
             String pkg = sbn.getPackageName();
-            if (pkg != null && isPackageLocked(pkg)) {
+            if (isLocked(sbn, getLockedPackages())) {
                 cancelNotification(sbn.getKey());
-                try {
-                    cancelNotification(sbn.getPackageName(), sbn.getTag(), sbn.getId());
-                } catch (Exception ignored) {}
                 Log.d(TAG, "BLOCKED and cancelled notification for locked app: " + pkg);
                 return;
             }
@@ -104,8 +100,9 @@ public class IrisNotificationListenerService extends NotificationListenerService
             long clearedAt = prefs.getLong(KEY_ARCHIVE_CLEARED_AT, 0L);
             StatusBarNotification[] active = getActiveNotifications();
             if (active == null) return;
+            Set<String> lockedPkgs = getLockedPackages();
             for (StatusBarNotification sbn : active) {
-                if (sbn == null || isPackageLocked(sbn.getPackageName())) continue;
+                if (sbn == null || isLocked(sbn, lockedPkgs)) continue;
                 if (clearedAt > 0 && sbn.getPostTime() <= clearedAt) continue;
                 JSONObject extracted = extractNotificationJson(sbn);
                 if (extracted != null) {
@@ -253,6 +250,7 @@ public class IrisNotificationListenerService extends NotificationListenerService
             obj.put("sbnId", sbn.getId());
             obj.put("key", sbn.getKey());
             obj.put("packageId", pkg);
+            obj.put("appKey", LauncherPlugin.appKeyFor(this, pkg, sbn.getUser()));
             obj.put("appName", resolveAppLabel(pkg));
             obj.put("title", title);
             obj.put("text", text);
@@ -547,24 +545,6 @@ public class IrisNotificationListenerService extends NotificationListenerService
         } catch (Exception ignored) {}
     }
 
-    public void cancelVaultNotification(String packageId) {
-        try {
-            StatusBarNotification[] active = getActiveNotifications();
-            if (active == null) return;
-            for (StatusBarNotification sbn : active) {
-                if (packageId != null && packageId.equals(sbn.getPackageName())) {
-                    cancelNotification(sbn.getKey());
-                    try {
-                        cancelNotification(sbn.getPackageName(), sbn.getTag(), sbn.getId());
-                    } catch (Exception ignored) {}
-                    Log.d(TAG, "Cancelled notification for locked app: " + packageId);
-                }
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error cancelling vault notification", e);
-        }
-    }
-
     public void cancelAllVaultNotificationsNow() {
         try {
             Set<String> vaultPkgs = getLockedPackages();
@@ -572,13 +552,9 @@ public class IrisNotificationListenerService extends NotificationListenerService
             StatusBarNotification[] active = getActiveNotifications();
             if (active == null) return;
             for (StatusBarNotification sbn : active) {
-                String pkg = sbn.getPackageName();
-                if (pkg != null && vaultPkgs.contains(pkg)) {
+                if (isLocked(sbn, vaultPkgs)) {
                     cancelNotification(sbn.getKey());
-                    try {
-                        cancelNotification(sbn.getPackageName(), sbn.getTag(), sbn.getId());
-                    } catch (Exception ignored) {}
-                    Log.d(TAG, "Cancelled locked app notification from: " + pkg);
+                    Log.d(TAG, "Cancelled locked app notification from: " + sbn.getPackageName());
                 }
             }
         } catch (Exception e) {
@@ -621,15 +597,13 @@ public class IrisNotificationListenerService extends NotificationListenerService
                 for (StatusBarNotification sbn : activeNotifications) {
                     if (!sbn.isClearable()) continue;
 
-                    String pkg = sbn.getPackageName();
-                    if (pkg != null && lockedPkgs != null && lockedPkgs.contains(pkg)) {
+                    if (isLocked(sbn, lockedPkgs)) {
                         cancelNotification(sbn.getKey());
                         continue;
                     }
 
                     JSONObject extracted = extractNotificationJson(sbn);
                     if (extracted != null) {
-                        extracted.put("appKey", LauncherPlugin.appKeyFor(this, pkg, sbn.getUser()));
                         jsonArray.put(extracted);
                     }
                 }

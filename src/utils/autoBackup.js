@@ -43,11 +43,11 @@ async function saveBackup() {
   try {
     const password = encrypted ? await SecureStorage.getItem(PASSWORD_KEY) : ''
     if (encrypted && !password) throw new Error('The backup password could not be read. Please set it again.')
-    const data = await createBackupText(password)
+    const { text: data, missing } = await createBackupText(password)
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
     const write = async () => (await IrisBackup.write({ folder, name: `iris-auto-backup-${stamp}.json`, data })).uri
     const kept = await replaceBackup(files, write, uri => IrisBackup.remove({ uri }))
-    updateAutoBackup({ files: kept, lastAt: Date.now(), lastSize: data.length, lastError: '' })
+    updateAutoBackup({ files: kept, lastAt: Date.now(), lastSize: data.length, lastError: missing.length > 0 ? `Saved without your ${missing.join(' and ')}.` : '' })
   } catch (e) {
     console.warn('Automatic backup failed:', e)
     updateAutoBackup({ lastError: e?.message || 'The backup could not be saved.' })
