@@ -4,7 +4,8 @@ export function routeAppClick(app, { onNavigate, launchApp, onTriggerChronoLock,
     onNavigate(app.path)
   } else {
     const isLocked = Array.isArray(lockedApps) && lockedApps.includes(app.packageId)
-    if (isLocked && !isVaultUnlocked && onTriggerChronoLock) {
+    if (isLocked && !isVaultUnlocked) {
+      if (!onTriggerChronoLock) return false
       onTriggerChronoLock(app)
     } else {
       launchApp(app.packageId, app.label, rect || app._clickRect || null)

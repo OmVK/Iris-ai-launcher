@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { getScreenTimeStats, openPermissionSettings, launchApp } from '../../components/LauncherPlugin'
+import { getScreenTimeStats, openPermissionSettings } from '../../components/LauncherPlugin'
+import { openAppGuarded } from '../../utils/lockedLaunch'
 import HapticFeedback from '../../utils/HapticFeedback'
 
 function formatDuration(ms) {
@@ -111,11 +112,7 @@ export default function ScreenTimeWidget({ isAppActive = true }) {
                   key={app.packageId}
                   onClick={() => {
                     HapticFeedback.light()
-                    try {
-                      const locked = JSON.parse(localStorage.getItem('iris_locked_apps') || '[]')
-                      if (Array.isArray(locked) && locked.includes(app.packageId)) return
-                    } catch {}
-                    launchApp(app.packageId)
+                    openAppGuarded(app.packageId, app.label)
                   }}
                   className="group flex items-center gap-2.5 p-1.5 rounded-xl bg-white/[0.02] hover:bg-white/[0.06] border border-white/5 cursor-pointer transition-colors"
                 >

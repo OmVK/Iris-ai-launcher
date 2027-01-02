@@ -134,7 +134,8 @@ export function getRollingConversationHistory() {
 
   if (turns.length === 0) {
     try {
-      const chatLog = useAssistantStore.getState().chatLog || []
+      const { isPrivateSession, _savedChatLog, chatLog: openLog } = useAssistantStore.getState()
+      const chatLog = (isPrivateSession ? _savedChatLog : openLog) || []
       for (const msg of chatLog.slice(-14)) {
         if (msg?.text && !msg.loading && (msg.type === 'user' || msg.type === 'assistant')) {
           turns.push({

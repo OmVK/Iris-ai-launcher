@@ -6,6 +6,8 @@ import { useAssistantStore } from '../stores/assistantStore'
 import { useAppStore } from '../stores/appStore'
 import { useNotificationStore } from '../stores/notificationStore'
 import { SecureStorage } from '../utils/secureStorage'
+import { chatKeyOf } from '../utils/chatRuns'
+import { addContext } from '../utils/promptParts'
 import { verifyKey } from '../utils/modelResolver'
 import { PROVIDER_NAMES } from '../utils/aiErrors'
 import { checkAllBackends, getBackendStatus } from '../utils/AIProviderManager'
@@ -86,6 +88,8 @@ function compressImageDataUrl(rawDataUrl, maxDim = 1280, quality = 0.8) {
   })
 }
 
+const currentChat = () => chatKeyOf(useAssistantStore.getState())
+
 export default function Assistant({
   startVoiceInput, stopVoiceInput, speakText, stopSpeaking,
   submitPrompt, stopGeneration,
@@ -103,7 +107,8 @@ export default function Assistant({
     sessions, activeSessionId, createNewSession, loadSession, deleteSession, togglePrivate, setIsLiveVoice,
     assistantPersona, setAssistantPersona,
     attachedImage, setAttachedImage,
-    attachedFile, setAttachedFile
+    attachedFile, setAttachedFile,
+    attachedContexts, setAttachedContexts
   } = useAssistantStore()
   const { isAppActive: storeAppActive } = useAppStore()
 
@@ -240,15 +245,18 @@ export default function Assistant({
     el.scrollIntoView({ behavior: isGenerating ? 'auto' : 'smooth' })
   }, [chatLog, isGenerating])
 
+  const canSend = Boolean(textPrompt.trim() || attachedImage || attachedFile || attachedContexts.some(c => c.text.trim()))
+
   const handleInputSubmit = (e) => {
     if (e) e.preventDefault()
-    if (!textPrompt.trim() && !attachedImage && !attachedFile) return
+    if (!canSend) return
     submitPrompt(textPrompt)
   }
 
   // Native Capacitor Camera / Gallery Picker with fallback to HTML file input
   const handlePickNativeImage = async (sourceType) => {
     setShowAttachMenu(false)
+    const chat = currentChat()
     if (isNative) {
       try {
         const photo = await Camera.getPhoto({
@@ -261,6 +269,7 @@ export default function Assistant({
         })
         if (photo?.dataUrl) {
           const compressed = await compressImageDataUrl(photo.dataUrl, 1280, 0.8)
+          if (chat !== currentChat()) return
           setAttachedImage({
             name: sourceType === 'CAMERA' ? `camera_${Date.now()}.jpg` : `photo_${Date.now()}.jpg`,
             mimeType: compressed.mimeType,
@@ -285,10 +294,12 @@ export default function Assistant({
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
+    const chat = currentChat()
     const reader = new FileReader()
     reader.onload = async () => {
       const rawDataUrl = String(reader.result || '')
       const compressed = await compressImageDataUrl(rawDataUrl, 1280, 0.8)
+      if (chat !== currentChat()) return
       setAttachedImage({
         name: file.name || 'image.jpg',
         mimeType: compressed.mimeType,
@@ -306,10 +317,12 @@ export default function Assistant({
     e.target.value = ''
     setShowAttachMenu(false)
     if (!file) return
+    const chat = currentChat()
     if (file.type.startsWith('image/')) {
       const reader = new FileReader()
       reader.onload = async () => {
         const compressed = await compressImageDataUrl(String(reader.result || ''), 1280, 0.8)
+        if (chat !== currentChat()) return
         setAttachedImage({
           name: file.name,
           mimeType: compressed.mimeType,
@@ -323,6 +336,7 @@ export default function Assistant({
     }
     const reader = new FileReader()
     reader.onload = () => {
+      if (chat !== currentChat()) return
       const content = String(reader.result || '')
       setAttachedFile({
         name: file.name,
@@ -365,42 +379,45 @@ export default function Assistant({
     } catch {}
   }, [showToast])
 
-  const handleEditUserPrompt = useCallback((promptText, msgIdx) => {
-    setTextPrompt(promptText)
+  const handleEditUserPrompt = useCallback((msg, msgIdx) => {
+    useAssistantStore.getState().stopOpenRun()
+    setTextPrompt(msg.contexts && msg.command === '' ? '' : msg.text)
+    setAttachedContexts(msg.contexts || [])
     setChatLog(prev => prev.slice(0, msgIdx))
     useAssistantStore.getState().persistSessions()
     setTimeout(() => inputBoxRef.current?.focus(), 50)
-  }, [setChatLog, setTextPrompt])
+  }, [setAttachedContexts, setChatLog, setTextPrompt])
 
   const handleRegenerateReply = useCallback((aiMsgIdx) => {
-    const currentLog = useAssistantStore.getState().chatLog
-    let lastUserPrompt = ''
-    for (let i = aiMsgIdx - 1; i >= 0; i--) {
-      if (currentLog[i]?.sender === 'USER' && currentLog[i]?.text) {
-        lastUserPrompt = currentLog[i].text
-        break
-      }
-    }
-    if (!lastUserPrompt) return
+    const { chatLog: currentLog, stopOpenRun } = useAssistantStore.getState()
+    const lastUser = currentLog.slice(0, aiMsgIdx).reverse().find(m => m?.sender === 'USER' && m.text)
+    if (!lastUser) return
+    stopOpenRun()
     setChatLog(prev => prev.slice(0, aiMsgIdx))
-    setTimeout(() => submitPrompt(lastUserPrompt), 60)
+    submitPrompt(lastUser.text, { command: lastUser.command, contexts: lastUser.contexts || [] })
   }, [setChatLog, submitPrompt])
+
+  const attachContext = (kind, label, text) => {
+    setAttachedContexts(addContext(useAssistantStore.getState().attachedContexts, { kind, label, text }))
+  }
 
   const handleAttachContextChip = async (chipType) => {
     setShowAttachMenu(false)
+    const chat = currentChat()
     if (chipType === 'NOTIFS') {
       const history = useNotificationStore.getState().history || []
       if (history.length === 0) {
         showToast('No recent notifications in archive')
         return
       }
-      const summary = history.slice(0, 5).map(n => `[${n.appName || 'App'}] ${n.title}: ${n.text}`).join(' | ')
-      setTextPrompt(`Summarize and prioritize these notifications: ${summary}`)
+      const summary = history.slice(0, 5).map(n => `[${n.appName || 'App'}] ${n.title}: ${n.text}`).join('\n')
+      attachContext('NOTIFS', 'Notifications', summary)
       inputBoxRef.current?.focus()
     } else if (chipType === 'TELEMETRY') {
       try {
         const stats = await getSystemStats().catch(() => ({}))
         const st = await getScreenTimeStats().catch(() => ({}))
+        if (chat !== currentChat()) return
         const hrs = Math.floor((st?.totalScreenTimeMs || 0) / 3600000)
         const mins = Math.round(((st?.totalScreenTimeMs || 0) % 3600000) / 60000)
         const gb = (bytes) => bytes ? (bytes / 1024 ** 3).toFixed(1) : '?'
@@ -410,8 +427,9 @@ export default function Assistant({
     } else if (chipType === 'CLIPBOARD') {
       try {
         const clip = await navigator.clipboard.readText()
+        if (chat !== currentChat()) return
         if (clip && clip.trim()) {
-          setTextPrompt(`Analyze or summarize this text: "${clip.trim().slice(0, 1000)}"`)
+          attachContext('CLIPBOARD', 'Clipboard', clip.trim().slice(0, 1000))
           inputBoxRef.current?.focus()
         } else {
           showToast('Clipboard is empty')
@@ -937,6 +955,31 @@ export default function Assistant({
                   </div>
                 )}
 
+                {/* Attached Clipboard or Notification Text */}
+                {attachedContexts.map(ctx => (
+                  <div key={ctx.kind} className="flex items-start gap-2.5 px-3 py-1.5 rounded-xl bg-white/10 border border-[var(--primary-color)]/40">
+                    <span className="material-symbols-outlined text-[var(--primary-color)] text-lg">{ctx.kind === 'NOTIFS' ? 'notifications' : 'content_paste'}</span>
+                    <div className="flex-1 min-w-0 flex flex-col">
+                      <span className="text-[11px] font-mono text-white/90">{ctx.label} • Text Attached</span>
+                      <textarea
+                        rows={2}
+                        value={ctx.text}
+                        onChange={e => setAttachedContexts(attachedContexts.map(c => c.kind === ctx.kind ? { ...c, text: e.target.value } : c))}
+                        aria-label={`${ctx.label} text`}
+                        className="w-full bg-transparent text-[11.5px] text-white/75 focus:outline-none border-none resize-none overflow-y-auto leading-snug"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAttachedContexts(attachedContexts.filter(c => c.kind !== ctx.kind))}
+                      aria-label={`Remove ${ctx.label.toLowerCase()} text`}
+                      className="tap-target w-6 h-6 rounded-full bg-white/10 hover:bg-red-500/20 text-white/60 hover:text-red-400 flex items-center justify-center"
+                    >
+                      <span className="material-symbols-outlined text-xs">close</span>
+                    </button>
+                  </div>
+                ))}
+
                 {/* Fallback HTML File Inputs */}
                 <input ref={imageInputRef} type="file" accept="image/*" onChange={handleHtmlImagePick} className="hidden" />
                 <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleHtmlImagePick} className="hidden" />
@@ -1046,9 +1089,9 @@ export default function Assistant({
                       ) : (
                         <button
                           type="submit"
-                          disabled={!textPrompt.trim() && !attachedImage && !attachedFile}
+                          disabled={!canSend}
                           className={`tap-target w-9 h-9 rounded-full flex items-center justify-center transition-all shrink-0 ${
-                            (textPrompt.trim() || attachedImage || attachedFile)
+                            canSend
                               ? (isPrivateSession
                                 ? 'bg-purple-400 text-[#090414] hover:scale-105 shadow-[0_0_18px_rgba(168,85,247,0.45)]'
                                 : 'bg-[var(--primary-color)] text-[#020617] hover:scale-105 shadow-[0_0_18px_rgba(var(--primary-rgb),0.35)]')

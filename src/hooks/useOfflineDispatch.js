@@ -1,8 +1,10 @@
 import { useRef } from 'react'
-import { registerPlugin } from '@capacitor/core'
-import { launchApp, getInstalledApps, checkAndRequestPermission } from '../components/LauncherPlugin'
-
-const LauncherPlugin = registerPlugin('LauncherPlugin')
+import { callNative, getInstalledApps, checkAndRequestPermission, setAlarm, setTimer } from '../components/LauncherPlugin'
+import { describeFailure, outcomeOf } from '../utils/actionOutcome'
+import { lockedMessage } from '../utils/agentLaunch'
+import { findContact } from '../utils/contactLookup'
+import { explainNoMatch } from '../utils/contactMatch'
+import { openAppGuarded } from '../utils/lockedLaunch'
 
 const levCache = new Map()
 const levenshtein = (a, b) => {
@@ -112,9 +114,11 @@ export default function useOfflineDispatch({ appsListRef, pendingSuggestionsRef 
           let targetPackage = match ? match.packageId : (COMMON_APP_PACKAGES[rawApp] || COMMON_APP_PACKAGES[lowerApp] || params.app)
           let targetLabel = match ? match.label : params.app
 
-          let launched = await launchApp(targetPackage, targetLabel)
+          const { launched, locked } = await openAppGuarded(targetPackage, targetLabel)
 
-          if (launched) {
+          if (locked) {
+            return { response: lockedMessage(targetLabel), close: true }
+          } else if (launched) {
             return { close: true }
           } else {
             return { error: `I couldn't find or open an app called "${params.app}".` }
@@ -145,54 +149,39 @@ export default function useOfflineDispatch({ appsListRef, pendingSuggestionsRef 
           )
 
           let pkg = match ? match.packageId : params.app
-          if (action === 'uninstall') {
-            try { await LauncherPlugin.uninstallApp({ packageId: pkg }) } catch (_) { }
-          } else {
-            try { await LauncherPlugin.openAppInfo({ packageId: pkg }) } catch (_) { }
-          }
+          const res = await callNative(action === 'uninstall' ? 'uninstallApp' : 'openAppInfo', { packageId: pkg })
+          if (!res.success) return { error: describeFailure(res, `${action === 'uninstall' ? 'uninstall' : 'open the details of'} ${params.app}`) }
           return { close: true }
         }
         case 'call': {
           let number = params.name
-          let _contactName = params.name
-          try {
+          if (!/^[\d\s+\-()]+$/.test(params.name)) {
             try {
               await checkAndRequestPermission('READ_CONTACTS')
             } catch (_) { }
-            const contact = await LauncherPlugin.lookupContact({ name: params.name })
-            if (contact?.number) {
-              number = contact.number
-              _contactName = contact.name || params.name
-            }
-          } catch (_) {
-            try {
-              const multiResult = await LauncherPlugin.lookupContactMultiple({ name: params.name })
-              if (multiResult?.count > 0) {
-                const contacts = JSON.parse(multiResult.contacts)
-                pendingSuggestionsRef.current = contacts.map(c => ({ label: c.name, number: c.number }))
-                const list = contacts.map((c, i) => `${i + 1}. ${c.name}`).join(', ')
-                return {
-                  response: `I couldn't find an exact match. Did you mean: ${list}? Say a number.`,
-                  requireMoreContext: 'WAITING_FOR_CONTACT_SELECTION',
-                  keepListening: true
-                }
+            const match = await findContact(params.name)
+            const choices = (match.people || []).flatMap(p => p.numbers.map(n => ({ label: p.name, number: n }))).slice(0, 5)
+            if (match.status === 'one') {
+              number = match.number
+            } else if (choices.length > 0) {
+              pendingSuggestionsRef.current = choices
+              const isNumbers = match.status === 'numbers'
+              const list = choices.map((c, i) => `${i + 1}. ${isNumbers ? c.number : c.label}`).join(', ')
+              const lead = isNumbers ? `${choices[0].label} has several numbers.` : match.status === 'many' ? `More than one contact matches "${params.name}".` : `No contact is clearly called "${params.name}".`
+              return {
+                response: `${lead} Did you mean: ${list}? Say a number.`,
+                requireMoreContext: 'WAITING_FOR_CONTACT_SELECTION',
+                keepListening: true
               }
-            } catch (_) { }
-            const isNumber = /^[\d\s+\-()]+$/.test(params.name)
-            if (!isNumber) {
-              return { error: `I couldn't find a contact named "${params.name}".` }
+            } else {
+              return { error: explainNoMatch(params.name, match) }
             }
           }
-          try {
-            await LauncherPlugin.makeCall({ number, speaker: params.speaker })
-          } catch (e) {
-            try {
-              await LauncherPlugin.dialNumber({ number })
-            } catch (e2) {
-              return { error: `I couldn't call ${params.name}. You may need to grant phone permission.` }
-            }
+          const called = await callNative('makeCall', { number, speaker: params.speaker })
+          if (!called.success && outcomeOf(await callNative('dialNumber', { number })).status !== 'done') {
+            return { error: `I couldn't call ${params.name}. You may need to grant phone permission.` }
           }
-          return { close: true }
+          return { response: `Opening the dialer for ${params.name}.`, close: true }
         }
         case 'timer': {
           const parsed = parseInt(params.duration)
@@ -202,7 +191,8 @@ export default function useOfflineDispatch({ appsListRef, pendingSuggestionsRef 
           let secs = parsed
           if (params.unit?.startsWith('minute')) secs *= 60
           else if (params.unit?.startsWith('hour')) secs *= 3600
-          await LauncherPlugin.setTimer({ seconds: secs })
+          const res = await setTimer(secs)
+          if (!res.success) return { error: describeFailure(res, 'start the timer') }
           break
         }
         case 'alarm': {
@@ -235,7 +225,8 @@ export default function useOfflineDispatch({ appsListRef, pendingSuggestionsRef 
             }
           }
           if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
-            await LauncherPlugin.setAlarm({ hour: h, minutes: min })
+            const res = await setAlarm(h, min)
+            if (!res.success) return { error: describeFailure(res, 'set the alarm') }
           } else {
             return { error: `I couldn't understand the time "${params.time}". Try saying something like "4 pm" or "7:30 am".` }
           }
@@ -246,6 +237,7 @@ export default function useOfflineDispatch({ appsListRef, pendingSuggestionsRef 
       }
     } catch (e) {
       console.error('[Iris] dispatch error:', action, e)
+      return { error: 'Something went wrong inside IRIS, so that was not done. Try again.' }
     }
   }
 

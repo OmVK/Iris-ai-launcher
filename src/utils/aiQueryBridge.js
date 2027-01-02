@@ -11,7 +11,9 @@ import { isNanoOnly } from './backendChain'
 import { askNano, withNanoNotes } from './nanoClient'
 import { buildNanoSystem } from './nanoPrompt'
 import { getAIConfig } from '../components/LauncherPlugin'
-import { executeDeviceAgentIntent } from './aiAgentTools'
+import { runDeviceIntent } from './aiAgentTools'
+import { chatKeyOf } from './chatRuns'
+import { hasPastedText } from './commandIntent'
 import { shouldUseToolAgent, runGeminiToolAgent, runGroqToolAgent } from './irisToolAgent'
 import {
   buildMemoryPromptBlock,
@@ -85,19 +87,19 @@ async function fetchWebSearch(query) {
   }
 }
 
-function runEmbeddedOsCmds(rawText) {
-  if (!rawText || typeof rawText !== 'string') return
-  const matches = [...rawText.matchAll(/\[\[\s*CMD\s*:\s*([^\]]+)\]\]/gi)]
-  for (const m of matches) {
-    if (m[1]?.trim()) {
-      executeDeviceAgentIntent(m[1].trim()).catch(() => {})
-    }
+async function runEmbeddedOsCmds(rawText, asked) {
+  if (!asked.mayAct || !isStillAllowed(asked)) return ''
+  const failures = []
+  for (const m of String(rawText || '').matchAll(/\[\[\s*CMD\s*:\s*([^\]]+)\]\]/gi)) {
+    if (!m[1].trim() || !isStillAllowed(asked)) continue
+    const result = await runDeviceIntent(m[1].trim()).catch(() => null)
+    if (!result?.ok) failures.push(result?.reply || 'IRIS could not do that on the phone.')
   }
+  return failures.join(' ')
 }
 
-function sanitizeVoiceOutput(text, executeCmds = false) {
+function sanitizeVoiceOutput(text) {
   if (!text) return ''
-  if (executeCmds) runEmbeddedOsCmds(text)
   return stripMemoryTags(text)
     .replace(/\[\[\s*CMD\s*:[^\]]*\]\]/gi, '')
     .replace(/\[\[\s*CMD[^\]]*$/gi, '')
@@ -108,46 +110,57 @@ function sanitizeVoiceOutput(text, executeCmds = false) {
     .trim()
 }
 
-function syncVoiceTurnToAssistantStore(userPrompt, aiReply, backendUsed, rawText = '') {
+async function finishVoiceAnswer(raw, asked) {
+  const text = sanitizeVoiceOutput(raw)
+  if (!text && !/\[\[\s*CMD/i.test(raw || '')) return ''
+  return sanitizeVoiceOutput(await runEmbeddedOsCmds(raw, asked)) || text
+}
+
+export function captureChat() {
+  const state = useAssistantStore.getState()
+  return { key: chatKeyOf(state), sessionId: state.activeSessionId, isPrivate: Boolean(state.isPrivateSession) }
+}
+
+export const isSameChat = (chat) => chatKeyOf(useAssistantStore.getState()) === chat.key
+
+const isStillAllowed = (chat) => !chat.isPrivate || isSameChat(chat)
+
+function saveTurn(chat, userPrompt, reply, { idPrefix, provider, rawText }) {
+  if (!userPrompt || !reply || chat.isPrivate) return
   try {
+    const prompt = userPrompt.split('\n[REAL-TIME DEVICE OS ACTIONS')[0].trim()
+    const facts = String(rawText || '').match(/\[\[MEMORY:[^\]]+\]\]/gi) || []
+    appendConversationTurn(prompt, [reply, ...facts].join(' '))
+    const time = formatClock()
+    const now = Date.now()
+    const add = (log) => [
+      ...(log || []),
+      { id: `${idPrefix}_u_${now}`, time, sender: 'USER', text: prompt, type: 'user' },
+      { id: `${idPrefix}_a_${now + 1}`, time, sender: 'IRIS', text: reply, type: 'assistant', provider }
+    ]
     const store = useAssistantStore.getState()
-    if (!userPrompt || !aiReply) return
-    const CleanPrompt = userPrompt.split('\n[REAL-TIME DEVICE OS ACTIONS')[0].trim()
-    if (!store.isPrivateSession) {
-      appendConversationTurn(CleanPrompt, rawText || aiReply)
-      const nowTime = formatClock()
-      store.setChatLog(prev => [
-        ...prev,
-        { id: `home_u_${Date.now()}`, time: nowTime, sender: 'USER', text: CleanPrompt, type: 'user' },
-        { id: `home_a_${Date.now() + 1}`, time: nowTime, sender: 'IRIS', text: aiReply, type: 'assistant', provider: backendUsed }
-      ])
-      store.autoTitleSession(CleanPrompt)
-      store.persistSessions()
+    if (isSameChat(chat)) {
+      store.setChatLog(add)
+      store.autoTitleSession(prompt)
+    } else if (store.activeSessionId === chat.sessionId) {
+      useAssistantStore.setState({ _savedChatLog: add(store._savedChatLog) })
+    } else {
+      store.setSessions(all => all.map(s => s.id === chat.sessionId ? { ...s, log: add(s.log) } : s))
     }
+    store.persistSessions()
   } catch {}
 }
 
-export function syncActionTurnToAssistantStore(userPrompt, actionReply) {
-  try {
-    const store = useAssistantStore.getState()
-    if (!userPrompt || !actionReply) return
-    const CleanPrompt = userPrompt.split('\n[REAL-TIME DEVICE OS ACTIONS')[0].trim()
-    if (!store.isPrivateSession) {
-      appendConversationTurn(CleanPrompt, actionReply)
-      const nowTime = formatClock()
-      store.setChatLog(prev => [
-        ...prev,
-        { id: `act_u_${Date.now()}`, time: nowTime, sender: 'USER', text: CleanPrompt, type: 'user' },
-        { id: `act_a_${Date.now() + 1}`, time: nowTime, sender: 'IRIS', text: actionReply, type: 'assistant', provider: 'SYSTEM' }
-      ])
-      store.autoTitleSession(CleanPrompt)
-      store.persistSessions()
-    }
-  } catch {}
+function syncVoiceTurnToAssistantStore(chat, userPrompt, aiReply, backendUsed, rawText = '') {
+  saveTurn(chat, userPrompt, aiReply, { idPrefix: 'home', provider: backendUsed, rawText })
 }
 
-async function queryNanoVoice(prompt, onChunk, history) {
-  const { assistantPersona = 'CHAT', webSearchEnabled = false, isPrivateSession = false } = useAssistantStore.getState()
+export function syncActionTurnToAssistantStore(userPrompt, actionReply, chat = captureChat()) {
+  saveTurn(chat, userPrompt, actionReply, { idPrefix: 'act', provider: 'SYSTEM' })
+}
+
+async function queryNanoVoice(prompt, onChunk, history, asked) {
+  const { assistantPersona = 'CHAT', webSearchEnabled = false } = useAssistantStore.getState()
   const context = webSearchEnabled || assistantPersona === 'RESEARCH' ? await fetchWebSearch(prompt) : ''
   const saved = getRollingConversationHistory()
   const recent = Array.isArray(history) && history.length >= saved.length ? history : saved
@@ -155,14 +168,14 @@ async function queryNanoVoice(prompt, onChunk, history) {
     system: buildNanoSystem({ persona: assistantPersona, spoken: true }),
     prompt,
     history: recent.map(t => ({ role: t.role, text: t.text || t.content })),
-    memories: isPrivateSession ? [] : getLongTermMemories(),
+    memories: asked.isPrivate ? [] : getLongTermMemories(),
     context,
     maxTokens: 256,
   })
   const text = sanitizeVoiceOutput(answer.text)
   if (!text) throw new Error('Gemini Nano gave an empty answer. Please try again.')
   if (onChunk) onChunk(text)
-  syncVoiceTurnToAssistantStore(prompt, text, 'ONDEVICE', text)
+  syncVoiceTurnToAssistantStore(asked, prompt, text, 'ONDEVICE', text)
   return text
 }
 
@@ -182,9 +195,11 @@ async function askOpenAIStyle(provider, key, messages, timeout) {
 }
 
 export async function queryIrisAI(prompt, onChunk, history = []) {
+  const asked = { ...captureChat(), mayAct: !hasPastedText(prompt) }
+  const isPrivateSession = asked.isPrivate
   let { geminiKey, groqKey, llmBackend } = useAIStore.getState()
-  if (isNanoOnly(llmBackend)) return queryNanoVoice(prompt, onChunk, history)
-  const { assistantPersona = 'CHAT', webSearchEnabled = false, isPrivateSession = false } = useAssistantStore.getState()
+  if (isNanoOnly(llmBackend)) return queryNanoVoice(prompt, onChunk, history, asked)
+  const { assistantPersona = 'CHAT', webSearchEnabled = false } = useAssistantStore.getState()
 
   if (!geminiKey && !groqKey) {
     try {
@@ -231,7 +246,7 @@ VOICE & CONTINUITY RULES:
 - Maintain seamless multi-turn conversation continuity with the previous dialogue turns. Resolve pronouns ("it", "he", "she", "that", "there", "the second one") using recent conversation history and your Long-Term Memory Vault.
 - LONG-TERM MEMORY EXTRACTION: Whenever the user tells you a personal fact, name, relationship, preference, schedule, or asks you to remember something, silently append [[MEMORY: <concise fact about the user>]] at the very end of your response so your Memory Vault stores it permanently.
 - Never use markdown formatting (no asterisks, hashtags, or bullet symbols) since your answer is spoken aloud via TTS.
-- Whenever [REAL-TIME DEVICE OS ACTIONS EXECUTED BY IRIS] is included in the prompt, those actions have ALREADY been physically executed on the device. Confirm them naturally and never claim to be a text-only AI or in a simulated environment.
+- Whenever [REAL-TIME DEVICE OS ACTIONS EXECUTED BY IRIS] is included in the prompt, report each line exactly as it is written. Lines that say something was done have ALREADY been executed on the device, so confirm them naturally and never claim to be a text-only AI or in a simulated environment. Lines that say something could not be done, is locked or needs a permission did NOT happen, so say that with the reason and next step.
 - SELF-HEALING OS EXECUTION: If the user asks for a device/hardware action using indirect or slang phrasing (e.g. "it's dark in here", "kill the torch", "crank the sound up") and no [REAL-TIME DEVICE OS ACTIONS EXECUTED BY IRIS] tag is present, append [[CMD: <canonical command>]] at the very end of your sentence (e.g. [[CMD: turn on flashlight]], [[CMD: turn off flashlight]], [[CMD: set volume to 100%]], [[CMD: open youtube]]) and confirm it naturally.
 - Current date/time: ${new Date().toLocaleString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
 ${searchContext ? `\n${searchContext}` : ''}`
@@ -254,7 +269,10 @@ ${searchContext ? `\n${searchContext}` : ''}`
   }
 
   // NEXT-GEN: Native LLM Function-Calling ReAct OS Agent (Plan -> Tool Call -> Observe -> Answer)
-  if (shouldUseToolAgent(prompt)) {
+  if (shouldUseToolAgent(prompt) && asked.mayAct) {
+    const executeDeviceIntentFn = async (command) => isStillAllowed(asked)
+      ? runDeviceIntent(command)
+      : { handled: true, ok: false, reply: 'The private chat was closed, so nothing was done.' }
     try {
       const topBackend = chain[0]
       let agentReply = null
@@ -265,7 +283,8 @@ ${searchContext ? `\n${searchContext}` : ''}`
           model: activeModel('GEMINI'),
           systemPrompt: voiceSystemPrompt,
           userPrompt: prompt,
-          executeDeviceIntentFn: executeDeviceAgentIntent,
+          executeDeviceIntentFn,
+          isPrivate: isPrivateSession,
         })
       } else if (topBackend === 'GROQ' && groqKey) {
         await refreshModels('GROQ', groqKey)
@@ -274,7 +293,8 @@ ${searchContext ? `\n${searchContext}` : ''}`
           model: activeModel('GROQ'),
           systemPrompt: voiceSystemPrompt,
           userPrompt: prompt,
-          executeDeviceIntentFn: executeDeviceAgentIntent,
+          executeDeviceIntentFn,
+          isPrivate: isPrivateSession,
         })
       }
       if (agentReply) {
@@ -356,9 +376,9 @@ ${searchContext ? `\n${searchContext}` : ''}`
             } catch {}
           }
         }
-        const finalOut = sanitizeVoiceOutput(fullText, true)
+        const finalOut = await finishVoiceAnswer(fullText, asked)
         if (finalOut) {
-          syncVoiceTurnToAssistantStore(prompt, finalOut, 'GEMINI', fullText)
+          syncVoiceTurnToAssistantStore(asked, prompt, finalOut, 'GEMINI', fullText)
           return finalOut
         }
       }
@@ -374,15 +394,15 @@ ${searchContext ? `\n${searchContext}` : ''}`
         }
         messages.push({ role: 'user', content: prompt })
         const raw = await askOpenAIStyle(backend, openAIKeys[backend], messages, 25000)
-        const text = sanitizeVoiceOutput(raw, true)
+        const text = await finishVoiceAnswer(raw, asked)
         if (text) {
           if (onChunk) onChunk(text)
-          syncVoiceTurnToAssistantStore(prompt, text, backend, raw)
+          syncVoiceTurnToAssistantStore(asked, prompt, text, backend, raw)
           return text
         }
       }
 
-      if (backend === 'ONDEVICE') return await queryNanoVoice(prompt, onChunk, history)
+      if (backend === 'ONDEVICE') return await queryNanoVoice(prompt, onChunk, history, asked)
     } catch (e) {
       failures.push(e)
     }

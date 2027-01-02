@@ -2,6 +2,7 @@ import { stripThinking } from './modelCatalog.js'
 import { searchRAG } from '../components/RagEngine'
 import { replyToNotification } from '../components/LauncherPlugin'
 import { saveLongTermMemoryFact } from './memoryVault'
+import { matchSender } from './contactMatch'
 
 export const IRIS_TOOL_SCHEMAS = [
   {
@@ -86,7 +87,7 @@ function loadNotificationArchive() {
   }
 }
 
-async function runToolCall(name, args = {}, executeDeviceIntentFn) {
+export async function runToolCall(name, args = {}, executeDeviceIntentFn, isPrivate = false) {
   if (name === 'search_phone_data') {
     const hits = searchRAG(args.query || '', 6)
     if (hits.length === 0) return { found: false, results: [] }
@@ -118,18 +119,15 @@ async function runToolCall(name, args = {}, executeDeviceIntentFn) {
   }
 
   if (name === 'reply_to_notification') {
-    const senderQ = (args.sender || '').trim().toLowerCase()
-    const all = loadNotificationArchive()
-    const match = all.find(n =>
-      (n?.key || '').toLowerCase() === senderQ ||
-      (n?.title || '').toLowerCase().includes(senderQ) ||
-      (n?.appName || '').toLowerCase().includes(senderQ))
-    const targetKey = match?.key || match?.id || match?.packageName || args.sender
+    const { status, item, candidates } = matchSender(args.sender, loadNotificationArchive())
+    if (status === 'many') return { sent: false, error: 'Several chats match. Nothing was sent. Ask the user which one, then use its key.', candidates }
+    if (status !== 'one') return { sent: false, error: `No notification is clearly from "${args.sender || ''}". Nothing was sent.` }
     try {
-      const res = await replyToNotification(targetKey, args.message || '')
-      return { sent: Boolean(res?.success || res?.sent), to: match?.title || args.sender }
-    } catch (e) {
-      return { sent: false, error: e?.message || 'Reply failed' }
+      const res = await replyToNotification(item.key || item.id || item.packageName, args.message || '')
+      const sent = Boolean(res?.success || res?.sent)
+      return { sent, to: item.title, ...(sent ? {} : { error: 'The reply was not sent. The notification may be gone. Tell the user to open the app.' }) }
+    } catch {
+      return { sent: false, to: item.title, error: 'The reply was not sent.' }
     }
   }
 
@@ -138,12 +136,14 @@ async function runToolCall(name, args = {}, executeDeviceIntentFn) {
       return { ok: false, error: 'Device executor unavailable' }
     }
     const res = await executeDeviceIntentFn(args.command || '')
-    return res?.handled ? { ok: true, result: res.reply || 'Done' } : { ok: false, result: 'No matching device action' }
+    if (!res?.handled) return { ok: false, result: 'No matching device action. Nothing was done.' }
+    return { ok: Boolean(res.ok), result: res.reply, ...(res.ok ? {} : { instruction: 'Not everything was done. Tell the user what failed, why, and the next step.' }) }
   }
 
   if (name === 'remember_fact') {
     const fact = (args.fact || '').trim()
     if (!fact) return { saved: false }
+    if (isPrivate) return { saved: false, error: 'This is a private chat. Nothing is saved in a private chat. Tell the user.' }
     saveLongTermMemoryFact(fact)
     return { saved: true, fact }
   }
@@ -151,7 +151,7 @@ async function runToolCall(name, args = {}, executeDeviceIntentFn) {
   return { error: `Unknown tool: ${name}` }
 }
 
-export async function runGeminiToolAgent({ apiKey, model, systemPrompt, userPrompt, executeDeviceIntentFn }) {
+export async function runGeminiToolAgent({ apiKey, model, systemPrompt, userPrompt, executeDeviceIntentFn, isPrivate = false }) {
   if (!apiKey || !model) return null
   const steps = []
   const contents = [{ role: 'user', parts: [{ text: userPrompt }] }]
@@ -188,7 +188,7 @@ export async function runGeminiToolAgent({ apiKey, model, systemPrompt, userProm
     emitSteps([...steps])
 
     contents.push({ role: 'model', parts: [fnCallPart] })
-    const toolResult = await runToolCall(name, args || {}, executeDeviceIntentFn)
+    const toolResult = await runToolCall(name, args || {}, executeDeviceIntentFn, isPrivate)
     contents.push({
       role: 'user',
       parts: [{ functionResponse: { name, response: toolResult } }],
@@ -199,7 +199,7 @@ export async function runGeminiToolAgent({ apiKey, model, systemPrompt, userProm
   return null
 }
 
-export async function runGroqToolAgent({ apiKey, model, systemPrompt, userPrompt, executeDeviceIntentFn }) {
+export async function runGroqToolAgent({ apiKey, model, systemPrompt, userPrompt, executeDeviceIntentFn, isPrivate = false }) {
   if (!apiKey || !model) return null
   const steps = []
   const messages = [
@@ -239,7 +239,7 @@ export async function runGroqToolAgent({ apiKey, model, systemPrompt, userPrompt
       try { parsedArgs = JSON.parse(tc?.function?.arguments || '{}') } catch {}
       steps.push(`⚡ ${String(fnName || 'tool').replace(/_/g, ' ')}`)
       emitSteps([...steps])
-      const result = await runToolCall(fnName, parsedArgs, executeDeviceIntentFn)
+      const result = await runToolCall(fnName, parsedArgs, executeDeviceIntentFn, isPrivate)
       messages.push({
         role: 'tool',
         tool_call_id: tc.id,

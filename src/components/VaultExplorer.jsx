@@ -3,7 +3,7 @@ import ThreatLogs from './ThreatLogs'
 
 export default function VaultExplorer({
   vaultTab, setVaultTab, lockedApps, installedApps, isVaultUnlocked,
-  onToggleAppLock, onTriggerUnlock, onClose, onUnlock, onLaunchApp
+  onRemoveLock, onTriggerUnlock, onClose, onUnlock, onLaunchApp
 }) {
   return (
     <div className="fixed inset-0 bg-[#020617]/90 backdrop-blur-xl z-40 flex items-center justify-center p-4">
@@ -44,7 +44,7 @@ export default function VaultExplorer({
                       </div>
                       <div className="flex items-center gap-2">
                         <button onClick={() => onLaunchApp(app)} className="px-2.5 py-1 bg-primary-fixed-dim/15 border border-primary-fixed-dim/30 rounded text-primary-fixed-dim hover:bg-primary-fixed-dim hover:text-black font-label-caps text-[10.5px] tracking-widest transition-all">LAUNCH</button>
-                        <button onClick={() => onToggleAppLock(app.packageId)} className="px-2.5 py-1 bg-error/15 border border-error/30 rounded text-error hover:bg-error hover:text-white font-label-caps text-[10.5px] tracking-widest transition-all">DE-CRYPT</button>
+                        <button onClick={() => onRemoveLock(app)} className="px-2.5 py-1 bg-error/15 border border-error/30 rounded text-error hover:bg-error hover:text-white font-label-caps text-[10.5px] tracking-widest transition-all">DE-CRYPT</button>
                       </div>
                     </div>
                   ))}

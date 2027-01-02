@@ -3,10 +3,10 @@ import {
   dispatchMediaKey,
   getActiveMediaSession,
   addNotificationListener,
-  launchApp,
 } from '../components/LauncherPlugin'
 import PowerSaveManager from '../utils/PowerSaveManager'
 import HapticFeedback from '../utils/HapticFeedback'
+import { openAppGuarded } from '../utils/lockedLaunch'
 import { useAppsStore } from '../stores/appsStore'
 import { usePowerStore } from '../stores/powerStore'
 import useWidgetMetrics from '../hooks/useWidgetMetrics'
@@ -502,7 +502,7 @@ function Widgets({ isAppActive }) {
 
     if (targetPkg && targetPkg !== 'default') {
       const playerObj = installedPlayers.find((p) => p.packageId === targetPkg)
-      await launchApp(targetPkg, playerObj?.label || targetPkg)
+      await openAppGuarded(targetPkg, playerObj?.label || targetPkg)
     } else {
       await dispatchMediaKey('launch_default')
     }

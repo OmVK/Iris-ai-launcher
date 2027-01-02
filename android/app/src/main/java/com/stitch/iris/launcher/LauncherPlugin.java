@@ -2678,6 +2678,7 @@ public class LauncherPlugin extends Plugin {
     @PluginMethod
     public void lookupContactMultiple(PluginCall call) {
         String nameQuery = call.getString("name");
+        int limit = Math.max(1, Math.min(200, call.getInt("limit", 3)));
         if (nameQuery == null) {
             call.reject("Missing name parameter");
             return;
@@ -2705,7 +2706,7 @@ public class LauncherPlugin extends Plugin {
             
             if (cursor != null) {
                 int count = 0;
-                while (cursor.moveToNext() && count < 3) {
+                while (cursor.moveToNext() && count < limit) {
                     String name = cursor.getString(cursor.getColumnIndexOrThrow(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME));
                     String number = cursor.getString(cursor.getColumnIndexOrThrow(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER));
                     JSObject contact = new JSObject();

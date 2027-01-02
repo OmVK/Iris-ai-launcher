@@ -211,6 +211,13 @@ export default function ChatMessage({
               </div>
             )}
 
+            {Array.isArray(msg.contexts) && msg.contexts.map(ctx => (
+              <div key={ctx.kind} className="mb-2 px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-[11px]">
+                <div className="font-mono text-[var(--primary-color)]">{ctx.label}</div>
+                <div className="mt-0.5 max-h-28 overflow-y-auto break-words whitespace-pre-wrap text-white/70">{ctx.text}</div>
+              </div>
+            ))}
+
             {isIris && Array.isArray(msg.actionBadges) && msg.actionBadges.length > 0 && (
               <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
                 {msg.actionBadges.map((badge, bIdx) => (
@@ -366,7 +373,7 @@ export default function ChatMessage({
               {onEditPrompt && (
                 <button
                   type="button"
-                  onClick={(e) => { e.stopPropagation(); onEditPrompt(msg.text, index) }}
+                  onClick={(e) => { e.stopPropagation(); onEditPrompt(msg, index) }}
                   className="tap-target min-h-8 px-2 text-white/35 hover:text-[var(--primary-color)] transition-colors flex items-center gap-0.5"
                   title="Edit & Resend"
                 >

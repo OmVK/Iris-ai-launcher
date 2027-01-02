@@ -12,7 +12,7 @@ const loadInitialActivePage = () => {
   return 'home'
 }
 
-export const useAppStore = create((set) => ({
+export const useAppStore = create((set, get) => ({
   activePage: loadInitialActivePage(),
   setActivePage: (page) => {
     try {
@@ -61,16 +61,11 @@ export const useAppStore = create((set) => ({
     } catch { }
     return { lockedApps: next }
   }),
-  toggleAppLock: (packageId) => set((s) => {
-    const next = s.lockedApps.includes(packageId)
-      ? s.lockedApps.filter(p => p !== packageId)
-      : [...s.lockedApps, packageId]
-    try {
-      localStorage.setItem('iris_locked_apps', JSON.stringify(next))
-      setVaultPackages(next).catch(() => { })
-    } catch { }
-    return { lockedApps: next }
-  }),
+  setAppLocked: (packageId, locked) => {
+    if (!packageId || get().lockedApps.includes(packageId) === locked) return false
+    get().setLockedApps(list => locked ? [...list, packageId] : list.filter(p => p !== packageId))
+    return true
+  },
 
   // Arc Search
   showArcSearch: false,

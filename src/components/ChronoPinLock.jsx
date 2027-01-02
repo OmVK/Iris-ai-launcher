@@ -176,7 +176,7 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
 
   const finishUnlock = () => {
     setStatusState('GRANTED')
-    addLog("Unlocked. Opening the vault.")
+    addLog(source?.removeLock ? "Unlocked. Removing the lock." : source === 'set_pin' ? "Done." : "Unlocked. Opening the vault.")
     biometricTimeoutRef.current = setTimeout(() => {
       if (mountedRef.current && onUnlockSuccessRef.current) onUnlockSuccessRef.current()
     }, 1200)
@@ -333,10 +333,10 @@ export default function ChronoPinLock({ onUnlockSuccess, onClose, source }) {
         {/* Dynamic Chrono Lock Title */}
         <div className="text-center w-full select-none mt-2">
           <h2 className="font-label-caps text-label-caps text-primary-fixed-dim tracking-[0.25em] text-xs font-bold leading-none">
-            {mode === 'CREATE' ? 'CREATE YOUR VAULT PIN' : mode === 'CONFIRM' ? 'CONFIRM YOUR VAULT PIN' : 'UNLOCK YOUR VAULT'}
+            {mode === 'CREATE' ? 'CREATE YOUR VAULT PIN' : mode === 'CONFIRM' ? 'CONFIRM YOUR VAULT PIN' : source?.removeLock ? 'UNLOCK TO REMOVE THE LOCK' : 'UNLOCK YOUR VAULT'}
           </h2>
           <p className="font-mono-data text-[10px] text-on-surface-variant/40 tracking-wider uppercase mt-1">
-            {mode !== 'UNLOCK' ? 'CHOOSE 4 DIGITS. THIS REPLACES THE CLOCK CODE.' : usesClockCode ? 'FINGERPRINT, OR CURRENT TIME AS HHMM' : 'FINGERPRINT OR VAULT PIN'}
+            {mode !== 'UNLOCK' ? 'CHOOSE 4 DIGITS. THIS REPLACES THE CLOCK CODE.' : usesClockCode ? 'NO PIN YET: USE FINGERPRINT OR CURRENT TIME AS HHMM' : 'FINGERPRINT OR VAULT PIN'}
           </p>
         </div>
 

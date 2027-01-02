@@ -1,6 +1,8 @@
 import { formatClock } from '../utils/clockFormat.js'
 import { create } from 'zustand'
 import { getAppTheme } from '../utils/notificationColor'
+import { useAppStore } from './appStore'
+import { useAppsStore } from './appsStore'
 import { clearArchivedNotifications, deleteArchivedNotification } from '../components/LauncherPlugin'
 
 const STORAGE_KEY = 'iris_notification_history'
@@ -127,10 +129,39 @@ function formatRecord(notif, installedApps = []) {
   }
 }
 
+function cloneUserOf(item) {
+  const user = /^(\d+)\|/.exec(String(item?.key || ''))?.[1]
+  return user && user !== '0' ? user : null
+}
+
+export function notificationAppId(item, installedApps = useAppsStore.getState().installedApps) {
+  const pkg = item?.packageId || item?.packageName || ''
+  const user = cloneUserOf(item)
+  if (!user || !pkg || pkg.includes('__u')) return pkg
+  const clones = (installedApps || []).map(a => a?.packageId).filter(id => id?.startsWith(`${pkg}__u`))
+  if (clones.includes(`${pkg}__u${user}`)) return `${pkg}__u${user}`
+  return clones.length === 1 ? clones[0] : pkg
+}
+
+export function isNotificationHidden(item, lockedApps = useAppStore.getState().lockedApps, installedApps = useAppsStore.getState().installedApps) {
+  if (!Array.isArray(lockedApps) || lockedApps.length === 0) return false
+  const id = notificationAppId(item, installedApps)
+  if (lockedApps.includes(id)) return true
+  const pkg = item?.packageId || item?.packageName || ''
+  return id === pkg && Boolean(cloneUserOf(item)) && lockedApps.some(locked => locked.startsWith(`${pkg}__u`))
+}
+
+function withVisible(archive) {
+  const { lockedApps } = useAppStore.getState()
+  const { installedApps } = useAppsStore.getState()
+  const hidden = (item) => isNotificationHidden(item, lockedApps, installedApps)
+  return { archive, history: archive.some(hidden) ? archive.filter(item => !hidden(item)) : archive }
+}
+
 let activeNotificationTimer = null
 
 export const useNotificationStore = create((set, get) => ({
-  history: loadSavedHistory(),
+  ...withVisible(loadSavedHistory()),
   activeNotification: null,
   activeGlow: null,
 
@@ -139,7 +170,7 @@ export const useNotificationStore = create((set, get) => ({
 
     const clearedAt = getClearedAt()
     const deletedSigs = getDeletedSigs()
-    const existing = get().history
+    const existing = get().archive
     const bySignature = new Map()
 
     for (const item of existing) {
@@ -214,7 +245,7 @@ export const useNotificationStore = create((set, get) => ({
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed))
       } catch { }
-      set({ history: trimmed })
+      set(withVisible(trimmed))
     }
   },
 
@@ -227,7 +258,7 @@ export const useNotificationStore = create((set, get) => ({
 
     if (!pkg && !title && !text) return
 
-    const existing = get().history
+    const existing = get().archive
     const now = Date.now()
 
     if (isDeletedMessageText(text)) {
@@ -240,7 +271,7 @@ export const useNotificationStore = create((set, get) => ({
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
         } catch { }
-        set({ history: updated })
+        set(withVisible(updated))
         return
       }
     }
@@ -255,7 +286,7 @@ export const useNotificationStore = create((set, get) => ({
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
         } catch { }
-        set({ history: updated })
+        set(withVisible(updated))
       }
       return
     }
@@ -272,9 +303,9 @@ export const useNotificationStore = create((set, get) => ({
       popupsEnabled = localStorage.getItem('iris_notif_popups_enabled') !== 'false'
     } catch { }
 
-    if (options?.popBanner !== false && popupsEnabled) {
+    if (options?.popBanner !== false && popupsEnabled && !isNotificationHidden(record)) {
       set({
-        history: updated,
+        ...withVisible(updated),
         activeNotification: record,
         activeGlow: { color: record.color, glow: record.glow }
       })
@@ -285,7 +316,7 @@ export const useNotificationStore = create((set, get) => ({
         activeNotificationTimer = null
       }, 4500)
     } else {
-      set({ history: updated })
+      set(withVisible(updated))
     }
   },
 
@@ -299,7 +330,7 @@ export const useNotificationStore = create((set, get) => ({
 
   deleteHistoryItem: (id) => {
     if (!id) return
-    const current = get().history
+    const current = get().archive
     const target = current.find(item => item.id === id)
     const targetSig = target ? `${target.packageId}|${target.title}|${target.text}` : null
     const targetRawSig = target?.rawSig || null
@@ -312,7 +343,7 @@ export const useNotificationStore = create((set, get) => ({
 
     const active = get().activeNotification
     const clearActive = active && active.id === id
-    set(clearActive ? { history: next, activeNotification: null, activeGlow: null } : { history: next })
+    set(clearActive ? { ...withVisible(next), activeNotification: null, activeGlow: null } : withVisible(next))
 
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
@@ -339,25 +370,34 @@ export const useNotificationStore = create((set, get) => ({
       activeNotificationTimer = null
     }
     const now = Date.now()
+    const kept = get().archive.filter(item => isNotificationHidden(item))
     try {
-      localStorage.setItem(STORAGE_KEY, '[]')
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(kept))
       localStorage.setItem(CLEARED_AT_KEY, String(now))
       localStorage.setItem(DELETED_SIGS_KEY, '[]')
     } catch { }
-    set({ history: [], activeNotification: null, activeGlow: null })
+    set({ ...withVisible(kept), activeNotification: null, activeGlow: null })
     clearArchivedNotifications()
   }
 }))
 
 export default useNotificationStore
 
+const refreshVisible = () => {
+  const { archive, activeNotification, dismissActive } = useNotificationStore.getState()
+  useNotificationStore.setState(withVisible(archive))
+  if (activeNotification && isNotificationHidden(activeNotification)) dismissActive()
+}
+useAppStore.subscribe((s, prev) => { if (s.lockedApps !== prev.lockedApps) refreshVisible() })
+useAppsStore.subscribe((s, prev) => { if (s.installedApps !== prev.installedApps && useAppStore.getState().lockedApps.length > 0) refreshVisible() })
+
 if (typeof window !== 'undefined') {
   window.addEventListener('IRIS_SECURE_VAULT_HYDRATED', () => {
     const saved = loadSavedHistory()
     if (saved.length === 0) return
     useNotificationStore.setState((s) => {
-      const known = new Set(s.history.map((n) => n.id))
-      return { history: [...s.history, ...saved.filter((n) => n && !known.has(n.id))].slice(0, MAX_HISTORY) }
+      const known = new Set(s.archive.map((n) => n.id))
+      return withVisible([...s.archive, ...saved.filter((n) => n && !known.has(n.id))].slice(0, MAX_HISTORY))
     })
   }, { once: true })
 }

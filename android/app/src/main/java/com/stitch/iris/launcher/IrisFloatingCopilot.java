@@ -4378,64 +4378,166 @@ public class IrisFloatingCopilot {
     }
 
     // SUPERPOWER 1: Universal Autonomous Multi-Step App & OS Action Agent ("Do It For Me" Mode)
-    private static String lookupContactPhoneNumber(Context ctx, String contactName) {
-        if (ctx == null || contactName == null || contactName.trim().isEmpty()) return null;
+    private static List<ContactMatcher.Entry> readContactEntries(Context ctx) {
         if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_CONTACTS)
                 != PackageManager.PERMISSION_GRANTED) {
             return null;
         }
-        String query = contactName.trim().toLowerCase(java.util.Locale.ROOT);
-        android.database.Cursor cursor = null;
+        try (android.database.Cursor cursor = ctx.getContentResolver().query(
+                android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{
+                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                        android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                        android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+                        android.provider.ContactsContract.CommonDataKinds.Phone.TYPE,
+                        android.provider.ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY
+                },
+                null, null, null
+        )) {
+            if (cursor == null) return null;
+            List<ContactMatcher.Entry> entries = new ArrayList<>();
+            while (cursor.moveToNext()) {
+                String name = cursor.getString(1);
+                String number = cursor.getString(2);
+                if (name == null || number == null) continue;
+                int type = cursor.getInt(3);
+                boolean mobile = type == android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE
+                        || type == android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_WORK_MOBILE;
+                entries.add(new ContactMatcher.Entry(cursor.getString(0), name, number, mobile, cursor.getInt(4) != 0));
+            }
+            return entries;
+        } catch (Exception e) {
+            Log.w(TAG, "Contacts could not be read", e);
+            return null;
+        }
+    }
+
+    private static String toWhatsAppNumber(String number) {
+        String digits = number.replaceAll("[^0-9+]", "");
+        if (digits.startsWith("+")) {
+            return digits.substring(1);
+        }
+        if (digits.length() == 10) {
+            String country = java.util.Locale.getDefault().getCountry();
+            if ("IN".equalsIgnoreCase(country)) return "91" + digits;
+            if ("US".equalsIgnoreCase(country) || "CA".equalsIgnoreCase(country)) return "1" + digits;
+        }
+        return digits;
+    }
+
+    private static String findWhatsAppPackage(Context ctx) {
+        PackageManager pm = ctx.getPackageManager();
+        if (pm.getLaunchIntentForPackage("com.whatsapp") != null) return "com.whatsapp";
+        if (pm.getLaunchIntentForPackage("com.whatsapp.w4b") != null) return "com.whatsapp.w4b";
+        return null;
+    }
+
+    private static String lockedAppMessage(Context ctx, String pkg) {
+        if (pkg == null) return null;
+        Set<String> live = LauncherPlugin.getVaultPackages();
+        boolean locked = live != null && live.contains(pkg);
+        if (!locked) {
+            locked = ctx.getSharedPreferences(IrisNotificationListenerService.PREFS_NAME, Context.MODE_PRIVATE)
+                    .getStringSet(IrisNotificationListenerService.KEY_LOCKED_PACKAGES, Collections.emptySet())
+                    .contains(pkg);
+        }
+        if (!locked) return null;
+        String label = pkg;
         try {
-            cursor = ctx.getContentResolver().query(
-                    android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                    new String[]{
-                            android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                            android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER
-                    },
-                    null, null, null
-            );
-            String bestNumber = null;
-            int bestScore = 0;
-            if (cursor != null) {
-                int nameIdx = cursor.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
-                int numIdx = cursor.getColumnIndex(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER);
-                while (cursor.moveToNext()) {
-                    String name = nameIdx >= 0 ? cursor.getString(nameIdx) : null;
-                    String number = numIdx >= 0 ? cursor.getString(numIdx) : null;
-                    if (name == null || number == null) continue;
-                    String lowerName = name.trim().toLowerCase(java.util.Locale.ROOT);
-                    int score = 0;
-                    if (lowerName.equals(query)) score = 100;
-                    else if (lowerName.startsWith(query + " ") || lowerName.endsWith(" " + query)) score = 85;
-                    else if (lowerName.startsWith(query)) score = 75;
-                    else if (lowerName.contains(query)) score = 60;
-                    if (score > bestScore) {
-                        bestScore = score;
-                        bestNumber = number;
-                        if (score == 100) break;
-                    }
+            PackageManager pm = ctx.getPackageManager();
+            label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Exception ignored) {}
+        return label + " is locked. Open it from IRIS with your PIN.";
+    }
+
+    private static String refuse(boolean[] refused, String message) {
+        refused[0] = true;
+        return message;
+    }
+
+    private static String startUnlessLocked(Context ctx, Intent intent, String startedMessage, boolean[] refused) {
+        String pkg = intent.getPackage();
+        if (pkg == null) {
+            android.content.pm.ResolveInfo target = ctx.getPackageManager().resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
+            if (target != null && target.activityInfo != null) pkg = target.activityInfo.packageName;
+        }
+        String locked = lockedAppMessage(ctx, pkg);
+        if (locked != null) return refuse(refused, locked);
+        ctx.startActivity(intent);
+        return startedMessage;
+    }
+
+    private static String startWhatsAppMessage(Context ctx, String spokenName, String spokenBody, boolean nameMayContinue, boolean autoSend, boolean[] refused) {
+        final IrisFloatingCopilot copilot = getInstance();
+        final String waPkg = findWhatsAppPackage(ctx);
+        String locked = lockedAppMessage(ctx, waPkg);
+        if (locked != null) return refuse(refused, locked);
+
+        List<ContactMatcher.Entry> contacts = readContactEntries(ctx);
+        String name = spokenName;
+        String body = spokenBody;
+        ContactMatcher.Result found = null;
+        if (contacts != null) {
+            found = ContactMatcher.match(name, contacts);
+            String[] bodyWords = spokenBody.split("\\s+");
+            for (int extra = Math.min(2, bodyWords.length - 1); nameMayContinue && extra > 0; extra--) {
+                String longerName = spokenName + " " + String.join(" ", java.util.Arrays.copyOfRange(bodyWords, 0, extra));
+                ContactMatcher.Result longer = ContactMatcher.match(longerName, contacts);
+                if (longer.kind != ContactMatcher.Kind.NONE) {
+                    found = longer;
+                    name = longerName;
+                    body = String.join(" ", java.util.Arrays.copyOfRange(bodyWords, extra, bodyWords.length));
+                    break;
                 }
-            }
-            if (bestNumber != null) {
-                String digits = bestNumber.replaceAll("[^0-9+]", "");
-                if (digits.startsWith("+")) {
-                    return digits.substring(1);
-                }
-                if (digits.length() == 10) {
-                    String country = java.util.Locale.getDefault().getCountry();
-                    if ("IN".equalsIgnoreCase(country)) return "91" + digits;
-                    if ("US".equalsIgnoreCase(country) || "CA".equalsIgnoreCase(country)) return "1" + digits;
-                }
-                return digits;
-            }
-        } catch (Exception ignored) {
-        } finally {
-            if (cursor != null) {
-                try { cursor.close(); } catch (Exception ignored) {}
             }
         }
-        return null;
+
+        final String finalBody = body;
+        String problem = null;
+        if (waPkg == null) {
+            problem = "WhatsApp is not installed.";
+        } else if (found != null && found.kind == ContactMatcher.Kind.SEVERAL) {
+            problem = "More than one contact matches " + name + ": " + ContactMatcher.describe(found.names) + ". Nothing was sent. Say the full name.";
+        } else if (found != null && found.kind == ContactMatcher.Kind.CLEAR && found.number == null) {
+            problem = found.name + " has several numbers and I can't tell which one to use. Nothing was sent.";
+        } else if (copilot == null && found == null) {
+            problem = "I can't read your contacts, so I can't find " + name + ". Nothing was sent.";
+        } else if (copilot == null && found.kind == ContactMatcher.Kind.NONE) {
+            problem = "No contact is named " + name + ". Nothing was sent.";
+        }
+        if (problem != null) {
+            if (copilot != null) {
+                copilot.mainHandler.post(() -> copilot.copyToClipboard(finalBody));
+                problem += " I copied your message to the clipboard.";
+            }
+            return refuse(refused, problem);
+        }
+
+        final boolean clear = found != null && found.kind == ContactMatcher.Kind.CLEAR;
+        final String contact = clear ? found.name : name;
+        final String phone = clear ? toWhatsAppNumber(found.number) : null;
+        if (copilot != null) {
+            final String note = found != null && !clear ? "No contact is named " + name + ". " : "";
+            final boolean maySend = autoSend && note.isEmpty();
+            copilot.mainHandler.post(() -> copilot.runAutonomousWhatsAppFlow(waPkg, contact, phone, finalBody, maySend, note));
+            return note.isEmpty()
+                    ? "Opening WhatsApp to message " + contact + "."
+                    : note + "Looking for a WhatsApp chat with that name. I won't send anything.";
+        }
+        try {
+            return startUnlessLocked(ctx, buildWhatsAppChatIntent(waPkg, phone, finalBody),
+                    "Opened WhatsApp for " + contact + " with your message ready. Nothing was sent yet.", refused);
+        } catch (Exception e) {
+            return refuse(refused, "WhatsApp could not be opened. Nothing was sent.");
+        }
+    }
+
+    private static Intent buildWhatsAppChatIntent(String waPkg, String phone, String body) throws Exception {
+        String waUrl = "https://api.whatsapp.com/send?phone=" + phone + "&text=" + URLEncoder.encode(body, "UTF-8");
+        Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(waUrl));
+        intent.setPackage(waPkg);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return intent;
     }
 
     private static String findInstalledPackageByAppName(Context ctx, String appQuery) {
@@ -4466,6 +4568,10 @@ public class IrisFloatingCopilot {
     }
 
     public static String executeAutonomousCommandStatic(Context ctx, final String rawInput) {
+        return executeAutonomousCommand(ctx, rawInput, new boolean[1]);
+    }
+
+    private static String executeAutonomousCommand(Context ctx, final String rawInput, final boolean[] refused) {
         if (ctx == null || rawInput == null || rawInput.trim().isEmpty()) return null;
         final String cleanInput = rawInput.trim()
                 .replaceAll("(?i)\\bwhats\\s+app\\b", "whatsapp")
@@ -4480,6 +4586,7 @@ public class IrisFloatingCopilot {
         //    - "open whatsapp and text Rahul how are you"
         String waContact = null;
         String waBody = null;
+        boolean waNameMayContinue = false;
         boolean waAutoSend = cleanInput.matches("(?i).*\\b(?:and\\s+send|send\\s+it)\\s*[.!]?$")
                 || cleanInput.matches("(?i)^send\\s+.*");
 
@@ -4499,6 +4606,7 @@ public class IrisFloatingCopilot {
         if (waDirectEnd.find()) {
             waContact = waDirectEnd.group(1).trim();
             waBody = waDirectEnd.group(2).trim();
+            waNameMayContinue = cleanInput.substring(waDirectEnd.end(1), waDirectEnd.start(2)).trim().isEmpty();
         } else if (waSendTo.find()) {
             waBody = waSendTo.group(1).trim();
             waContact = waSendTo.group(2).trim();
@@ -4508,30 +4616,15 @@ public class IrisFloatingCopilot {
         } else if (waOpenFirst.find()) {
             waContact = waOpenFirst.group(1).trim();
             waBody = waOpenFirst.group(2).trim();
+            waNameMayContinue = cleanInput.substring(waOpenFirst.end(1), waOpenFirst.start(2)).trim().isEmpty();
         }
 
         if (waContact != null && waBody != null && !waBody.isEmpty()) {
             waBody = waBody.replaceAll("(?i)\\s+(?:on|in)\\s+whatsapp\\s*$", "")
                     .replaceAll("(?i)\\s+and\\s+send\\s*[.!]?$", "")
                     .trim();
-            final String finalContact = waContact;
-            final String finalBody = waBody;
-            final boolean finalAutoSend = waAutoSend;
-            IrisFloatingCopilot copilot = getInstance();
-            if (copilot != null) {
-                copilot.mainHandler.post(() -> copilot.runAutonomousWhatsAppFlow(finalContact, finalBody, finalAutoSend));
-                return "Opening WhatsApp to message " + finalContact + ".";
-            }
-            // Direct deep-link even if Accessibility service isn't running
-            String phone = lookupContactPhoneNumber(ctx, finalContact);
-            if (phone != null && !phone.isEmpty()) {
-                try {
-                    String waUrl = "https://api.whatsapp.com/send?phone=" + phone + "&text=" + URLEncoder.encode(finalBody, "UTF-8");
-                    Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(waUrl));
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    ctx.startActivity(intent);
-                    return "Opened WhatsApp chat with " + finalContact + " with your message ready.";
-                } catch (Exception ignored) {}
+            if (!waBody.isEmpty()) {
+                return startWhatsAppMessage(ctx, waContact, waBody, waNameMayContinue, waAutoSend, refused);
             }
         }
 
@@ -4543,22 +4636,22 @@ public class IrisFloatingCopilot {
             final String q = (ytMatcher.group(1) != null ? ytMatcher.group(1) : ytMatcher.group(2)).trim();
             final boolean autoPlay = cleanInput.toLowerCase(java.util.Locale.ROOT).contains("play ");
             IrisFloatingCopilot copilot = getInstance();
+            String lockedYouTube = lockedAppMessage(ctx, "com.google.android.youtube");
+            if (lockedYouTube != null) return refuse(refused, lockedYouTube);
             if (copilot != null) {
                 copilot.mainHandler.post(() -> copilot.runAutonomousYouTubeFlow(q, autoPlay));
-                return (autoPlay ? "Playing " : "Searching YouTube for ") + q + ".";
+                return "Searching YouTube for " + q + ".";
             }
             try {
                 Intent ytIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/results?search_query=" + URLEncoder.encode(q, "UTF-8")));
                 ytIntent.setPackage("com.google.android.youtube");
                 ytIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(ytIntent);
-                return "Searching YouTube for " + q + ".";
+                return startUnlessLocked(ctx, ytIntent, "Searching YouTube for " + q + ".", refused);
             } catch (Exception e) {
                 try {
                     Intent webYt = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/results?search_query=" + URLEncoder.encode(q, "UTF-8")));
                     webYt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    ctx.startActivity(webYt);
-                    return "Searching YouTube for " + q + ".";
+                    return startUnlessLocked(ctx, webYt, "Searching YouTube for " + q + ".", refused);
                 } catch (Exception ignored) {}
             }
         }
@@ -4574,14 +4667,12 @@ public class IrisFloatingCopilot {
                 spIntent.setPackage("com.spotify.music");
                 spIntent.putExtra(android.app.SearchManager.QUERY, q);
                 spIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(spIntent);
-                return "Playing " + q + " on Spotify.";
+                return startUnlessLocked(ctx, spIntent, "Playing " + q + " on Spotify.", refused);
             } catch (Exception e) {
                 try {
                     Intent spUri = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("spotify:search:" + URLEncoder.encode(q, "UTF-8")));
                     spUri.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    ctx.startActivity(spUri);
-                    return "Searching Spotify for " + q + ".";
+                    return startUnlessLocked(ctx, spUri, "Searching Spotify for " + q + ".", refused);
                 } catch (Exception ignored) {}
             }
         }
@@ -4602,8 +4693,7 @@ public class IrisFloatingCopilot {
                 Intent mapIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uriStr));
                 mapIntent.setPackage("com.google.android.apps.maps");
                 mapIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(mapIntent);
-                return (isNav ? "Starting Google Maps navigation to " : "Searching Google Maps for ") + place + ".";
+                return startUnlessLocked(ctx, mapIntent, (isNav ? "Starting Google Maps navigation to " : "Searching Google Maps for ") + place + ".", refused);
             } catch (Exception ignored) {}
         }
 
@@ -4616,8 +4706,7 @@ public class IrisFloatingCopilot {
             try {
                 Intent webIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com/search?q=" + URLEncoder.encode(q, "UTF-8")));
                 webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(webIntent);
-                return "Searching Google for " + q + ".";
+                return startUnlessLocked(ctx, webIntent, "Searching Google for " + q + ".", refused);
             } catch (Exception ignored) {}
         }
 
@@ -4630,8 +4719,7 @@ public class IrisFloatingCopilot {
             try {
                 Intent psIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://search?q=" + URLEncoder.encode(q, "UTF-8")));
                 psIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(psIntent);
-                return "Searching Play Store for " + q + ".";
+                return startUnlessLocked(ctx, psIntent, "Searching Play Store for " + q + ".", refused);
             } catch (Exception ignored) {}
         }
 
@@ -4648,8 +4736,7 @@ public class IrisFloatingCopilot {
                         : "https://www.amazon.in/s?k=" + URLEncoder.encode(q, "UTF-8");
                 Intent shopIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
                 shopIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(shopIntent);
-                return "Searching " + store + " for " + q + ".";
+                return startUnlessLocked(ctx, shopIntent, "Searching " + store + " for " + q + ".", refused);
             } catch (Exception ignored) {}
         }
 
@@ -4667,8 +4754,7 @@ public class IrisFloatingCopilot {
                     if (!subject.isEmpty()) mailIntent.putExtra(Intent.EXTRA_SUBJECT, subject);
                     if (!body.isEmpty()) mailIntent.putExtra(Intent.EXTRA_TEXT, body);
                     mailIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    ctx.startActivity(mailIntent);
-                    return "Opened email compose for " + recipient + ".";
+                    return startUnlessLocked(ctx, mailIntent, "Opened email compose for " + recipient + ".", refused);
                 } catch (Exception ignored) {}
             }
         }
@@ -4684,8 +4770,7 @@ public class IrisFloatingCopilot {
                 String tgUrl = "https://t.me/" + URLEncoder.encode(user, "UTF-8") + "?text=" + URLEncoder.encode(msg, "UTF-8");
                 Intent tgIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(tgUrl));
                 tgIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(tgIntent);
-                return "Opening Telegram chat with " + user + ".";
+                return startUnlessLocked(ctx, tgIntent, "Opening the Telegram username @" + user + ". Check that it is the right person before you send.", refused);
             } catch (Exception ignored) {}
         }
 
@@ -4702,8 +4787,7 @@ public class IrisFloatingCopilot {
                         : "https://www.swiggy.com/search?query=" + URLEncoder.encode(q, "UTF-8");
                 Intent foodIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
                 foodIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(foodIntent);
-                return "Searching " + app + " for " + q + ".";
+                return startUnlessLocked(ctx, foodIntent, "Searching " + app + " for " + q + ".", refused);
             } catch (Exception ignored) {}
         }
 
@@ -4716,8 +4800,7 @@ public class IrisFloatingCopilot {
             try {
                 Intent xIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://x.com/search?q=" + URLEncoder.encode(q, "UTF-8")));
                 xIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(xIntent);
-                return "Searching X for " + q + ".";
+                return startUnlessLocked(ctx, xIntent, "Searching X for " + q + ".", refused);
             } catch (Exception ignored) {}
         }
 
@@ -4731,8 +4814,7 @@ public class IrisFloatingCopilot {
                 String uberUrl = "https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[formatted_address]=" + URLEncoder.encode(dest, "UTF-8");
                 Intent uberIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uberUrl));
                 uberIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(uberIntent);
-                return "Opening Uber ride to " + dest + ".";
+                return startUnlessLocked(ctx, uberIntent, "Opening Uber ride to " + dest + ".", refused);
             } catch (Exception ignored) {}
         }
 
@@ -4746,6 +4828,8 @@ public class IrisFloatingCopilot {
             final String pkg = findInstalledPackageByAppName(ctx, appName);
             if (pkg != null) {
                 IrisFloatingCopilot copilot = getInstance();
+                String locked = lockedAppMessage(ctx, pkg);
+                if (locked != null) return refuse(refused, locked);
                 if (copilot != null) {
                     copilot.mainHandler.post(() -> copilot.runGenericAppSearchFlow(pkg, appName, q));
                     return "Opening " + appName + " and searching for " + q + ".";
@@ -4757,47 +4841,81 @@ public class IrisFloatingCopilot {
     }
 
     public boolean tryExecuteAutonomousAgentCommand(final String cleanInput) {
-        String res = executeAutonomousCommandStatic(service, cleanInput);
+        final boolean[] refused = new boolean[1];
+        String res = executeAutonomousCommand(service, cleanInput, refused);
         if (res != null) {
             mainHandler.post(() -> {
                 if (auroraAiResponseView != null) {
                     auroraAiResponseView.setVisibility(View.VISIBLE);
-                    auroraAiResponseView.setText("⚡ " + res);
+                    auroraAiResponseView.setText(refused[0] ? res : "⚡ " + res);
                 }
+                if (refused[0] && auroraStatusBadge != null) auroraStatusBadge.setText("READY");
                 morphTopIslandToState(true, false);
+                if (refused[0]) speakAuroraText(res, "AURORA_AGENT_REFUSED");
             });
             return true;
         }
         return false;
     }
 
+    private void finishAgentFlow(String badge, String shown, String spoken, String utteranceId) {
+        if (auroraStatusBadge != null) auroraStatusBadge.setText(badge);
+        if (auroraAiResponseView != null) {
+            auroraAiResponseView.setVisibility(View.VISIBLE);
+            auroraAiResponseView.setText(shown);
+        }
+        morphTopIslandToState(true, false);
+        speakAuroraText(spoken, utteranceId);
+    }
+
+    private void finishGenericSearch(boolean searched, String message) {
+        finishAgentFlow(searched ? "✓ DONE" : "READY", searched ? "✓ " + message : message, message, "AURORA_GENERIC_SEARCH");
+    }
+
     private void runGenericAppSearchFlow(final String targetPkg, final String appName, final String query) {
         try {
             Intent launch = service.getPackageManager().getLaunchIntentForPackage(targetPkg);
-            if (launch == null) return;
+            if (launch == null) {
+                finishGenericSearch(false, appName + " could not be opened.");
+                return;
+            }
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             service.startActivity(launch);
+        } catch (Exception e) {
+            finishGenericSearch(false, appName + " could not be opened.");
+            return;
+        }
+        mainHandler.postDelayed(() -> {
+            if (!targetPkg.equals(currentPackage)) {
+                finishGenericSearch(false, appName + " did not open in time, so I did not search.");
+                return;
+            }
+            clickSearchControlInCurrentApp();
             mainHandler.postDelayed(() -> {
-                if (!targetPkg.equals(currentPackage)) return;
-                clickSearchControlInCurrentApp();
+                if (!targetPkg.equals(currentPackage)) {
+                    finishGenericSearch(false, appName + " is no longer open, so I did not search.");
+                    return;
+                }
+                lastTargetInputNode = null;
+                if (!injectText(query)) {
+                    finishGenericSearch(false, "Opened " + appName + ", but I could not find its search box. I copied " + query + " to the clipboard.");
+                    return;
+                }
                 mainHandler.postDelayed(() -> {
-                    if (!targetPkg.equals(currentPackage)) return;
-                    injectText(query);
-                    copyToClipboard(query);
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        mainHandler.postDelayed(() -> {
-                            try {
-                                AccessibilityNodeInfo focused = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-                                if (focused != null) {
-                                    focused.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
-                                }
-                            } catch (Exception ignored) {}
-                        }, 250L);
+                    boolean submitted = false;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && targetPkg.equals(currentPackage)) {
+                        try {
+                            AccessibilityNodeInfo focused = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                            submitted = focused != null
+                                    && focused.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+                        } catch (Exception ignored) {}
                     }
-                    speakAuroraText("Searched " + appName + " for " + query + ".", "AURORA_GENERIC_SEARCH");
-                }, 600L);
-            }, 1300L);
-        } catch (Exception ignored) {}
+                    finishGenericSearch(submitted, submitted
+                            ? "Searched " + appName + " for " + query + "."
+                            : "Typed " + query + " in " + appName + ". Press Enter to search.");
+                }, 250L);
+            }, 600L);
+        }, 1300L);
     }
 
     private boolean clickSearchControlInCurrentApp() {
@@ -4825,20 +4943,32 @@ public class IrisFloatingCopilot {
         return false;
     }
 
-    private boolean clickWhatsAppSendButton(String waPkg) {
+    private AccessibilityNodeInfo findWhatsAppNode(String waPkg, String id) {
         try {
             AccessibilityNodeInfo root = service.getRootInActiveWindow();
-            if (root == null) return false;
-            List<AccessibilityNodeInfo> byId = root.findAccessibilityNodeInfosByViewId(waPkg + ":id/send");
-            if (byId != null && !byId.isEmpty()) {
-                AccessibilityNodeInfo btn = byId.get(0);
-                if (btn != null && btn.isVisibleToUser() && btn.isEnabled()) {
-                    return btn.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            if (root == null || !waPkg.contentEquals(root.getPackageName() != null ? root.getPackageName() : "")) return null;
+            List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByViewId(waPkg + ":id/" + id);
+            if (nodes != null) {
+                for (AccessibilityNodeInfo node : nodes) {
+                    if (node != null && node.isVisibleToUser()) return node;
                 }
             }
-            return clickNodeMatchingText("Send");
         } catch (Exception ignored) {}
-        return false;
+        return null;
+    }
+
+    private String readWhatsAppChatTitle(String waPkg) {
+        AccessibilityNodeInfo title = findWhatsAppNode(waPkg, "conversation_contact_name");
+        return title != null && title.getText() != null ? title.getText().toString().trim() : null;
+    }
+
+    private boolean pressWhatsAppSend(String waPkg, String chatName, String messageBody) {
+        if (!ContactMatcher.sameName(chatName, readWhatsAppChatTitle(waPkg))) return false;
+        AccessibilityNodeInfo entry = findWhatsAppNode(waPkg, "entry");
+        if (entry == null || entry.getText() == null
+                || !entry.getText().toString().trim().equals(messageBody.trim())) return false;
+        AccessibilityNodeInfo send = findWhatsAppNode(waPkg, "send");
+        return send != null && send.isEnabled() && send.performAction(AccessibilityNodeInfo.ACTION_CLICK);
     }
 
     private void runAutonomousYouTubeFlow(final String query, final boolean autoPlay) {
@@ -4854,34 +4984,41 @@ public class IrisFloatingCopilot {
             Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(ytUrl));
             intent.setPackage("com.google.android.youtube");
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            boolean startedApp = true;
             try {
                 service.startActivity(intent);
             } catch (Exception fallbackEx) {
+                startedApp = false;
                 Intent webIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(ytUrl));
                 webIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 service.startActivity(webIntent);
             }
+            final boolean openedInApp = startedApp;
 
             mainHandler.postDelayed(() -> {
-                if (autoPlay && "com.google.android.youtube".equals(currentPackage)) {
-                    clickFirstYouTubeVideoResult();
+                boolean inFront = "com.google.android.youtube".equals(currentPackage);
+                if (openedInApp && !inFront) {
+                    finishAgentFlow("READY", "YouTube did not open in time for “" + query + "”.",
+                            "YouTube did not open in time.", "AURORA_YT");
+                    return;
                 }
-                if (auroraStatusBadge != null) auroraStatusBadge.setText("✓ DONE");
-                if (auroraAiResponseView != null) {
-                    auroraAiResponseView.setText((autoPlay ? "▶ Playing “" : "✓ YouTube results for “") + query + "”.");
+                if (autoPlay && inFront && clickFirstYouTubeVideoResult()) {
+                    finishAgentFlow("✓ DONE", "▶ Playing “" + query + "”.", "Playing " + query + ".", "AURORA_YT");
+                    return;
                 }
-                morphTopIslandToState(true, false);
-                speakAuroraText((autoPlay ? "Playing " : "Here are the YouTube results for ") + query + ".", "AURORA_YT");
+                String hint = autoPlay ? " I could not start a video, so tap one to play it." : "";
+                finishAgentFlow("✓ DONE", "✓ YouTube results for “" + query + "”." + hint,
+                        "Here are the YouTube results for " + query + "." + hint, "AURORA_YT");
             }, 1600L);
         } catch (Exception e) {
-            if (auroraAiResponseView != null) auroraAiResponseView.setText("Could not launch YouTube: " + e.getMessage());
+            finishAgentFlow("READY", "Could not launch YouTube: " + e.getMessage(), "YouTube could not be opened.", "AURORA_YT");
         }
     }
 
-    private void clickFirstYouTubeVideoResult() {
+    private boolean clickFirstYouTubeVideoResult() {
         try {
             AccessibilityNodeInfo root = service.getRootInActiveWindow();
-            if (root == null) return;
+            if (root == null) return false;
             DisplayMetrics dm = service.getResources().getDisplayMetrics();
             int minTop = dpToPx(130);
             int maxTop = (dm.heightPixels > 0 ? dm.heightPixels : 2200) * 2 / 3;
@@ -4897,8 +5034,7 @@ public class IrisFloatingCopilot {
                         && r.top >= minTop && r.top <= maxTop && r.height() >= dpToPx(80)) {
                     String d = desc.toString().toLowerCase(java.util.Locale.ROOT);
                     if (d.contains("minute") || d.contains("second") || d.contains("views") || d.contains("ago") || d.contains("play video")) {
-                        node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                        return;
+                        return node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
                     }
                 }
                 for (int i = 0; i < node.getChildCount(); i++) {
@@ -4906,9 +5042,23 @@ public class IrisFloatingCopilot {
                 }
             }
         } catch (Exception ignored) {}
+        return false;
     }
 
-    private void runAutonomousWhatsAppFlow(final String contactName, final String messageBody, final boolean autoSend) {
+    private void finishWhatsAppFlow(boolean sent, boolean ready, String messageBody, String shown, String spoken) {
+        lastAuroraDraftReply = messageBody;
+        copyToClipboard(messageBody);
+        if (ready && auroraInjectButton != null) auroraInjectButton.setVisibility(View.VISIBLE);
+        finishAgentFlow(sent ? "✓ SENT" : (ready ? "✓ READY" : "READY"), shown, spoken, "AURORA_WA_DONE");
+    }
+
+    private void stopWhatsAppFlow(String messageBody, String reason) {
+        finishWhatsAppFlow(false, false, messageBody, "📋 " + reason + " Nothing was sent. Message copied.",
+                reason + " Nothing was sent. I copied your message.");
+    }
+
+    private void runAutonomousWhatsAppFlow(final String waPkg, final String contactName, final String phone,
+                                           final String messageBody, final boolean autoSend, final String note) {
         if (auroraStatusBadge != null) auroraStatusBadge.setText("⚡ STEP 1/3");
         if (auroraAiResponseView != null) {
             auroraAiResponseView.setVisibility(View.VISIBLE);
@@ -4916,70 +5066,29 @@ public class IrisFloatingCopilot {
         }
         morphTopIslandToState(true, false);
 
-        String targetWaPkg = "com.whatsapp";
-        PackageManager pm = service.getPackageManager();
-        Intent launchCheck = pm.getLaunchIntentForPackage("com.whatsapp");
-        if (launchCheck == null) {
-            launchCheck = pm.getLaunchIntentForPackage("com.whatsapp.w4b");
-            if (launchCheck != null) targetWaPkg = "com.whatsapp.w4b";
-        }
-        if (launchCheck == null) {
-            copyToClipboard(messageBody);
-            if (auroraStatusBadge != null) auroraStatusBadge.setText("READY");
-            if (auroraAiResponseView != null) {
-                auroraAiResponseView.setText("WhatsApp is not installed. Copied message to clipboard.");
+        if (phone != null && !phone.isEmpty()) {
+            try {
+                service.startActivity(buildWhatsAppChatIntent(waPkg, phone, messageBody));
+                mainHandler.postDelayed(() -> finishDirectWhatsAppChat(waPkg, contactName, messageBody, autoSend, 0), 1450L);
+            } catch (Exception e) {
+                stopWhatsAppFlow(messageBody, "WhatsApp could not open the chat with " + contactName + ".");
             }
-            morphTopIslandToState(true, false);
-            speakAuroraText("WhatsApp is not installed. I copied your message to the clipboard.", "AURORA_WA_ERR");
             return;
         }
 
-        final String expectedWaPkg = targetWaPkg;
-        // Fast-path: Look up contact phone number from Contacts and open direct WhatsApp deep-link with pre-filled text!
-        String phone = lookupContactPhoneNumber(service, contactName);
-        if (phone != null && !phone.isEmpty()) {
-            try {
-                String waUrl = "https://api.whatsapp.com/send?phone=" + phone + "&text=" + URLEncoder.encode(messageBody, "UTF-8");
-                Intent directIntent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(waUrl));
-                directIntent.setPackage(expectedWaPkg);
-                directIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                service.startActivity(directIntent);
-
-                copyToClipboard(messageBody);
-                lastAuroraDraftReply = messageBody;
-                mainHandler.postDelayed(() -> {
-                    boolean sent = false;
-                    if (autoSend && expectedWaPkg.equals(currentPackage)) {
-                        sent = clickWhatsAppSendButton(expectedWaPkg);
-                    }
-                    if (auroraStatusBadge != null) auroraStatusBadge.setText(sent ? "✓ SENT" : "✓ READY");
-                    if (auroraAiResponseView != null) {
-                        auroraAiResponseView.setText(sent
-                                ? ("✓ Sent WhatsApp to " + contactName + ": “" + messageBody + "”")
-                                : ("✓ Opened " + contactName + "'s WhatsApp chat with: “" + messageBody + "”"));
-                    }
-                    if (auroraInjectButton != null) auroraInjectButton.setVisibility(View.VISIBLE);
-                    morphTopIslandToState(true, false);
-                    speakAuroraText(sent ? ("Sent message to " + contactName + ".") : ("Message ready for " + contactName + " in WhatsApp."), "AURORA_WA_DONE");
-                }, 1450L);
-                return;
-            } catch (Exception ignored) {}
+        // Fallback path (for group chats or missing contacts permission): launch WhatsApp & search via Accessibility
+        try {
+            Intent launch = service.getPackageManager().getLaunchIntentForPackage(waPkg);
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            service.startActivity(launch);
+        } catch (Exception e) {
+            stopWhatsAppFlow(messageBody, note + "WhatsApp could not be opened.");
+            return;
         }
 
-        // Fallback path (for group chats or contacts without phone permission): launch WhatsApp & search via Accessibility
-        try {
-            launchCheck.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            service.startActivity(launchCheck);
-        } catch (Exception ignored) {}
-
         mainHandler.postDelayed(() -> {
-            if (!expectedWaPkg.equals(currentPackage)) {
-                copyToClipboard(messageBody);
-                if (auroraStatusBadge != null) auroraStatusBadge.setText("READY");
-                if (auroraAiResponseView != null) {
-                    auroraAiResponseView.setText("📋 Copied message for " + contactName + " — open chat to paste.");
-                }
-                morphTopIslandToState(true, false);
+            if (!waPkg.equals(currentPackage)) {
+                stopWhatsAppFlow(messageBody, note + "WhatsApp did not open in time.");
                 return;
             }
             if (auroraStatusBadge != null) auroraStatusBadge.setText("⚡ STEP 2/3");
@@ -4988,44 +5097,135 @@ public class IrisFloatingCopilot {
             }
             morphTopIslandToState(true, false);
 
-            boolean clickedDirect = clickNodeMatchingText(contactName);
-            if (!clickedDirect) {
-                clickSearchControlInCurrentApp();
-                mainHandler.postDelayed(() -> {
-                    if (!expectedWaPkg.equals(currentPackage)) return;
-                    injectText(contactName);
-                    mainHandler.postDelayed(() -> {
-                        if (!expectedWaPkg.equals(currentPackage)) return;
-                        clickNodeMatchingText(contactName);
-                    }, 800L);
-                }, 500L);
+            if (openWhatsAppChatRow(waPkg, contactName, messageBody, autoSend, note, true)) return;
+            if (readWhatsAppChatTitle(waPkg) != null || !clickSearchControlInCurrentApp()) {
+                stopWhatsAppFlow(messageBody, note + "I could not search WhatsApp for " + contactName + ".");
+                return;
             }
-
             mainHandler.postDelayed(() -> {
-                if (!expectedWaPkg.equals(currentPackage)) return;
-                if (auroraStatusBadge != null) auroraStatusBadge.setText("⚡ STEP 3/3");
-                lastAuroraDraftReply = messageBody;
-                boolean injected = injectText(messageBody);
-                copyToClipboard(messageBody);
-                boolean sent = false;
-                if (autoSend && injected) {
-                    sent = clickWhatsAppSendButton(expectedWaPkg);
+                lastTargetInputNode = null;
+                if (!waPkg.equals(currentPackage) || readWhatsAppChatTitle(waPkg) != null || !injectText(contactName)) {
+                    stopWhatsAppFlow(messageBody, note + "I could not search WhatsApp for " + contactName + ".");
+                    return;
                 }
-                String doneMsg = sent
-                        ? ("✓ Sent WhatsApp to " + contactName + ": “" + messageBody + "”")
-                        : (injected
-                                ? ("✓ Typed message to " + contactName + ": “" + messageBody + "”")
-                                : ("📋 Copied message for " + contactName + " — tap input box to paste."));
-                if (auroraAiResponseView != null) {
-                    auroraAiResponseView.setText(doneMsg);
-                }
-                if (auroraInjectButton != null) {
-                    auroraInjectButton.setVisibility(View.VISIBLE);
-                }
-                morphTopIslandToState(true, false);
-                speakAuroraText(sent ? ("Sent message to " + contactName + ".") : ("Message ready for " + contactName + "."), "AURORA_WA_DONE");
-            }, clickedDirect ? 950L : 2200L);
+                mainHandler.postDelayed(() -> openWhatsAppChatRow(waPkg, contactName, messageBody, autoSend, note, false), 800L);
+            }, 500L);
         }, 1150L);
+    }
+
+    private void finishDirectWhatsAppChat(final String waPkg, final String contactName, final String messageBody,
+                                          final boolean autoSend, final int attempt) {
+        boolean inFront = waPkg.equals(currentPackage);
+        String title = inFront ? readWhatsAppChatTitle(waPkg) : null;
+        boolean rightChat = ContactMatcher.sameName(contactName, title);
+        boolean sent = autoSend && rightChat && pressWhatsAppSend(waPkg, contactName, messageBody);
+        if (!sent && (!rightChat || autoSend) && attempt < 4) {
+            mainHandler.postDelayed(() -> finishDirectWhatsAppChat(waPkg, contactName, messageBody, autoSend, attempt + 1), 500L);
+            return;
+        }
+        if (sent) {
+            finishWhatsAppFlow(true, true, messageBody, "✓ Sent WhatsApp to " + contactName + ": “" + messageBody + "”",
+                    "Sent message to " + contactName + ".");
+        } else if (rightChat) {
+            String hint = autoSend ? " I could not press Send." : "";
+            finishWhatsAppFlow(false, true, messageBody, "✓ Opened " + contactName + "'s WhatsApp chat with: “" + messageBody + "”" + hint,
+                    "Message ready for " + contactName + " in WhatsApp." + hint);
+        } else if (!inFront) {
+            stopWhatsAppFlow(messageBody, "WhatsApp did not open in time.");
+        } else if (title != null) {
+            stopWhatsAppFlow(messageBody, "WhatsApp shows the chat " + title + ", not " + contactName + ".");
+        } else {
+            stopWhatsAppFlow(messageBody, "WhatsApp is open, but I could not confirm the chat with " + contactName + ".");
+        }
+    }
+
+    private List<AccessibilityNodeInfo> findWhatsAppChatRows(String waPkg, String query) {
+        List<AccessibilityNodeInfo> rows = new ArrayList<>();
+        try {
+            AccessibilityNodeInfo root = service.getRootInActiveWindow();
+            if (root == null || !waPkg.contentEquals(root.getPackageName() != null ? root.getPackageName() : "")) return rows;
+            List<AccessibilityNodeInfo> found = new ArrayList<>(root.findAccessibilityNodeInfosByViewId(waPkg + ":id/conversations_row_contact_name"));
+            found.addAll(root.findAccessibilityNodeInfosByViewId(waPkg + ":id/contactpicker_row_name"));
+            if (found.isEmpty()) found.addAll(root.findAccessibilityNodeInfosByText(query));
+            for (AccessibilityNodeInfo node : found) {
+                if (node != null && node.isVisibleToUser() && !node.isEditable() && node.getText() != null) rows.add(node);
+            }
+        } catch (Exception ignored) {}
+        return rows;
+    }
+
+    private boolean openWhatsAppChatRow(final String waPkg, final String query, final String messageBody,
+                                        final boolean autoSend, final String note, final boolean exactOnly) {
+        List<AccessibilityNodeInfo> rows = findWhatsAppChatRows(waPkg, query);
+        List<ContactMatcher.Entry> chats = new ArrayList<>();
+        for (AccessibilityNodeInfo row : rows) {
+            String title = row.getText().toString();
+            chats.add(new ContactMatcher.Entry(String.join(" ", ContactMatcher.words(title)), title, null, false, false));
+        }
+        final ContactMatcher.Result found = ContactMatcher.match(query, chats);
+        if (exactOnly && !(found.kind == ContactMatcher.Kind.CLEAR && found.exact)) return false;
+        if (found.kind == ContactMatcher.Kind.NONE) {
+            stopWhatsAppFlow(messageBody, note + "No WhatsApp chat is named " + query + ".");
+            return true;
+        }
+        if (found.kind == ContactMatcher.Kind.SEVERAL) {
+            stopWhatsAppFlow(messageBody, note + "More than one WhatsApp chat matches " + query + ": " + ContactMatcher.describe(found.names) + ".");
+            return true;
+        }
+
+        AccessibilityNodeInfo target = null;
+        int sameTitle = 0;
+        for (AccessibilityNodeInfo row : rows) {
+            if (!ContactMatcher.sameName(found.name, row.getText().toString())) continue;
+            if (target == null) target = row;
+            sameTitle++;
+        }
+        boolean clicked = false;
+        for (int depth = 0; depth < 5 && target != null && !clicked; depth++) {
+            if (target.isClickable()) {
+                clicked = target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                break;
+            }
+            target = target.getParent();
+        }
+        if (!clicked) {
+            stopWhatsAppFlow(messageBody, note + "I could not open the chat with " + found.name + ".");
+            return true;
+        }
+        final boolean maySend = autoSend && found.exact && sameTitle == 1;
+        mainHandler.postDelayed(() -> typeInWhatsAppChat(waPkg, found.name, messageBody, autoSend, maySend, note, 0), 950L);
+        return true;
+    }
+
+    private void typeInWhatsAppChat(final String waPkg, final String chatName, final String messageBody,
+                                    final boolean autoSend, final boolean maySend, final String note, final int attempt) {
+        if (!ContactMatcher.sameName(chatName, readWhatsAppChatTitle(waPkg))) {
+            if (attempt < 3) {
+                mainHandler.postDelayed(() -> typeInWhatsAppChat(waPkg, chatName, messageBody, autoSend, maySend, note, attempt + 1), 500L);
+            } else {
+                stopWhatsAppFlow(messageBody, note + "I could not confirm the chat with " + chatName + ".");
+            }
+            return;
+        }
+        if (auroraStatusBadge != null) auroraStatusBadge.setText("⚡ STEP 3/3");
+        AccessibilityNodeInfo entry = findWhatsAppNode(waPkg, "entry");
+        Bundle args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, messageBody);
+        if (entry == null || !entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+            finishWhatsAppFlow(false, true, messageBody, "📋 " + note + "Copied message for " + chatName + " — tap input box to paste.",
+                    note + "I opened the chat with " + chatName + " and copied your message. Nothing was sent.");
+            return;
+        }
+        mainHandler.postDelayed(() -> {
+            if (maySend && pressWhatsAppSend(waPkg, chatName, messageBody)) {
+                finishWhatsAppFlow(true, true, messageBody, "✓ Sent WhatsApp to " + chatName + ": “" + messageBody + "”",
+                        "Sent message to " + chatName + ".");
+                return;
+            }
+            String hint = autoSend ? " I did not press Send. Check the chat first." : "";
+            finishWhatsAppFlow(false, true, messageBody, "✓ " + note + "Typed message to " + chatName + ": “" + messageBody + "”" + hint,
+                    note + "Message ready for " + chatName + "." + hint);
+        }, 400L);
     }
 
     private boolean clickNodeMatchingText(String queryText) {

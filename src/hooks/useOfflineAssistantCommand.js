@@ -1,22 +1,15 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { registerPlugin } from '@capacitor/core'
 import { processCommand } from '../utils/OfflineCommandEngine'
 import { handleSideEffect } from '../utils/offlineSideEffects'
-import { queryIrisAI, syncActionTurnToAssistantStore } from '../utils/aiQueryBridge'
-import { executeDeviceAgentIntent, updateLastAgentReply } from '../utils/aiAgentTools'
-import { launchApp as nativeLaunch } from '../components/LauncherPlugin'
+import { captureChat, isSameChat, queryIrisAI, syncActionTurnToAssistantStore } from '../utils/aiQueryBridge'
+import { runDeviceIntent, updateLastAgentReply } from '../utils/aiAgentTools'
+import { lockedMessage } from '../utils/agentLaunch'
+import { looksLikeAppTask, planCommand } from '../utils/commandIntent'
+import { openAppGuarded } from '../utils/lockedLaunch'
 import { useAssistantStore } from '../stores/assistantStore'
 
 const LauncherPlugin = registerPlugin('LauncherPlugin')
-
-const launchApp = async (packageId, label) => {
-  try {
-    return await nativeLaunch(packageId, label)
-  } catch (e) {
-    console.warn('[IRIS] launchApp failed:', e)
-    throw e
-  }
-}
 
 export default function useOfflineAssistantCommand({
   pendingContext: _pendingContext, setPendingContext,
@@ -46,7 +39,14 @@ export default function useOfflineAssistantCommand({
     }
   }, [])
 
+  const lastChatRef = useRef(null)
+
   const handleCommand = useCallback(async (text) => {
+    const chat = captureChat()
+    if (lastChatRef.current?.isPrivate && lastChatRef.current.key !== chat.key) conversationHistoryRef.current = []
+    lastChatRef.current = chat
+    const wasPrivateChatLeft = () => chat.isPrivate && !isSameChat(chat)
+    const showChunk = (chunk) => { if (!wasPrivateChatLeft()) setStatusText(chunk) }
     setIsProcessing(true)
     if (typeof setUserTranscript === 'function') setUserTranscript(text)
     useAssistantStore.getState().setActiveUserTranscript(text)
@@ -95,14 +95,10 @@ export default function useOfflineAssistantCommand({
         const suggestions = pendingSuggestionsRef.current
         if (num >= 1 && num <= suggestions.length) {
           const selected = suggestions[num - 1]
-          try {
-            await launchApp(selected.packageId, selected.label)
-            result = { success: true, response: `Opening ${selected.label}.` }
-            didClose = true
-            shouldKeepListening = false
-          } catch (e) {
-            result = { success: true, response: `I couldn't open ${selected.label}.` }
-          }
+          const { launched, locked } = await openAppGuarded(selected.packageId, selected.label)
+          result = { success: true, response: locked ? lockedMessage(selected.label) : launched ? `Opening ${selected.label}.` : `I couldn't open ${selected.label}.` }
+          didClose = launched || locked
+          shouldKeepListening = false
         } else {
           result = { success: true, response: "Invalid selection. Please say 1, 2, or 3." }
         }
@@ -115,7 +111,7 @@ export default function useOfflineAssistantCommand({
           const selected = suggestions[num - 1]
           try {
             await LauncherPlugin.makeCall({ number: selected.number, speaker: false })
-            result = { success: true, response: `Calling ${selected.label}.` }
+            result = { success: true, response: `Opening the dialer for ${selected.label}.` }
             didClose = true
             shouldKeepListening = false
           } catch (e) {
@@ -135,28 +131,8 @@ export default function useOfflineAssistantCommand({
       } else {
         const cleanedInput = text.trim().replace(/^(?:hey\s+iris|hi\s+iris|ok\s+iris|okay\s+iris|hello\s+iris|yo\s+iris|iris|ask\s+iris|hey\s+ai|hi\s+ai|ask\s+ai)[,.\s]+/i, '').trim() || text.trim()
 
-        // Superpower 1: Universal Multi-Step Autonomous UI & Deep-Link Agent
-        // Handles natural WhatsApp ("text Rahul how are you in whatsapp"), YouTube ("open youtube and search jai hanuman"),
-        // Spotify, Google Maps, Chrome/Google, Play Store, Amazon, Flipkart, and generic "open <App> and search <Query>"
-        const looksLikeAutonomousAppTask =
-          /\b(?:whats\s*app|you\s*tube|spotify|play\s*store|amazon|flipkart|google\s*maps|maps|chrome|gmail|email|telegram|swiggy|zomato|twitter|uber|instagram)\b/i.test(cleanedInput) &&
-          /\b(?:text|message|send|search|play|watch|find|look\s+up|navigate|directions|install|download|saying|email|mail|order|book|ride|to)\b/i.test(cleanedInput)
-        const looksLikeGenericCompoundSearch = /^open\s+[A-Za-z0-9\s]{2,24}?\s+and\s+(?:search|find|look\s+up|play|message|text)\s+.+$/i.test(cleanedInput)
-        const looksLikeNavigation = /^(?:navigate\s+to|get\s+directions\s+to|directions\s+to|take\s+me\s+to)\s+.+$/i.test(cleanedInput)
-
-        if (looksLikeAutonomousAppTask || looksLikeGenericCompoundSearch || looksLikeNavigation) {
-          try {
-            const autoRes = await LauncherPlugin.executeAutonomousTask({ command: cleanedInput })
-            if (autoRes?.handled) {
-              result = { success: true, response: autoRes.response || 'Executing your task now.' }
-              didClose = true
-              shouldKeepListening = false
-            }
-          } catch { }
-        }
-
         // Superpower 3: Cross-App Notification Brain ("What did I miss?" / "Catch me up")
-        if (!result && /\b(?:what\s+did\s+i\s+miss|catch\s+me\s+up|summarize\s+(?:my\s+)?notifications)\b/i.test(cleanedInput)) {
+        if (/\b(?:what\s+did\s+i\s+miss|catch\s+me\s+up|summarize\s+(?:my\s+)?notifications)\b/i.test(cleanedInput)) {
           try {
             setStatusText('Scanning unread notifications...')
             const notifSummary = await handleNotifications()
@@ -164,7 +140,7 @@ export default function useOfflineAssistantCommand({
               try {
                 const aiDigest = await queryIrisAI(
                   `Group and summarize these unread notifications by priority in 2 crisp spoken sentences: ${notifSummary}`,
-                  (chunk) => setStatusText(chunk),
+                  showChunk,
                   conversationHistoryRef.current
                 )
                 result = { success: true, response: aiDigest || notifSummary }
@@ -184,29 +160,27 @@ export default function useOfflineAssistantCommand({
         const isConversationalFollowupOrMemory =
           /^(?:why|how\s+come|what\s+about|how\s+about|and\s+(?:what|how|why|then|also)|tell\s+me\s+more|explain\s+(?:that|more)|elaborate|make\s+it|shorter|longer|in\s+hindi|in\s+english|translate\s+that|repeat\s+that|what\s+did\s+(?:i|you)\s+just|do\s+you\s+remember|remember\s+that|don'?t\s+forget|what\s+is\s+my\s+name|who\s+am\s+i|no\s+i\s+meant|not\s+that)/i.test(cleanedInput)
 
+        const plan = planCommand(cleanedInput)
+        const isAppTask = plan.kind === 'command' && looksLikeAppTask(plan.text)
+
         if (!result) {
-          result = isConversationalFollowupOrMemory
+          result = isConversationalFollowupOrMemory || isAppTask
             ? { success: false, commands: [], sideEffects: [], response: '' }
             : await processCommand(cleanedInput)
         }
 
         if (!result.commands?.length && !result.sideEffects?.length && !result.requireMoreContext && !result.response) {
-          const deviceActionSummary = await executeDeviceAgentIntent(cleanedInput, (liveBadges) => {
+          const device = await runDeviceIntent(cleanedInput, (liveBadges) => {
             if (Array.isArray(liveBadges) && liveBadges.length > 0) {
               setStatusText(liveBadges.map((b) => b.label).join('  →  '))
             }
           })
-
-          const actionLines = deviceActionSummary
-            ? deviceActionSummary
-              .split('\n')
-              .filter((l) => l.trim().startsWith('- '))
-              .map((l) => l.replace(/^\s*-\s*/, '').trim())
-            : []
-
+          didClose = (isAppTask && device.ok) || device.badges.some((b) => b.needsPin)
+          const deviceActionSummary = device.text
+          const actionLines = device.reply ? device.reply.split('\n') : []
           const hasKnowledgeQuestion = /\b(?:who|what|why|how|when|where|explain|tell\s+me|summarize|analyze|write|draft|translate|joke|story|weather|news|meaning|define|difference|remember)\b/i.test(cleanedInput)
 
-          if (actionLines.length > 0 && !hasKnowledgeQuestion && !isConversationalFollowupOrMemory) {
+          if (didClose || (actionLines.length > 0 && !hasKnowledgeQuestion && !isConversationalFollowupOrMemory)) {
             const conciseSummary = actionLines.join(' ')
             result = { success: true, response: conciseSummary }
             shouldKeepListening = false
@@ -214,7 +188,7 @@ export default function useOfflineAssistantCommand({
             try {
               setStatusText('Thinking...')
               const promptForAi = deviceActionSummary ? `${cleanedInput}\n${deviceActionSummary}` : cleanedInput
-              const aiResponse = await queryIrisAI(promptForAi, (chunk) => setStatusText(chunk), conversationHistoryRef.current)
+              const aiResponse = await queryIrisAI(promptForAi, showChunk, conversationHistoryRef.current)
               if (aiResponse) {
                 result = { success: true, response: aiResponse }
                 // Keep listening after AI answers so user can carry on a multi-turn conversation
@@ -245,6 +219,13 @@ export default function useOfflineAssistantCommand({
         } else {
           setPendingContext(null)
         }
+      }
+
+      if (wasPrivateChatLeft()) {
+        conversationHistoryRef.current = []
+        shouldKeepListening = false
+        setStatusText('')
+        return
       }
 
       // Maintain multi-turn conversational continuity (rolling memory buffer)
@@ -307,6 +288,7 @@ export default function useOfflineAssistantCommand({
         }
       }
 
+      if (wasPrivateChatLeft()) return
       if (responseText) {
         updateLastAgentReply(responseText)
         if (!didClose && /\?\s*$/.test(responseText.trim())) {
@@ -319,7 +301,7 @@ export default function useOfflineAssistantCommand({
         setStatusText(responseText)
         useAssistantStore.getState().setActiveAiResponse(responseText)
         if (!aiQueryRan && responseText && result.success) {
-          syncActionTurnToAssistantStore(text, responseText)
+          syncActionTurnToAssistantStore(text, responseText, chat)
         }
         if (!speechInterruptRef.current && localStorage.getItem('assistant_tts_enabled') !== 'false') {
           speakTextNative(responseText).catch(() => { })
@@ -331,7 +313,7 @@ export default function useOfflineAssistantCommand({
       if (!speechInterruptRef.current && responseText) {
         useAssistantStore.getState().setActiveAiResponse(responseText)
         if (!aiQueryRan && responseText && result.success) {
-          syncActionTurnToAssistantStore(text, responseText)
+          syncActionTurnToAssistantStore(text, responseText, chat)
         }
         await speakTextNative(responseText, () => {
           setStatusText(responseText)
@@ -340,7 +322,7 @@ export default function useOfflineAssistantCommand({
         setStatusText(responseText)
         useAssistantStore.getState().setActiveAiResponse(responseText)
         if (!aiQueryRan && responseText && result.success) {
-          syncActionTurnToAssistantStore(text, responseText)
+          syncActionTurnToAssistantStore(text, responseText, chat)
         }
       }
 

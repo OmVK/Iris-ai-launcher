@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { fetchZeroScreenFeed } from '../utils/zeroScreenData'
-import { useNotificationStore } from '../stores/notificationStore'
-import { launchApp } from './LauncherPlugin'
+import { notificationAppId, useNotificationStore } from '../stores/notificationStore'
+import { openAppGuarded } from '../utils/lockedLaunch'
 import HapticFeedback from '../utils/HapticFeedback'
 import UnreadChatDigest from './UnreadChatDigest'
 
@@ -181,7 +181,7 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
                   {priorityNotifs.map((n, idx) => (
                     <button
                       key={n.id || idx}
-                      onClick={() => { HapticFeedback.light(); if (n.packageName) launchApp(n.packageName, n.appName) }}
+                      onClick={() => { HapticFeedback.light(); if (n.packageId) openAppGuarded(notificationAppId(n), n.appName) }}
                       className="w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 hover:border-[#ff007f]/40 transition-colors"
                     >
                       <span className="material-symbols-outlined text-xs text-[#ff007f]">notifications_active</span>
@@ -306,7 +306,7 @@ export default function ZeroScreen({ onNavigate, isAppActive }) {
                     onClick={() => {
                       if (item.packageId) {
                         HapticFeedback.light()
-                        launchApp(item.packageId)
+                        openAppGuarded(notificationAppId(item), item.appName)
                       }
                     }}
                     className="glass-surface border border-white/10 hover:border-white/20 rounded-2xl p-4 transition-all cursor-pointer relative overflow-hidden group select-none active:scale-[0.99]"

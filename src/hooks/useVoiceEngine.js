@@ -4,6 +4,7 @@ import { registerPlugin } from '@capacitor/core'
 import { useAssistantStore } from '../stores/assistantStore'
 import { useAIStore } from '../stores/aiStore'
 import { useAppStore } from '../stores/appStore'
+import { chatKeyOf, leftPrivateChat } from '../utils/chatRuns'
 import { SecureStorage } from '../utils/secureStorage'
 import { getCartesiaKey, stopCartesiaAudio, speakCartesia } from '../utils/cartesiaTTS'
 import { speakPiper } from '../utils/piperTTS'
@@ -81,8 +82,6 @@ export default function useVoiceEngine() {
   const finishSpeakingTimerRef = useRef(null)
   const mountedRef = useRef(true)
   const submitPromptRef = useRef(null)
-  const backendIsGeneratingRef = useRef(false)
-  const backendAbortRef = useRef(null)
   const startVoiceInputRef = useRef(null)
   const lastActivateTimeRef = useRef(0)
 
@@ -121,6 +120,8 @@ export default function useVoiceEngine() {
 
   const startWebRecognition = useCallback(() => {
     if (!recognition) return false
+    const chatKey = chatKeyOf(useAssistantStore.getState())
+    const chatEnded = () => leftPrivateChat(chatKey, useAssistantStore.getState())
     try {
       let finalTranscript = ''
       recognition.onstart = () => {
@@ -135,7 +136,7 @@ export default function useVoiceEngine() {
           else interim += event.results[i][0].transcript
         }
         const txt = (finalTranscript || interim).trim()
-        if (txt && mountedRef.current) {
+        if (txt && mountedRef.current && !chatEnded()) {
           if (isLiveVoiceRef.current) setActiveUserTranscript(txt)
           else setTextPrompt(txt)
         }
@@ -155,7 +156,7 @@ export default function useVoiceEngine() {
         isListeningRef.current = false
         setIsListening(false)
         const cleaned = finalTranscript.trim()
-        if (cleaned && submitPromptRef.current) {
+        if (cleaned && submitPromptRef.current && !chatEnded()) {
           submitPromptRef.current(cleaned)
         }
       }
@@ -184,6 +185,7 @@ export default function useVoiceEngine() {
       return
     }
     isWakeLoopRunningRef.current = false
+    const chatKey = chatKeyOf(useAssistantStore.getState())
     try {
       const perm = await checkAndRequestPermission('RECORD_AUDIO')
       if (perm && !perm.granted) return
@@ -202,7 +204,7 @@ export default function useVoiceEngine() {
         const res = await NativeLauncher.startOfflineSpeech()
         isListeningRef.current = false
         setIsListening(false)
-        const spokenText = (res?.text || '').trim()
+        const spokenText = leftPrivateChat(chatKey, useAssistantStore.getState()) ? '' : (res?.text || '').trim()
         if (spokenText) {
           if (submitPromptRef.current) {
             submitPromptRef.current(spokenText)
@@ -259,12 +261,7 @@ export default function useVoiceEngine() {
     isSpeakingRef.current = false
     setIsSpeaking(false)
     if (abortGeneration) {
-      if (backendAbortRef.current?.current) {
-        backendAbortRef.current.current.abort()
-        backendAbortRef.current.current = null
-      }
-      if (backendIsGeneratingRef.current) backendIsGeneratingRef.current.current = false
-      useAssistantStore.getState().setIsGenerating(false)
+      useAssistantStore.getState().stopOpenRun()
     }
   }, [setIsSpeaking])
 
@@ -354,6 +351,12 @@ export default function useVoiceEngine() {
     }
   }, [voicePitch, voiceRate, voiceTimbre, voiceEnabled, finishSpeaking, setIsSpeaking, stopSpeaking, stopVoiceInput])
 
+  useEffect(() => useAssistantStore.subscribe((state, prev) => {
+    if (!prev.isPrivateSession || chatKeyOf(state) === chatKeyOf(prev)) return
+    stopSpeaking(false)
+    stopVoiceInput()
+  }), [stopSpeaking, stopVoiceInput])
+
   const requestMicrophonePermission = useCallback(async () => {
     try {
       const perm = await checkAndRequestPermission('RECORD_AUDIO')
@@ -381,11 +384,11 @@ export default function useVoiceEngine() {
   }, [stopSpeaking, stopVoiceInput, setIsLiveVoice])
 
   const handleStopLiveModeCompletely = useCallback(() => {
+    setChatLog(prev => prev.filter(item => !item.loading))
     stopSpeaking()
     isLiveVoiceRef.current = false
     setIsLiveVoice(false)
     stopVoiceInput()
-    setChatLog(prev => prev.filter(item => !item.loading))
   }, [stopSpeaking, stopVoiceInput, setChatLog, setIsLiveVoice])
 
   const activateAssistant = useCallback((inlineQuery = '') => {
@@ -648,10 +651,8 @@ export default function useVoiceEngine() {
     setTimeout(() => handleOpenLiveMode(), 200)
   }, [liveSetupEngine, liveSetupKey, handleOpenLiveMode, setLlmBackend, setShowLiveConfigModal])
 
-  const setSubmitPrompt = useCallback((fn, isGenRef, abortRef) => {
+  const setSubmitPrompt = useCallback((fn) => {
     submitPromptRef.current = fn
-    if (isGenRef) backendIsGeneratingRef.current = isGenRef
-    if (abortRef) backendAbortRef.current = abortRef
   }, [])
 
   const submitPrompt = useCallback((prompt) => {

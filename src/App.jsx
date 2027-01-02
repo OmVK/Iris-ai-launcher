@@ -11,6 +11,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { HOME_UNSEEN, drawerTravel, isDrawerSettling, setDrawerTouchable, setHomeTouchable, settleDrawerSheet, stopDrawerMotion } from './utils/drawerSheet'
 import { connectMotionSettings, motionOn, readGestureOrigin } from './utils/motionOrigin'
 import PowerSaveManager from './utils/PowerSaveManager'
+import { askToRemoveLock, finishWithoutVault, openShortcutGuarded } from './utils/lockedLaunch'
 import WallpaperManager from './utils/WallpaperManager'
 import Home from './pages/Home'
 import Drawer from './pages/Drawer'
@@ -65,7 +66,7 @@ const PAGE_EASINGS = {
 }
 
 export default function App() {
-  const { activePage, setActivePage, showChronoLock, setShowChronoLock, chronoTarget, setChronoTarget, isVaultUnlocked, setIsVaultUnlocked, showVaultExplorer, setShowVaultExplorer, vaultTab, setVaultTab, lockedApps, toggleAppLock, showArcSearch, setShowArcSearch, isAppActive, setIsAppActive, setupComplete, setSetupComplete } = useAppStore(useShallow(s => ({ activePage: s.activePage, setActivePage: s.setActivePage, showChronoLock: s.showChronoLock, setShowChronoLock: s.setShowChronoLock, chronoTarget: s.chronoTarget, setChronoTarget: s.setChronoTarget, isVaultUnlocked: s.isVaultUnlocked, setIsVaultUnlocked: s.setIsVaultUnlocked, showVaultExplorer: s.showVaultExplorer, setShowVaultExplorer: s.setShowVaultExplorer, vaultTab: s.vaultTab, setVaultTab: s.setVaultTab, lockedApps: s.lockedApps, toggleAppLock: s.toggleAppLock, showArcSearch: s.showArcSearch, setShowArcSearch: s.setShowArcSearch, isAppActive: s.isAppActive, setIsAppActive: s.setIsAppActive, setupComplete: s.setupComplete, setSetupComplete: s.setSetupComplete })))
+  const { activePage, setActivePage, showChronoLock, setShowChronoLock, chronoTarget, setChronoTarget, isVaultUnlocked, setIsVaultUnlocked, showVaultExplorer, setShowVaultExplorer, vaultTab, setVaultTab, lockedApps, setAppLocked, showArcSearch, setShowArcSearch, isAppActive, setIsAppActive, setupComplete, setSetupComplete } = useAppStore(useShallow(s => ({ activePage: s.activePage, setActivePage: s.setActivePage, showChronoLock: s.showChronoLock, setShowChronoLock: s.setShowChronoLock, chronoTarget: s.chronoTarget, setChronoTarget: s.setChronoTarget, isVaultUnlocked: s.isVaultUnlocked, setIsVaultUnlocked: s.setIsVaultUnlocked, showVaultExplorer: s.showVaultExplorer, setShowVaultExplorer: s.setShowVaultExplorer, vaultTab: s.vaultTab, setVaultTab: s.setVaultTab, lockedApps: s.lockedApps, setAppLocked: s.setAppLocked, showArcSearch: s.showArcSearch, setShowArcSearch: s.setShowArcSearch, isAppActive: s.isAppActive, setIsAppActive: s.setIsAppActive, setupComplete: s.setupComplete, setSetupComplete: s.setSetupComplete })))
   const { themeColor, glassOpacity, wallpaper, hasCustomWallpaper, dpiScale, textSize, showAppLabels, use24HourClock, globalIconTheme, activeLiveWallpaper, pageTransitionEffect, pageTransitionSpeed, pageTransitionEasing, fullscreenActive, darkGlassTheme, wallpaperBlur, wallpaperVignette, setThemeColor, setGlassOpacity } = useThemeStore(useShallow(s => ({ themeColor: s.themeColor, glassOpacity: s.glassOpacity, wallpaper: s.wallpaper, hasCustomWallpaper: s.hasCustomWallpaper, dpiScale: s.dpiScale, textSize: s.textSize, showAppLabels: s.showAppLabels, use24HourClock: s.use24HourClock, globalIconTheme: s.globalIconTheme, activeLiveWallpaper: s.activeLiveWallpaper, pageTransitionEffect: s.pageTransitionEffect, pageTransitionSpeed: s.pageTransitionSpeed, pageTransitionEasing: s.pageTransitionEasing, fullscreenActive: s.fullscreenActive, darkGlassTheme: s.darkGlassTheme, wallpaperBlur: s.wallpaperBlur, wallpaperVignette: s.wallpaperVignette, setThemeColor: s.setThemeColor, setGlassOpacity: s.setGlassOpacity })))
   const wallpaperVersion = useThemeStore(s => s.wallpaperVersion)
   const dynamicPalette = useThemeStore(s => s.dynamicColorEnabled ? s.dynamicPalette : null)
@@ -84,6 +85,11 @@ export default function App() {
   const leavingPage = usePageMotion({ activePage, mainRef, isAppActive })
   const { warm: warmPages, visits } = useWarmPages({ activePage, leavingPage, isAppActive, powerSaveMode })
   const handleResetVault = useCallback(() => { setIsVaultUnlocked(false); setShowVaultExplorer(false) }, [setIsVaultUnlocked, setShowVaultExplorer])
+  const handleLockApp = useCallback((packageId) => setAppLocked(packageId, true), [setAppLocked])
+  const handleRemoveLock = (app) => {
+    if (isVaultUnlocked) setAppLocked(app.packageId, false)
+    else askToRemoveLock(app)
+  }
   const handleFeatureTour = useCallback(() => setShowFeatureTour(true), [])
 
   useEffect(() => {
@@ -219,7 +225,7 @@ export default function App() {
 
   const voiceEngine = useVoiceEngine()
   const aiBackend = useAIBackend(voiceEngine.speakText)
-  voiceEngine.setSubmitPrompt(aiBackend.submitPrompt, aiBackend.isGeneratingRef, aiBackend.abortControllerRef)
+  voiceEngine.setSubmitPrompt(aiBackend.submitPrompt)
 
   useThemeVars({ themeColor, dynamicPalette, glassOpacity, darkGlassTheme, textSize })
   useDailyJobs()
@@ -319,11 +325,16 @@ export default function App() {
   }, [activePage, pageTransitionEasing, pageTransitionSpeed, nativeDrawer])
 
   const handleUnlockSuccess = () => {
-    setIsVaultUnlocked(true); setShowChronoLock(false)
+    if (!useAppStore.getState().showChronoLock) return
+    setShowChronoLock(false)
+    if (finishWithoutVault(chronoTarget)) { setChronoTarget(null); return }
+    setIsVaultUnlocked(true)
     if (chronoTarget === 'private') {
       setActivePage('private')
     } else if (chronoTarget && typeof chronoTarget === 'object' && chronoTarget.packageId) {
-      handleLaunchApp(chronoTarget)
+      const target = chronoTarget
+      if (target.shortcutId) openShortcutGuarded(target.packageId, target.shortcutId).then(({ launched }) => { if (!launched) handleLaunchApp(target) })
+      else handleLaunchApp(target)
     } else if (chronoTarget !== 'chrono_key') {
       setShowVaultExplorer(true)
     }
@@ -504,7 +515,7 @@ export default function App() {
             installedApps={installedApps}
             setInstalledApps={setInstalledApps}
             lockedApps={lockedApps}
-            onToggleAppLock={toggleAppLock}
+            onToggleAppLock={handleLockApp}
             use24HourClock={use24HourClock}
             showAppLabels={showAppLabels}
             globalIconTheme={globalIconTheme}
@@ -594,7 +605,7 @@ export default function App() {
           installedApps={installedApps}
           setInstalledApps={setInstalledApps}
           showAppLabels={showAppLabels}
-          onToggleAppLock={toggleAppLock}
+          onToggleAppLock={handleLockApp}
           lockedApps={lockedApps}
           globalIconTheme={globalIconTheme}
           drawerSheetRef={drawerSheetRef}
@@ -621,14 +632,14 @@ export default function App() {
         <AnimatePresence>
           {showChronoLock && (
             <motion.div key="chrono-lock" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ type: 'spring', stiffness: 320, damping: 28 }} className="fixed inset-0 z-50">
-              <ChronoPinLock onUnlockSuccess={handleUnlockSuccess} onClose={() => setShowChronoLock(false)} source={chronoTarget} />
+              <ChronoPinLock onUnlockSuccess={handleUnlockSuccess} onClose={() => { setShowChronoLock(false); setChronoTarget(null) }} source={chronoTarget} />
             </motion.div>
           )}
           {showVaultExplorer && (
             <motion.div key="vault-explorer" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ type: 'spring', stiffness: 320, damping: 28 }} className="fixed inset-0 z-40">
               <VaultExplorer
                 vaultTab={vaultTab} setVaultTab={setVaultTab} lockedApps={lockedApps} installedApps={installedApps}
-                isVaultUnlocked={isVaultUnlocked} onToggleAppLock={toggleAppLock}
+                isVaultUnlocked={isVaultUnlocked} onRemoveLock={handleRemoveLock}
                 onTriggerUnlock={(t) => { setChronoTarget(t); setShowChronoLock(true) }}
                 onClose={() => setShowVaultExplorer(false)} onUnlock={setIsVaultUnlocked} onLaunchApp={handleLaunchApp}
               />

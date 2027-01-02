@@ -7,6 +7,18 @@ export const NativeLauncher = registerPlugin('LauncherPlugin')
 
 export const isNative = Capacitor.isNativePlatform()
 
+export async function callNative(method, args = {}) {
+  if (!isNative) return { success: false, error: 'This only works in the Android app.' }
+  try {
+    const res = await NativeLauncher[method](args) || {}
+    const needsPermission = Boolean(res.needsPermission) || /^requires\b/i.test(res.message || '')
+    return { ...res, success: res.success !== false && !needsPermission, needsPermission }
+  } catch (e) {
+    const error = e?.message || 'Unknown error'
+    return { success: false, needsPermission: /permission|not allowed/i.test(error), error }
+  }
+}
+
 export function logNotification(tag, text, type = 'info') {
   try {
     const cached = localStorage.getItem('iris_system_notifications')
@@ -192,7 +204,7 @@ export async function toggleFlashlight() {
     } catch (e) {
       console.error("Native Launcher: toggleFlashlight failed.", e)
       logNotification('HARDWARE', 'Flashlight hardware interface failed.', 'warning')
-      return { status: false }
+      return { status: false, success: false, error: e?.message || 'Flashlight failed' }
     }
   } else {
     mockFlashlight = !mockFlashlight
@@ -219,19 +231,11 @@ export async function makeCall(number, speaker = false) {
 }
 
 export async function setAlarm(hour, minutes, message = "IRIS AI Assistant") {
-  logNotification('SYS_ALARM', `Scheduled alarm for ${String(hour).padStart(2, '0')}:${String(minutes).padStart(2, '0')} - "${message}"`, 'success')
-  if (isNative) {
-    try {
-      await NativeLauncher.setAlarm({ hour, minutes, message })
-      return true
-    } catch (e) {
-      console.error(`Native Launcher: setAlarm failed for time: ${hour}:${minutes}`, e)
-      logNotification('SYS_ALARM', `Failed scheduling alarm for ${hour}:${minutes}`, 'warning')
-      return false
-    }
-  } else {
-    return true
-  }
+  const time = `${String(hour).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+  const res = await callNative('setAlarm', { hour, minutes, message })
+  if (res.success) logNotification('SYS_ALARM', `Scheduled alarm for ${time} - "${message}"`, 'success')
+  else logNotification('SYS_ALARM', `Failed scheduling alarm for ${time}`, 'warning')
+  return res
 }
 
 export async function speakTextNative(text) {
@@ -806,20 +810,19 @@ export async function lookupContact(name) {
   return { found: false }
 }
 
-export async function lookupContactMultiple(name) {
-  if (isNative) {
-    try {
-      if (NativeLauncher.lookupContactMultiple) {
-        const result = await NativeLauncher.lookupContactMultiple({ name })
-        if (result && result.contacts) {
-          return JSON.parse(result.contacts)
-        }
-      }
-    } catch (e) {
-      console.error('Failed to lookup multiple contacts:', e)
-    }
+export async function searchContacts(name, limit = 3) {
+  const res = await callNative('lookupContactMultiple', { name, limit })
+  if (!res.success) return { people: [], failed: true, needsPermission: Boolean(res.needsPermission) }
+  try {
+    const people = typeof res.contacts === 'string' ? JSON.parse(res.contacts) : res.contacts
+    return { people: Array.isArray(people) ? people : [], failed: false, needsPermission: false }
+  } catch {
+    return { people: [], failed: true, needsPermission: false }
   }
-  return []
+}
+
+export async function lookupContactMultiple(name, limit = 3) {
+  return (await searchContacts(name, limit)).people
 }
 
 export async function sendSMS(number, message = '') {
@@ -992,13 +995,7 @@ export async function getInstalledAppsCount() {
 }
 
 export async function setFlashlight(enable = true) {
-  if (!isNative) return false
-  try {
-    await NativeLauncher.setFlashlight({ enable })
-    return true
-  } catch {
-    return false
-  }
+  return callNative('setFlashlight', { enable })
 }
 
 export async function openSystemSettings(type = 'main') {
@@ -1023,12 +1020,7 @@ export async function getRingerMode() {
 
 export async function cycleRingerMode() {
   if (!isNative) return 'vibrate'
-  try {
-    const res = await NativeLauncher.cycleRingerMode()
-    return res?.mode || 'normal'
-  } catch {
-    return 'normal'
-  }
+  return (await callNative('cycleRingerMode')).mode || 'normal'
 }
 
 export async function getScreenTimeStats() {
@@ -1042,13 +1034,7 @@ export async function getScreenTimeStats() {
 }
 
 export async function setSoundMode(mode = 'normal') {
-  if (!isNative) return false
-  try {
-    await NativeLauncher.setSoundMode({ mode })
-    return true
-  } catch {
-    return false
-  }
+  return callNative('setSoundMode', { mode })
 }
 
 export async function dialNumber(number) {
@@ -1062,13 +1048,7 @@ export async function dialNumber(number) {
 }
 
 export async function setTimer(seconds, label = 'Timer') {
-  if (!isNative) return false
-  try {
-    await NativeLauncher.setTimer({ seconds, label })
-    return true
-  } catch {
-    return false
-  }
+  return callNative('setTimer', { seconds, label })
 }
 
 export async function openAppInfo(packageId) {
@@ -1083,11 +1063,8 @@ export async function openAppInfo(packageId) {
 
 export async function optimizeMemory() {
   if (!isNative) return { freedMb: 0 }
-  try {
-    return await NativeLauncher.optimizeMemory()
-  } catch {
-    return { freedMb: 0 }
-  }
+  const res = await callNative('optimizeMemory')
+  return { freedMb: 0, ...res }
 }
 
 export async function setDoNotDisturb(enable = true) {
@@ -1159,23 +1136,11 @@ export async function updateOverlayText(text) {
 }
 
 export async function toggleDND(enable = true) {
-  if (!isNative) return false
-  try {
-    await NativeLauncher.toggleDND({ enable })
-    return true
-  } catch {
-    return false
-  }
+  return callNative('toggleDND', { enable })
 }
 
 export async function setBrightness(level = 50) {
-  if (!isNative) return false
-  try {
-    await NativeLauncher.setBrightness({ level })
-    return true
-  } catch {
-    return false
-  }
+  return callNative('setBrightness', { level })
 }
 
 export async function getBatteryLevel() {
@@ -1189,23 +1154,11 @@ export async function getBatteryLevel() {
 }
 
 export async function setAudioVolume(direction = 'up') {
-  if (!isNative) return false
-  try {
-    await NativeLauncher.setAudioVolume({ direction })
-    return true
-  } catch {
-    return false
-  }
+  return callNative('setAudioVolume', { direction })
 }
 
 export async function sendMessage(app = 'whatsapp', text = '') {
-  if (!isNative) return false
-  try {
-    await NativeLauncher.sendMessage({ app, text })
-    return true
-  } catch {
-    return false
-  }
+  return callNative('sendMessage', { app, text })
 }
 
 export async function requestNotificationAccess() {
@@ -1578,30 +1531,15 @@ export async function getDeveloperDebugStatus() {
 }
 
 export async function clickScreenElement(text = '') {
-  if (!isNative) return { success: false, matchedText: '' }
-  try {
-    return await NativeLauncher.clickScreenElement({ text })
-  } catch {
-    return { success: false, matchedText: '' }
-  }
+  return { matchedText: '', ...await callNative('clickScreenElement', { text }) }
 }
 
 export async function toggleQuickSetting(tile = '') {
-  if (!isNative) return { success: false, matchedTile: '' }
-  try {
-    return await NativeLauncher.toggleQuickSetting({ tile })
-  } catch {
-    return { success: false, matchedTile: '' }
-  }
+  return { matchedTile: '', ...await callNative('toggleQuickSetting', { tile }) }
 }
 
 export async function launchSplitScreenPair(firstPackage = '', secondPackage = '') {
-  if (!isNative) return { success: false }
-  try {
-    return await NativeLauncher.launchSplitScreenPair({ firstPackage, secondPackage })
-  } catch {
-    return { success: false }
-  }
+  return callNative('launchSplitScreenPair', { firstPackage, secondPackage })
 }
 
 export async function getUniversalDeviceProfile() {
@@ -1636,11 +1574,7 @@ export async function syncActivationConfig(mode = 'SYSTEM_ASSIST', shakeSensitiv
 
 export async function executeAutonomousTask(command = '') {
   if (!isNative || !command) return { handled: false }
-  try {
-    return await NativeLauncher.executeAutonomousTask({ command })
-  } catch {
-    return { handled: false }
-  }
+  return { handled: false, ...await callNative('executeAutonomousTask', { command }) }
 }
 
 export async function setSoftInputMode(mode = 'adjustNothing') {

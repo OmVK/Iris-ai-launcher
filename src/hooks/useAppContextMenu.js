@@ -1,12 +1,15 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { uninstallApp, openAppSettings } from '../components/LauncherPlugin'
 import { setContextMenuOpen } from './useAppGestures'
 import HapticFeedback from '../utils/HapticFeedback'
+import { lockMessage } from '../utils/lockMessage'
+import { hasVaultPin } from '../utils/vaultPin'
 
 export function useAppContextMenu({ setInstalledApps: _setInstalledApps, onToggleAppLock }) {
   const [activeContextMenu, setActiveContextMenu] = useState(null)
   const [toastText, setToastText] = useState('')
   const [appDialog, setAppDialog] = useState(null)
+  const lockingRef = useRef(false)
 
   useEffect(() => {
     setContextMenuOpen(!!activeContextMenu)
@@ -14,7 +17,7 @@ export function useAppContextMenu({ setInstalledApps: _setInstalledApps, onToggl
 
   useEffect(() => {
     if (toastText) {
-      const t = setTimeout(() => setToastText(''), 2200)
+      const t = setTimeout(() => setToastText(''), toastText.length > 50 ? 5000 : 2200)
       return () => clearTimeout(t)
     }
   }, [toastText])
@@ -79,11 +82,16 @@ export function useAppContextMenu({ setInstalledApps: _setInstalledApps, onToggl
   const handleShortcutError = () => setToastText('THIS SHORTCUT IS NOT AVAILABLE')
 
   const handleLockApp = (app) => {
+    if (lockingRef.current) return
+    lockingRef.current = true
     if (onToggleAppLock) {
-      onToggleAppLock(app.packageId)
-      setToastText(`${app.label.toUpperCase()} SECURED IN VAULT`)
+      const added = onToggleAppLock(app.packageId)
+      setToastText(lockMessage(app.label || app.packageId, { added, hasPin: hasVaultPin() }))
     }
-    setTimeout(() => setActiveContextMenu(null), 250)
+    setTimeout(() => {
+      lockingRef.current = false
+      setActiveContextMenu(null)
+    }, 250)
   }
 
   const handleTriggerUninstall = (app) => {

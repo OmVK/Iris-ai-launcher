@@ -85,7 +85,10 @@ export function findBestInstalledApp(target, apps) {
   const partial = apps.find((a) => {
     const lbl = a.label?.toLowerCase() || ''
     const compactLbl = lbl.replace(/[^a-z0-9]/g, '')
-    return lbl.includes(cleanTarget) || cleanTarget.includes(lbl) || (compactLbl.length >= 3 && (compactLbl.includes(compactTarget) || compactTarget.includes(compactLbl)))
+    if (compactLbl.length < 3) return false
+    if (compactTarget.length >= 3 && (lbl.includes(cleanTarget) || compactLbl.includes(compactTarget))) return true
+    const extraWords = cleanTarget.split(/\s+/).length - lbl.trim().split(/\s+/).length
+    return extraWords <= 2 && ` ${cleanTarget} `.includes(` ${lbl.trim()} `)
   })
   if (partial) return partial
 
@@ -112,7 +115,8 @@ export function splitIntoSequentialSteps(cleanedPrompt) {
     return [cleanedPrompt.trim()]
   }
   const normalized = cleanedPrompt
-    .replace(/\s+(?:and\s+then|then|after\s+that|afterwards|next|followed\s+by)\s+/gi, ' ||STEP|| ')
+    .replace(/\s+(?:and\s+then|then|after\s+that|afterwards|followed\s+by)\s+/gi, ' ||STEP|| ')
+    .replace(new RegExp(`\\s+next\\s+(?=${ACTION_START_LOOKAHEAD}\\b)`, 'gi'), ' ||STEP|| ')
     .replace(new RegExp(`(?:,\\s*(?:and\\s+)?|\\s+and\\s+|\\s+also\\s+)(?=${ACTION_START_LOOKAHEAD}\\b)`, 'gi'), ' ||STEP|| ')
     .replace(new RegExp(`\\s+(?=take\\s+a?\\s*screenshot\\b|capture\\s+screen\\b|open\\s+[a-z0-9]+\\b|wait\\s+\\d+\\s*(?:second|sec|s)\\b)`, 'gi'), () => {
       return ' ||STEP|| '

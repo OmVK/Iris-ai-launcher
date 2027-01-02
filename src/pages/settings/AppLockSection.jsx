@@ -4,10 +4,12 @@ import { useAppsStore } from '../../stores/appsStore'
 import { useAppStore } from '../../stores/appStore'
 import { isNotificationAccessGranted, requestNotificationAccess } from '../../components/LauncherPlugin'
 import { useSettingsOpen } from './settingsOpen'
+import { askForPin, askToRemoveLock } from '../../utils/lockedLaunch'
+import { hasVaultPin } from '../../utils/vaultPin'
 
 export default function AppLockSection({ expandedSections, toggleSection }) {
   const { installedApps: allApps } = useAppsStore()
-  const { lockedApps, toggleAppLock } = useAppStore()
+  const { lockedApps } = useAppStore()
   const [showEnrolled, setShowEnrolled] = useState(false)
   const [timeoutSetting, setTimeoutSetting] = useState('Immediate')
   const [hasNotifAccess, setHasNotifAccess] = useState(true)
@@ -73,6 +75,18 @@ export default function AppLockSection({ expandedSections, toggleSection }) {
           </p>
         </div>
 
+        {!hasVaultPin() && (
+          <div className="p-3 rounded-xl border bg-amber-950/30 border-amber-500/40 text-amber-300 flex items-center justify-between gap-3">
+            <p className="text-[11px] font-mono leading-relaxed">No PIN yet. Until you set one, the current time (HHMM) opens your locked apps.</p>
+            <button
+              onClick={() => askForPin('set_pin')}
+              className="tap-target shrink-0 px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500 hover:text-black border border-amber-400/50 rounded font-mono text-[10.5px] uppercase tracking-wider transition-all"
+            >
+              Set PIN
+            </button>
+          </div>
+        )}
+
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs text-white/70 font-mono-data">ENROLLED APPS</p>
@@ -98,7 +112,7 @@ export default function AppLockSection({ expandedSections, toggleSection }) {
                     <span className="text-[11px] text-white/60 font-mono-data">{app.label}</span>
                   </div>
                   <button
-                    onClick={() => toggleAppLock(app.packageId)}
+                    onClick={() => askToRemoveLock(app)}
                     className="tap-target text-[10.5px] text-red-400/60 font-mono-data hover:text-red-400"
                   >
                     UNLOCK

@@ -1,5 +1,9 @@
 import { addReminder, canShowReminders } from './reminderScheduler'
 import { usePowerStore } from '../stores/powerStore'
+import { callNative } from '../components/LauncherPlugin'
+import { NEEDS, describeFailure } from './actionOutcome'
+import { isPrivateChat } from './agentContext'
+import { PRIVATE_REPLY } from './agentVault'
 
 export async function handleSideEffect(effect, deps) {
   const { LauncherPlugin, handleNotifications } = deps
@@ -81,8 +85,8 @@ export async function handleSideEffect(effect, deps) {
       try {
         const rawLevel = effect.params?.level ?? 50
         const level = Math.max(0, Math.min(100, Math.round(rawLevel)))
-        await LauncherPlugin.setBrightness({ level })
-        responseText = `Brightness set to ${level} percent.`
+        const res = await callNative('setBrightness', { level })
+        responseText = res.success ? `Brightness set to ${level} percent.` : describeFailure(res, 'set the brightness', NEEDS.brightness)
       } catch (e) {
         responseText = "I couldn't set the brightness."
       }
@@ -120,8 +124,8 @@ export async function handleSideEffect(effect, deps) {
 
     case 'end_call':
       try {
-        await LauncherPlugin.endCall()
-        responseText = 'Call ended.'
+        const res = await callNative('endCall')
+        responseText = res.success ? 'Call ended.' : describeFailure(res, 'end the call', NEEDS.phone)
       } catch (e) {
         responseText = "I couldn't end the call."
       }
@@ -150,7 +154,9 @@ export async function handleSideEffect(effect, deps) {
     case 'save_note':
       try {
         const noteText = (effect.params?.text || '').trim()
-        if (noteText) {
+        if (noteText && isPrivateChat()) {
+          responseText = PRIVATE_REPLY
+        } else if (noteText) {
           const notes = JSON.parse(localStorage.getItem('iris_voice_notes') || '[]')
           const nowStr = new Date().toLocaleString()
           notes.unshift({ id: Date.now(), text: noteText, time: nowStr, timestamp: nowStr })

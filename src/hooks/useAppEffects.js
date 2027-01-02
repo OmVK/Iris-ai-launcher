@@ -7,6 +7,7 @@ import { useAppsStore, prewarmAppIcons } from '../stores/appsStore'
 import useBadgeStore from '../stores/badgeStore'
 import { useNotificationStore } from '../stores/notificationStore'
 import { abandonDrawerOpening } from '../utils/drawerSheet'
+import { locksOnLeave, readLockSettings } from '../utils/lockPolicy'
 import { closeAllPickers, closeOpenPicker } from '../utils/openPicker'
 import { normalizeCopilotSavedTask } from '../utils/copilotTaskSync'
 import { TASKS_CHANGED_EVENT, collectDueTasks, nextDueMs, snoozeTask } from '../utils/taskReminders'
@@ -58,12 +59,13 @@ export default function useAppEffects({ isAppActive, setIsAppActive, setShowChro
       })
       const homeHandle = addHomePressedListener(() => {
         closeAllPickers()
+        const { showVaultExplorer, activePage: cur } = useAppStore.getState()
+        if (showVaultExplorer || cur === 'private' || locksOnLeave(readLockSettings())) setIsVaultUnlocked(false)
         setShowChronoLock(false)
         setShowVaultExplorer(false)
         setShowLiveConfigModal(false)
         useAppStore.getState().setShowArcSearch(false)
         abandonDrawerOpening()
-        const cur = useAppStore.getState().activePage
         if (cur !== 'home') setActivePage('home')
       })
       return () => {

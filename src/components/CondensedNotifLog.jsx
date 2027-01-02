@@ -1,15 +1,15 @@
 import { useState, useEffect } from 'react'
-import { useNotificationStore } from '../stores/notificationStore'
+import { notificationAppId, useNotificationStore } from '../stores/notificationStore'
 import { useAppsStore } from '../stores/appsStore'
 import { useThemeStore } from '../stores/themeStore'
 import {
-  launchApp,
   isNotificationAccessGranted,
   requestNotificationAccess,
   getArchivedNotifications,
   replyToNotification,
 } from './LauncherPlugin'
 import HapticFeedback from '../utils/HapticFeedback'
+import { openAppGuarded } from '../utils/lockedLaunch'
 
 const INITIAL_NOTIF_RENDER_COUNT = 40
 
@@ -54,11 +54,11 @@ export default function CondensedNotifLog({ onClose }) {
     await requestNotificationAccess()
   }
 
-  const handleLaunch = (e, pkg) => {
+  const handleLaunch = (e, item) => {
     if (e?.target?.closest?.('[data-notif-delete]')) return
-    if (pkg) {
+    if (item.packageId) {
       HapticFeedback.light()
-      launchApp(pkg)
+      openAppGuarded(notificationAppId(item), item.appName)
       onClose?.()
     }
   }
@@ -174,7 +174,7 @@ export default function CondensedNotifLog({ onClose }) {
           (history.length > renderLimit ? history.slice(0, renderLimit) : history).map((item) => (
             <div
               key={item.id}
-              onClick={(e) => handleLaunch(e, item.packageId)}
+              onClick={(e) => handleLaunch(e, item)}
               className="group relative flex items-start gap-2.5 p-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/5 hover:border-white/20 transition-colors cursor-pointer"
               style={{
                 boxShadow: `inset 2px 0 0 ${item.color || '#00f2ff'}`,

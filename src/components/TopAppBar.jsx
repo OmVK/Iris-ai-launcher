@@ -5,9 +5,10 @@ import PowerSaveManager from '../utils/PowerSaveManager'
 import { fetchCurrentWeather } from '../utils/weather'
 import { useAssistantStore } from '../stores/assistantStore'
 import useBadgeStore from '../stores/badgeStore'
-import { getSystemStats, launchApp, getUniversalDeviceProfile, getScreenContext, injectTextToActiveInput, makeCall } from './LauncherPlugin'
+import { getSystemStats, getUniversalDeviceProfile, getScreenContext, injectTextToActiveInput, makeCall } from './LauncherPlugin'
+import { openAppGuarded } from '../utils/lockedLaunch'
 import { useThemeStore } from '../stores/themeStore'
-import { useNotificationStore } from '../stores/notificationStore'
+import { notificationAppId, useNotificationStore } from '../stores/notificationStore'
 import CondensedZeroScreen from './CondensedZeroScreen'
 import CondensedTelemetry from './CondensedTelemetry'
 import CondensedNotifLog from './CondensedNotifLog'
@@ -721,7 +722,7 @@ function TopAppBar({ title: _title = "IRIS-SYSTEM-OS", activePage, use24HourCloc
           onClick={() => {
             HapticFeedback.light()
             if (activeNotification?.packageId) {
-              launchApp(activeNotification.packageId)
+              openAppGuarded(notificationAppId(activeNotification), activeNotification.appName)
             }
             dismissActive()
           }}

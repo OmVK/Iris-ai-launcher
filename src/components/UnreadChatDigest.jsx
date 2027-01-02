@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useCallback } from 'react'
 import { groupUnreadChatNotifications, buildUnreadDigestPrompt } from '../utils/unreadDigestUtils'
 import { queryStandaloneSummary } from '../utils/aiQueryBridge'
-import { replyToNotification, launchApp } from './LauncherPlugin'
+import { replyToNotification } from './LauncherPlugin'
+import { notificationAppId } from '../stores/notificationStore'
+import { openAppGuarded } from '../utils/lockedLaunch'
 import HapticFeedback from '../utils/HapticFeedback'
 
 export default function UnreadChatDigest({ history = [] }) {
@@ -12,7 +14,7 @@ export default function UnreadChatDigest({ history = [] }) {
   const [replyDraft, setReplyDraft] = useState('')
   const [replyStatus, setReplyStatus] = useState('')
 
-  const grouped = useMemo(() => groupUnreadChatNotifications(history, 25), [history])
+  const grouped = useMemo(() => groupUnreadChatNotifications(history.map(n => ({ ...n, packageName: notificationAppId(n) })), 25), [history])
 
   const handleGenerateDigest = useCallback(async () => {
     if (loading || grouped.totalMessages < 2) return
@@ -50,7 +52,7 @@ export default function UnreadChatDigest({ history = [] }) {
     setReplyStatus(`Copied reply — opening ${senderEntry.appName}`)
     setReplyDraft('')
     setActiveSenderKey('')
-    launchApp(senderEntry.packageName, senderEntry.appName)
+    openAppGuarded(senderEntry.packageName, senderEntry.appName)
     setTimeout(() => setReplyStatus(''), 2500)
   }, [replyDraft])
 

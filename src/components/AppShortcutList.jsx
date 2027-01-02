@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { getAppShortcuts, launchAppShortcut } from './LauncherPlugin'
+import { getAppShortcuts } from './LauncherPlugin'
+import { openShortcutGuarded } from '../utils/lockedLaunch'
 
 export default function AppShortcutList({ packageId, onDone, onError }) {
   const [shortcuts, setShortcuts] = useState([])
@@ -13,7 +14,8 @@ export default function AppShortcutList({ packageId, onDone, onError }) {
 
   const handleLaunch = async (shortcut) => {
     onDone()
-    if (!(await launchAppShortcut(packageId, shortcut.id))) onError()
+    const { launched, locked } = await openShortcutGuarded(packageId, shortcut.id)
+    if (!launched && !locked) onError()
   }
 
   if (shortcuts.length === 0) return null
