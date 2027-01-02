@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { motion } from 'motion/react'
 import { useShallow } from 'zustand/react/shallow'
 import FolderModal from '../components/FolderModal'
+import { FolderSample } from '../components/FolderParts'
 import { useAppContextMenu } from '../hooks/useAppContextMenu'
 import AppContextMenu from '../components/AppContextMenu'
 import AppMenuDialogs from '../components/AppMenuDialogs'
@@ -10,7 +11,7 @@ import { isPageWidget, useHomeLayoutStore } from '../stores/homeLayoutStore'
 import { clearHomeLayout } from '../utils/homeWidgets'
 import { placeOnHome } from '../utils/homePlacement'
 import DrawerGrid from '../components/drawer/DrawerGrid'
-import DrawerList from '../components/drawer/DrawerList'
+import DrawerList, { ListSample } from '../components/drawer/DrawerList'
 import DrawerCategories from '../components/drawer/DrawerCategories'
 import DrawerMesh from '../components/drawer/DrawerMesh'
 import { launchApp } from '../components/LauncherPlugin'
@@ -21,7 +22,10 @@ import { useAppsStore } from '../stores/appsStore'
 import { drawerTravel, settleDrawerSheet } from '../utils/drawerSheet'
 import { motionOn } from '../utils/motionOrigin'
 import useRubberBandOverscroll from '../hooks/useRubberBandOverscroll'
+import DrawerToast from '../components/drawer/DrawerToast'
 import ThemedSelect from '../components/ThemedSelect'
+import useNativeDrawerContent from '../hooks/useNativeDrawerContent'
+import { useNativeDrawerOn } from '../utils/nativeDrawer'
 
 const CATEGORY_PATTERNS = {
   COMMUNICATION: ['whatsapp', 'telegram', 'discord', 'signal', 'messaging', 'message', 'mail', 'slack', 'teams', 'zoom', 'skype', 'snapchat', 'instagram', 'facebook', 'twitter', 'reddit'],
@@ -130,9 +134,9 @@ function Drawer({
 
   const [openFolders, setOpenFolders] = useState([])
   const folderTurn = useRef(0)
-  const openFolder = useCallback((folder) => {
+  const openFolder = useCallback((folder, editing = false) => {
     const turn = ++folderTurn.current
-    setOpenFolders(prev => [...prev, { turn, folder }])
+    setOpenFolders(prev => [...prev, { turn, folder, editing }])
   }, [])
   const closeFolder = (turn) => setOpenFolders(prev => prev.filter(f => f.turn !== turn))
   const [customFolders, setCustomFolders] = useState(() => {
@@ -281,9 +285,8 @@ function Drawer({
     }
   }, [drawerSheetRef, mainRef])
 
-  const handleCreateFolder = () => {
-    openFolder({ id: Date.now().toString(), name: 'New Folder', apps: [], isFolder: true })
-  }
+  const newFolder = () => ({ id: Date.now().toString(), name: 'New Folder', apps: [], isFolder: true })
+  const handleCreateFolder = () => openFolder(newFolder())
 
   const handleUpdateFolder = (updatedFolder) => {
     setCustomFolders(prev => {
@@ -328,22 +331,22 @@ function Drawer({
     setToastText('ALL HOME APPS CLEARED')
   }, [setInstalledApps, setToastText])
 
+  const nativeOn = useNativeDrawerOn()
+  useNativeDrawerContent({
+    on: nativeOn, sheetRef: drawerRootRef, scrollRef, apps: filteredApps, layout: drawerLayout, folders: autoCategoriesItems, allApps: categorizedApps, gridColumns, showAppLabels, drawerIconSize, drawerTextSize, globalIconTheme,
+    filterKey: `${searchQuery}|${activeCategory}|${sortBy}|${showHidden}`, onAppClick: handleAppClick, onContextMenu: handleContextMenu, setSearchQuery,
+    onEditFolder: (folder) => openFolder(folder || newFolder(), true),
+  })
+
   return (
     <div ref={drawerRootRef} data-no-arc className="relative flex-1 flex flex-col h-full min-h-0 bg-transparent pt-px select-none">
       <div className="absolute inset-x-0 top-0 h-8 rounded-t-[28px] border-t border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] pointer-events-none" />
       <div className="shrink-0 flex justify-center pt-3 pb-1 pointer-events-none">
-        <div className="w-10 h-1 rounded-full bg-white/25" />
+        <div data-drawer-handle className="w-10 h-1 rounded-full bg-white/25" />
       </div>
-      {toastText && (
-        <div role="status" aria-live="polite" className="fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 pointer-events-none">
-          <div className="glass-surface border border-primary-fixed-dim/40 px-5 py-2.5 rounded-lg flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(var(--primary-rgb),0.4)] animate-in zoom-in-95 duration-200 bg-[#020617]/95">
-            <span className="material-symbols-outlined text-primary-fixed-dim text-xs animate-spin animate-iris-rotate">settings_backup_restore</span>
-            <span className="font-mono-data text-[11px] font-bold text-primary-fixed-dim tracking-widest uppercase">{toastText}</span>
-          </div>
-        </div>
-      )}
+      {toastText && <DrawerToast key={toastText} text={toastText} above={nativeOn} />}
 
-      <div className="shrink-0 pt-3 pb-3 px-margin z-40">
+      <div data-drawer-header className="shrink-0 pt-3 pb-3 px-margin z-40">
         <div className="max-w-xl mx-auto space-y-3">
           {showDrawerSearch && (
             <div className="glass-surface drawer-search rounded-full px-4 py-2.5 flex items-center gap-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_8px_24px_rgba(0,0,0,0.28)] focus-within:border-primary-fixed-dim/40 transition-colors">
@@ -363,7 +366,7 @@ function Drawer({
           )}
 
           {!searchQuery && predictedApps.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+            <div data-drawer-row className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
               <span className="text-[10.5px] font-label-caps text-primary-fixed-dim/70 tracking-wider uppercase shrink-0 pr-1">Suggested</span>
               {predictedApps.map((app) => (
                 <button
@@ -378,7 +381,7 @@ function Drawer({
             </div>
           )}
 
-          <div data-category-bar className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-[11px] font-label-caps tracking-wider">
+          <div data-category-bar data-drawer-row className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 text-[11px] font-label-caps tracking-wider">
             {['ALL', 'COMMUNICATION', 'MEDIA', 'GAMES', 'SYSTEM', 'PRODUCTIVITY', 'FINANCE', 'SHOPPING', 'TRAVEL', 'HEALTH', 'OTHER'].map(cat => {
               const active = activeCategory === cat
               return (
@@ -482,7 +485,7 @@ function Drawer({
         className="flex-1 min-h-0 px-margin overflow-y-auto pb-20 scroll-container select-none"
       >
 
-      {drawerLayout === 'GRID' && (
+      {drawerLayout === 'GRID' && !nativeOn && (
         <DrawerGrid
           filteredApps={filteredApps} gridColumns={gridColumns} gridRows={gridRows}
           drawerIconSize={drawerIconSize} drawerTextSize={drawerTextSize}
@@ -492,7 +495,11 @@ function Drawer({
         />
       )}
 
-      {drawerLayout === 'LIST' && (
+      {drawerLayout === 'LIST' && nativeOn && (
+        <ListSample drawerIconSize={drawerIconSize} drawerTextSize={drawerTextSize} globalIconTheme={globalIconTheme} iconShape={iconShape} />
+      )}
+
+      {drawerLayout === 'LIST' && !nativeOn && (
         <DrawerList
           filteredApps={filteredApps} drawerIconSize={drawerIconSize} drawerTextSize={drawerTextSize}
           globalIconTheme={globalIconTheme}
@@ -507,6 +514,7 @@ function Drawer({
           drawerIconSize={drawerIconSize} drawerTextSize={drawerTextSize}
           globalIconTheme={globalIconTheme}
           onAppClick={handleAppClick} onContextMenu={handleContextMenu} onCreateFolder={handleCreateFolder}
+          measured={nativeOn}
         />
       )}
 
@@ -534,9 +542,12 @@ function Drawer({
       />
       <AppMenuDialogs {...dialogProps} />
 
-      {openFolders.map(({ turn, folder }) => (
+      {nativeOn && drawerLayout === 'CATEGORIES' && <FolderSample theme={globalIconTheme || 'DEFAULT'} />}
+
+      {openFolders.map(({ turn, folder, editing }) => (
         <FolderModal
           key={turn}
+          editing={editing}
           folder={folder}
           onClose={() => closeFolder(turn)}
           onUpdateFolder={(updated) => { handleUpdateFolder(updated); closeFolder(turn) }}

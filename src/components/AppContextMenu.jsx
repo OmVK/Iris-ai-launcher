@@ -34,6 +34,7 @@ function Menu({ menu, onRemoveFromHome, onToggleHomePlacement, onAddToFolder, on
     <Overlay onClose={onClose} dim={false}>
       <div
         ref={menuRef}
+        data-app-menu
         className="absolute bg-[#020617]/95 border border-primary-fixed-dim/40 rounded-xl p-1.5 shadow-[0_0_25px_rgba(var(--primary-rgb),0.35)] w-48 max-h-[calc(100vh-20px)] overflow-y-auto no-scrollbar font-mono-data text-[11px] animate-in fade-in zoom-in-95 duration-150"
       >
         <div className="px-2 py-1.5 border-b border-white/5 flex items-center gap-2 text-on-surface-variant mb-1">

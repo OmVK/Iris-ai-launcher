@@ -317,6 +317,14 @@ html.no-glass-blur [class*="backdrop-blur"] {
   transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease, backdrop-filter 240ms ease;
 }
 
+html.drawer-travels [data-dock-compact] * {
+  transition-delay: 260ms !important;
+}
+
+[data-resting="true"] * {
+  transition: none !important;
+}
+
 .page-standing {
   will-change: transform, opacity;
   contain: content;

@@ -9,6 +9,7 @@ import { motionOn, setGestureOrigin } from '../utils/motionOrigin'
 import { useThemeStore } from '../stores/themeStore'
 import { classifyHomeGesture } from '../utils/gestureClassifier'
 import { loadGestureMap } from '../utils/gestureMap'
+import { nativeDrawerSession } from '../utils/nativeDrawer'
 
 let contextMenuOpen = false
 let doubleTapTimerRef = null
@@ -90,6 +91,7 @@ export default function useAppGestures({ activePage, setActivePage, setShowArcSe
     const name = sideways ? (dx > 0 ? 'swipe_right' : 'swipe_left') : (dy > 0 ? 'swipe_down' : 'swipe_up')
     const action = getGestureAction(name)?.action
     if (action !== 'open_drawer' && action !== 'open_search') return
+    if (action === 'open_drawer' && nativeDrawerSession().on) return
     const matching = motionOn()
     if (!matching && !(name === 'swipe_up' && action === 'open_drawer')) return
     const { homePages } = useThemeStore.getState()

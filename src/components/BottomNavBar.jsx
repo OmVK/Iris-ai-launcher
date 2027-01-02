@@ -350,6 +350,7 @@ function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
         {/* Collapsed State */}
         <div
           ref={collapsedLayerRef}
+          data-dock-compact
           className={`absolute bottom-0 left-0 right-0 h-[32px] flex items-center justify-center island-content-layer ${
             collapsed ? 'opacity-100 scale-100 pointer-events-auto' : 'opacity-0 scale-95 pointer-events-none'
           }`}
@@ -384,6 +385,7 @@ function BottomNavBar({ activePage, setActivePage, showAppLabels = true }) {
         {/* Expanded State */}
         <div
           ref={expandedLayerRef}
+          data-resting={collapsed}
           className={`absolute inset-0 flex items-center justify-center island-content-layer ${
             collapsed ? 'opacity-0 scale-95 pointer-events-none' : 'opacity-100 scale-100 pointer-events-auto'
           }`}

@@ -2,7 +2,7 @@ import React, { useMemo } from 'react'
 import useIconSrc from '../../hooks/useIconSrc'
 import { IRIS_ICON_PACK } from '../../utils/IrisIconPack'
 
-function DrawerCategories({ autoCategoriesItems, installedApps, drawerIconSize, drawerTextSize, globalIconTheme = 'DEFAULT', onAppClick, onContextMenu, onCreateFolder }) {
+function DrawerCategories({ autoCategoriesItems, installedApps, drawerIconSize, drawerTextSize, globalIconTheme = 'DEFAULT', onAppClick, onContextMenu, onCreateFolder, measured = false }) {
   const iconSrc = useIconSrc(globalIconTheme)
   const appLookup = useMemo(() => {
     const map = new Map()
@@ -30,7 +30,7 @@ function DrawerCategories({ autoCategoriesItems, installedApps, drawerIconSize, 
   }
 
   return (
-    <div className="grid grid-cols-3 gap-3 max-w-2xl mx-auto mt-4 px-1 pb-20">
+    <div data-folder-cards className={`grid grid-cols-3 gap-3 max-w-2xl mx-auto mt-4 px-1 pb-20 ${measured ? 'invisible' : ''}`}>
       {autoCategoriesItems.map((app) => {
         const safeApps = Array.isArray(app.apps) ? app.apps : []
         const resolvedApps = safeApps.map(id => typeof id === 'string' ? resolveApp(id) : id).filter(Boolean)

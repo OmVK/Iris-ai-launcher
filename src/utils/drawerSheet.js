@@ -4,6 +4,7 @@ import { SPRING_PRESETS } from './springPhysics.js'
 let cancelMotion = null
 let lastMoveAt = -Infinity
 let opening = null
+let openingGuard = null
 
 export const HOME_UNSEEN = '0.002'
 
@@ -38,7 +39,12 @@ export function stopDrawerMotion() {
   return state
 }
 
+export function setOpeningGuard(guard) {
+  openingGuard = guard
+}
+
 export function abandonDrawerOpening() {
+  if (openingGuard?.()) return true
   if (!opening) return false
   const { sheetEl, mainEl, vh, origin } = opening
   const { p, v } = stopDrawerMotion()
@@ -83,12 +89,17 @@ export function positionDrawerSheet(sheetEl, mainEl, y, vh, from = BELOW) {
   }
 }
 
+export function fadeHome(mainEl, p) {
+  lastMoveAt = performance.now()
+  Object.assign(mainEl.style, homeStyle(1 - p, 1))
+}
+
 export function setDrawerDragging(on) {
   setMoving('drawer-drag', on)
 }
 
-export function restDrawerSheet(sheetEl, mainEl, open) {
-  sheetEl.style.transform = open ? 'translate3d(0, 0, 0)' : 'translate3d(0, 100%, 0)'
+export function restDrawerSheet(sheetEl, mainEl, open, parked = false) {
+  sheetEl.style.transform = open && !parked ? 'translate3d(0, 0, 0)' : 'translate3d(0, 100%, 0)'
   sheetEl.style.transformOrigin = ''
   sheetEl.style.opacity = ''
   if (mainEl) {

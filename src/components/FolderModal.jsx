@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import useIconSrc from '../hooks/useIconSrc'
 import useSurfaceMotion from '../hooks/useSurfaceMotion'
 import { launchApp } from './LauncherPlugin'
 import { useAppStore } from '../stores/appStore'
 import { routeAppClick } from '../utils/appClickRouter'
 import { registerOpenPicker } from '../utils/openPicker'
+import { FOLDER_LIST, FOLDER_SHEET, FolderButton, FolderEmpty, FolderTile, FolderTitle } from './FolderParts'
 
 const FIRST_ICONS = 28
 
@@ -15,15 +17,16 @@ export default function FolderModal({
   onDeleteFolder, 
   installedApps, 
   globalIconTheme,
-  setActivePage
+  setActivePage,
+  editing = false
 }) {
   const iconSrc = useIconSrc(globalIconTheme)
-  const { ref, scrimRef, close: shrink } = useSurfaceMotion()
+  const { ref, scrimRef, close: shrink } = useSurfaceMotion(editing)
   const close = () => shrink(onClose)
   const closeRef = useRef(close)
   closeRef.current = close
   useEffect(() => registerOpenPicker(() => closeRef.current()), [])
-  const [isEditing, setIsEditing] = useState(false)
+  const [isEditing, setIsEditing] = useState(editing)
   const [editName, setEditName] = useState(folder.name || '')
   
   // Create a local set of selected apps for editing
@@ -80,7 +83,7 @@ export default function FolderModal({
     setIsEditing(false)
   }
 
-  return (
+  const view = (
     <div 
       data-folder-window
       className="fixed inset-0 z-[100] flex items-center justify-center" 
@@ -89,7 +92,7 @@ export default function FolderModal({
       <div ref={scrimRef} className="absolute inset-0 bg-black/70" />
       <div 
         ref={ref}
-        className="relative folder-sheet folder-flat glass-surface border border-primary-fixed-dim/40 rounded-[1.75rem] w-full max-w-[340px] m-6 p-5 max-h-[70vh] flex flex-col"
+        className={FOLDER_SHEET}
         onClick={e => e.stopPropagation()}
         onTouchStart={e => { e.stopPropagation(); setShowAll(true) }}
         onTouchEnd={e => e.stopPropagation()}
@@ -104,28 +107,14 @@ export default function FolderModal({
               placeholder="Folder Name"
             />
           ) : (
-            <h2 className="text-xl font-bold text-white tracking-wide">{folder.name}</h2>
+            <FolderTitle>{folder.name}</FolderTitle>
           )}
           
           <div className="flex gap-2">
             {!folder.isIrisFolder && (
-              <button 
-                onClick={() => isEditing ? handleSave() : setIsEditing(true)}
-                className={`p-2 rounded-full flex items-center justify-center transition-colors ${
-                  isEditing ? 'bg-primary-fixed-dim text-black' : 'bg-white/10 text-white hover:bg-white/20'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[18px]">
-                  {isEditing ? 'check' : 'edit'}
-                </span>
-              </button>
+              <FolderButton icon={isEditing ? 'check' : 'edit'} label={isEditing ? 'Save folder' : 'Edit folder'} filled={isEditing} onClick={() => isEditing ? handleSave() : setIsEditing(true)} />
             )}
-            <button 
-              onClick={close}
-              className="p-2 rounded-full bg-white/10 text-white hover:bg-white/20 flex items-center justify-center transition-colors"
-            >
-              <span className="material-symbols-outlined text-[18px]">close</span>
-            </button>
+            <FolderButton icon="close" label="Close folder" onClick={close} />
           </div>
         </div>
 
@@ -164,27 +153,10 @@ export default function FolderModal({
           </div>
         ) : (
           /* View Grid (4-column dense grid) */
-          <div className="grid grid-cols-4 gap-y-4 gap-x-2 min-h-[8rem] content-start overflow-y-auto scroll-container flex-1 max-h-[50vh] pr-1">
+          <div className={FOLDER_LIST}>
             {folderApps.length > 0 ? (showAll ? folderApps : folderApps.slice(0, FIRST_ICONS)).map(app => (
-              <div 
-                key={app.packageId}
-                onClick={() => handleAppClick(app)}
-                className="flex flex-col items-center gap-1.5 cursor-pointer active:scale-90 transition-transform group"
-              >
-                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center bg-white/5 border border-white/10 group-hover:bg-white/10 transition-colors icon-theme-${globalIconTheme.toLowerCase()}`}>
-                  {app.icon && (typeof app.icon === 'string') && (app.icon.startsWith('data:') || app.icon.startsWith('http') || app.icon.startsWith('/')) ? (
-                    <img src={iconSrc(app.icon)} className="w-8 h-8 object-contain rounded-md" alt="" />
-                  ) : (
-                    <span className="material-symbols-outlined text-white/80" style={{ fontSize: '24px' }}>{app.icon || 'rocket_launch'}</span>
-                  )}
-                </div>
-                <span className="text-[10.5px] text-white/70 font-medium truncate w-full text-center tracking-wide">{app.label}</span>
-              </div>
-            )) : (
-              <div className="col-span-4 py-12 text-center text-white/40 text-sm font-medium">
-                Empty Folder
-              </div>
-            )}
+              <FolderTile key={app.packageId} app={app} theme={globalIconTheme} iconSrc={iconSrc} onClick={() => handleAppClick(app)} />
+            )) : <FolderEmpty />}
           </div>
         )}
 
@@ -201,4 +173,7 @@ export default function FolderModal({
       </div>
     </div>
   )
+
+  const root = editing && document.querySelector('[data-app-root]')
+  return root ? createPortal(view, root) : view
 }

@@ -17,11 +17,12 @@ npm run release:android               # same, but only with the published signin
 ADB: `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`
 
 ## Project
-- Version 1.4.0 (web `src/utils/constants.js` & `package.json`, native `versionCode 305` / `versionName "1.4.0"`; `versionCode` must always increase).
+- Version 1.4.0 (web `src/utils/constants.js` & `package.json`, native `versionCode 306` / `versionName "1.4.0"`; `versionCode` must always increase).
 - Fixes to a published version keep its version name: raise only `versionCode` and replace the APK of that GitHub release. IRIS offers it as a patch update. New features get a new version name.
 - App ID `com.stitch.iris.launcher`; Android launcher (Capacitor 8, minSdk 26, targetSdk 36).
 - Stack: React 18, Zustand 5, Tailwind 3, Vite 7, Android Java.
 - Size: ~182 JS/JSX files (~37k lines), 23 Java files (~17k lines).
+- The app drawer's Grid, List and Folders are drawn natively in their own window (`IrisNativeDrawer.java`, `src/hooks/useNative*.js`), sized from hidden web samples. Mesh, other icon themes and phones where the window fails use the web drawer, so keep both working.
 - `IrisFloatingCopilot.java` (~7k lines) is the native on-screen AI copilot; `LauncherPlugin.java` is the main Capacitor bridge.
 
 ## Code Style

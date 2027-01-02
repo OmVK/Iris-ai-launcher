@@ -4,7 +4,7 @@ import { motionOn, readOrigin } from '../utils/motionOrigin'
 import { CENTER } from '../utils/motionMath'
 import { tapThrough } from '../utils/tapThrough'
 
-export default function useSurfaceMotion() {
+export default function useSurfaceMotion(still = false) {
   const ref = useRef(null)
   const scrimRef = useRef(null)
   const state = useRef({ p: 1, v: 0, stop: null, origin: null, measured: null, closing: false })
@@ -37,7 +37,7 @@ export default function useSurfaceMotion() {
     const s = state.current
     s.origin = readOrigin() || CENTER
     s.closing = false
-    if (!motionOn() || !ref.current) return undefined
+    if (still || !motionOn() || !ref.current) return undefined
     s.p = 0
     s.measured = measureSurface(ref.current, s.origin)
     placeSurface(ref.current, s.measured, 0, { scrim: scrimRef.current })
@@ -51,12 +51,12 @@ export default function useSurfaceMotion() {
       if (s.stop) s.stop()
       s.release?.()
     }
-  }, [run])
+  }, [run, still])
 
   const close = useCallback((done) => {
     const s = state.current
     if (s.closing) return
-    if (!motionOn() || !ref.current) return done()
+    if (still || !motionOn() || !ref.current) return done()
     s.closing = true
     s.release = tapThrough(ref.current.parentElement)
     if (!s.stop) {
@@ -64,7 +64,7 @@ export default function useSurfaceMotion() {
       s.measured = measureSurface(ref.current, s.origin)
     }
     run(false, done)
-  }, [run])
+  }, [run, still])
 
   return { ref, scrimRef, close }
 }

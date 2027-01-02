@@ -45,6 +45,8 @@ import useThemeVars from './hooks/useThemeVars'
 import usePageRouter from './hooks/usePageRouter'
 import usePageMotion from './hooks/usePageMotion'
 import usePageTouch from './hooks/usePageTouch'
+import useNativeDrawerShell from './hooks/useNativeDrawerShell'
+import { useNativeDrawerOn } from './utils/nativeDrawer'
 import useWarmPages, { LOADERS } from './hooks/useWarmPages'
 import { isNative, syncActivationConfig, consumePendingVoiceAssist, subscribeToVoiceAssistTrigger } from './components/LauncherPlugin'
 import { dataUriToBlob } from './utils/wallpaperBlobUrl'
@@ -257,10 +259,16 @@ export default function App() {
     if (next) useThemeStore.getState().setWallpaper(next)
   }, [isAppActive])
 
+  const nativeDrawer = useNativeDrawerOn()
+  useNativeDrawerShell({
+    on: nativeDrawer, activePage, setActivePage, isAppActive, drawerSheetRef, mainRef,
+    covered: showArcSearch || showVoiceOverlay || showChronoLock || showVaultExplorer || showLiveConfigModal || showFeatureTour || !setupComplete,
+  })
+
   useEffect(() => {
     const sheetEl = drawerSheetRef.current
     const mainEl = mainRef.current
-    if (!sheetEl) return
+    if (!sheetEl || nativeDrawer) return
     const ease = pageTransitionEasing === 'SPRING'
       ? 'cubic-bezier(0.32, 1.28, 0.42, 1)'
       : pageTransitionEasing === 'CRISP'
@@ -308,7 +316,7 @@ export default function App() {
         setHomeTouchable(mainEl, true)
       }
     }
-  }, [activePage, pageTransitionEasing, pageTransitionSpeed])
+  }, [activePage, pageTransitionEasing, pageTransitionSpeed, nativeDrawer])
 
   const handleUnlockSuccess = () => {
     setIsVaultUnlocked(true); setShowChronoLock(false)
@@ -465,6 +473,7 @@ export default function App() {
     <div
       style={scale === 1 ? { width: '100vw', height: '100lvh', background: wallpaper === 'SYSTEM' ? 'transparent' : '#020617' } : { zoom: scale, width: `${100 / scale}vw`, height: `${100 / scale}lvh`, background: wallpaper === 'SYSTEM' ? 'transparent' : '#020617' }}
       className={`relative flex flex-col overflow-hidden transition-colors duration-300 interactive-glass h-full w-full text-on-surface font-mono selection:bg-primary-fixed-dim/30 ${PowerSaveManager.isEnabled() ? 'power-save-mode' : ''} ${darkGlassTheme ? 'dark-glass-theme' : ''}`}
+      data-app-root
       onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchCancel}
     >
       <div data-wallpaper={activeLiveWallpaper && activeLiveWallpaper !== 'NONE' ? 'live' : 'still'} style={wallpaperOverlayStyle} />

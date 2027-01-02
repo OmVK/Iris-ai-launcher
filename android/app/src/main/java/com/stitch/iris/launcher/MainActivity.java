@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
     public static volatile boolean isIrisHomeResumed = false;
     public static volatile long lastIrisHomePausedAtMs = 0L;
     private volatile boolean rendererDiedInBackground = false;
+    private IrisDrawerPlugin drawerPlugin;
     private final android.os.Handler lifecycleHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable waiveRendererPriorityRunnable = () -> {
         if (!isIrisHomeResumed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bridge != null && bridge.getWebView() != null) {
@@ -31,6 +32,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(IrisWidgetsPlugin.class);
         registerPlugin(IrisUpdaterPlugin.class);
         registerPlugin(IrisBackupPlugin.class);
+        registerPlugin(IrisDrawerPlugin.class);
         super.onCreate(savedInstanceState);
         
         // Start keep-alive foreground service to prevent process death
@@ -193,6 +195,16 @@ public class MainActivity extends BridgeActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
 
         handleAssistIntent(getIntent());
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent event) {
+        if (drawerPlugin == null && bridge != null) {
+            com.getcapacitor.PluginHandle handle = bridge.getPlugin("IrisDrawer");
+            if (handle != null) drawerPlugin = (IrisDrawerPlugin) handle.getInstance();
+        }
+        if (drawerPlugin != null && drawerPlugin.takeTouch(event, super::dispatchTouchEvent)) return true;
+        return super.dispatchTouchEvent(event);
     }
 
     @Override
