@@ -12,6 +12,8 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 
 final class DrawerWindow {
+    private static final int UNDER_KEYBOARD = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
+
     private final Activity activity;
     private final FrameLayout root;
     private final WindowManager windows;
@@ -53,7 +55,7 @@ final class DrawerWindow {
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | UNDER_KEYBOARD
                 | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT);
@@ -86,7 +88,7 @@ final class DrawerWindow {
     }
 
     void setTyping(boolean on) {
-        allow(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, on);
+        allow(UNDER_KEYBOARD, on);
     }
 
     void setTouchable(boolean on) {

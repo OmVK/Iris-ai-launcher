@@ -3,6 +3,7 @@
 All notable changes to IRIS AI Launcher are documented here.
 
 ## [1.4.0] - 2026-12-30
+- **Patch, build 307, the keyboard works again**: In build 306 the new app drawer could lie on top of the keyboard, also while it was closed. Android then ignored taps on the keys, and Samsung phones could show "Screen touches may be delayed or not recognized". The drawer now always stays below the keyboard.
 - **Patch, build 306, a much smoother app drawer**: Grid, List and Folders are now drawn by Android itself instead of the web page, so opening, closing and scrolling stay smooth, also with many apps. They look the same as before, and the top bar and dock stay glass over the moving apps. Apps and folders also react sooner to a tap. Mesh has not changed yet, and the Acid Solid, Minimal Outline and Retro Terminal icon themes still use the earlier drawer.
 - **Patch, build 306, older phones**: Blur behind the top bar, the dock and an open folder in the drawer needs Android 12 or newer; on older versions these areas are see-through without blur. If a phone cannot show the new drawer, IRIS uses the earlier one by itself.
 - **Patch, build 305, Copilot finds your API key**: Copilot now works with an NVIDIA key, the same as IRIS Home and the Assistant, instead of saying that no API key is configured. Reading photos and screenshots in Copilot still needs a Gemini key. A short encryption error on the phone no longer replaces a saved Copilot key with an empty one, and Copilot says so when a saved key cannot be read.
